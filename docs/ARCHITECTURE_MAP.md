@@ -47,7 +47,7 @@ flowchart LR
 | `themes/themeRegistry.ts` | Registry 5 chủ đề (`DEEP_SPACE`, `SOLAR_DESERT`, `ABYSSAL_SEA`, `MIDNIGHT_SKY`, `ALIEN_PLANET`) | Pure TS |
 | `themes/tileTextures.ts` | Sinh 1 `RenderTexture` Atlas duy nhất (10 loại ô: `empty`, 6 màu, `CORE`, `GOLD`, `highlight`) cho 1 draw call | `pixi.js`, `shared/types.ts` |
 | **`src/render/`** | **PixiJS v8 WebGL Renderer (60fps GPU)** | Không sửa state của `core/` |
-| `render/app.ts` | Khởi tạo PixiJS Application, Safe Area + `visualViewport`, ghép `BoardView`, `TrayView` & `DragController`, cap `resolution <= 2` | `pixi.js`, `themes/`, `core/` |
+| `render/app.ts` | Khởi tạo PixiJS Application, Safe Area + `visualViewport`, ghép `BoardView`, `TrayView`, `DragController` & nạp có điều kiện `debug/` (tree-shaken khi `VITE_ENABLE_DEBUG=false`), cap `resolution <= 2` | `pixi.js`, `themes/`, `core/`, `debug/` |
 | `render/layout.ts` | Tính toán tọa độ chuẩn xác (HUD, Board 8×8 sát 2 mép, `boardFrameRect`, 3 `traySlotRects`, `trayCellSize`, hit-test) | Pure math (`shared/types.ts`) |
 | `render/boardView.ts` | Vẽ lưới 8×8 bằng Sprite Pool Zero-GC (`3×64` sprites), viền CRT, gạch `CORE`/`GOLD`, Ghost & Clear-Line Preview | `pixi.js`, `tileTextures.ts`, `layout.ts` |
 | `render/trayView.ts` | Vẽ khay 3 mảnh bằng Sprite Pool Zero-GC (`3×9` sprites), căn giữa mảnh, `clearSlot`, pop-in spring & idle float | `pixi.js`, `tileTextures.ts`, `layout.ts` |
@@ -67,15 +67,16 @@ flowchart LR
 | `platform/haptics.ts` | Gọi `@capacitor/haptics` (Taptic Engine iPhone); tự no-op êm trên Windows browser | `@capacitor/haptics` |
 | `platform/storage.ts` | Lưu High Score, Settings, Run Resume (`@capacitor/preferences` fallback `localStorage`) | `@capacitor/preferences` |
 | **`src/debug/`** | **Bộ Công Cụ Debug Tích Hợp (Dev-Only / Hidden Trigger)** | Đọc/Can thiệp có kiểm soát |
-| `debug/debugOverlay.ts` | Panel ẩn (gõ `D` trên PC hoặc chạm 5 lần vào chữ `STAGE` trên iPhone): FPS, Seed, Cheats | `core/`, `render/` |
-| `debug/replayRecorder.ts` | Ghi lại `seed` + danh sách Command để tái hiện 100% bất kỳ bug nào | `core/` |
+| `debug/debugOverlay.ts` | Panel ẩn Zero-GC (phím `D` trên PC hoặc chạm nhanh 5 lần nhãn `STAGE` trên iPhone): FPS/FX/MEM meter, Seed, Copy/Load Replay JSON, Board/Tray Cheats & chỗ cắm sẵn cho M3–M4 | `shared/types.ts`, `debugOverlay.css` |
+| `debug/debugOverlay.css` | Style tối giản cho Debug Overlay (Safe Area iPhone, cho phép chọn/dán JSON, tự strip hoàn toàn khỏi Production bundle) | CSS |
+| `debug/replayRecorder.ts` | Pure TS: ghi `seed` + danh sách `ReplayCommand` (`PLACE_PIECE`, `REDEAL_TRAY`, `CLEAR_BOARD`, `SPAWN_CORE`), parse/validate Replay JSON & chạy lại 100% xác định (`executeReplay`) | `core/`, `shared/` |
 | **`src/shared/`** | **Định nghĩa dùng chung** | Không chứa business logic |
 | `shared/types.ts` | Interface cho Grid, Piece, Objective, Buff, Theme, RunState, Command | Pure TS |
 | `shared/eventBus.ts` | Typed EventBus nhẹ (zero-dependency) | Pure TS |
 | **`Entry, Styles, Tests & CI`** | **Điểm khởi chạy, CSS Safe Area, Kiểm thử & CI** | Không chứa game logic |
 | `index.html` | Viewport khóa zoom + `viewport-fit=cover` + meta iOS WebApp | HTML |
 | `src/main.ts` | Entry point khởi chạy `mountApp` & dọn dẹp Vite HMR | `render/app.ts`, `styles/main.css` |
-| `src/vite-env.d.ts` | Khai báo type cho Vite client (`*.css`, `import.meta.hot`) | `vite/client` |
+| `src/vite-env.d.ts` | Khai báo type cho Vite client (`*.css`, `import.meta.hot`, `VITE_ENABLE_DEBUG`) | `vite/client` |
 | `src/styles/main.css` | Reset full-viewport `100dvh`, chặn bounce/select iOS Safari, biến Safe Area | CSS |
 | `tests/layout.test.ts` | Unit tests thuần Node (11 tests) cho DPR cap, Safe Area mọi đời iPhone/Safari, 3 slot khay & quy đổi tọa độ | `vitest`, `render/layout.ts` |
 | `tests/dragMath.test.ts` | Unit tests thuần Node (11 tests) cho Touch Offset `+115px`, snap 4 góc, edge/magnetic forgiveness, Line-Clear Preview & pickup khay | `vitest`, `render/dragMath.ts`, `core/board.ts` |
@@ -85,6 +86,7 @@ flowchart LR
 | `tests/board.test.ts` | Unit tests biên lưới `8×8`, xóa hàng/cột giao nhau, `previewPlacement`, gạch lõi `CORE` & deadlock | `vitest`, `core/board.ts`, `core/pieces.ts`, `core/rng.ts` |
 | `tests/scoring.test.ts` | Unit tests điểm đặt, 1–6+ line clear, Combo Multiplier & grace window, Buff modifiers, All Clear & Stage Bonus | `vitest`, `core/scoring.ts`, `core/board.ts`, `core/pieces.ts` |
 | `tests/spawner.test.ts` | Unit tests Smart Piece Spawner (determinism, heavy cap, tight boards) & simulation 500 ván so sánh Smart vs Naive | `vitest`, `core/spawner.ts`, `core/board.ts`, `core/scoring.ts`, `core/rng.ts` |
+| `tests/replayRecorder.test.ts` | Unit tests thuần Node (8 tests) cho Replay JSON round-trip 100% xác định, cheat commands, validation lỗi & `StageTapDetector` 5 lần chạm | `vitest`, `debug/replayRecorder.ts`, `debug/debugOverlay.ts` |
 | `.github/workflows/ci.yml` | GitHub Actions CI (`npm ci` -> `typecheck` -> `test` -> `build`, Node 22) | GitHub Actions |
 
 ---
