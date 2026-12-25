@@ -129,10 +129,27 @@ export class TrayView {
     }
   }
 
+  clearSlot(slotIndex: number): void {
+    const slot = this.slots[slotIndex];
+    if (!slot) return;
+    slot.piece = null;
+    slot.dragged = false;
+    slot.animating = false;
+    slot.playable = true;
+    this.layoutSlotPiece(slotIndex);
+    this.refreshSlotVisibility(slot);
+  }
+
   setSlotDragged(slotIndex: number, isDragged: boolean): void {
     const slot = this.slots[slotIndex];
     if (!slot) return;
     slot.dragged = isDragged;
+    if (isDragged && slot.animating) {
+      slot.animating = false;
+      slot.root.scale.set(1);
+      slot.root.alpha = slot.playable ? 1 : UNPLAYABLE_ALPHA;
+      slot.root.y = slot.baseY;
+    }
     this.refreshSlotVisibility(slot);
   }
 
