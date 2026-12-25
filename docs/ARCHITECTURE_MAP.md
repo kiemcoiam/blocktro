@@ -1,0 +1,127 @@
+# ARCHITECTURE_MAP.md — Kiến Trúc Chống Lag & Bản Đồ Debug **BLOCKTRO**
+
+> **Mục đích file này**:
+> 1. Khóa cứng kiến trúc để game giữ **60fps ổn định trên iPhone**, không phình code theo thời gian.
+> 2. Làm **Bản Đồ Debug**: Bất kỳ lỗi gì xảy ra, tra bảng ở Mục 4 để tìm đúng file cần sửa trong **30 giây** — không cần AI đọc lan man cả dự án.
+
+---
+
+## 1. Sơ Đồ Kiến Trúc Tách Lớp (Strict Layered Architecture)
+
+```mermaid
+flowchart LR
+    Input["Touch / Pointer Input (src/render/input)"] --> Engine["Core Simulation Engine (src/core/) - 100% Pure TS"]
+    Engine -- "Domain Events (EventBus)" --> Render["PixiJS WebGL Renderer (src/render/)"]
+    Engine -- "Domain Events (EventBus)" --> Audio["Procedural Web Audio Synth (src/audio/)"]
+    Engine -- "Domain Events (EventBus)" --> Platform["Capacitor iOS Bridge / Haptics (src/platform/)"]
+    Engine -- "Read-Only State Snapshot" --> UI["Thin HUD & Overlays (src/ui/)"]
+    Engine -- "Seed / State / Cheats" --> Debug["Built-in Debug Overlay (src/debug/)"]
+    Themes["5 Retro CRT Theme Configs (src/themes/)"] --> Render
+    Themes --> Audio
+```
+
+### Nguyên Tắc Một Chiều (One-Way Data Flow)
+1. **Input** chỉ gửi **Commands** vào `src/core/` (vd: `placePiece(trayIndex, row, col)`, `useReroll()`, `useBomb(row, col)`, `selectBuff(buffId)`, `tickTimer(dt)`).
+2. **`src/core/`** kiểm tra luật, cập nhật trạng thái thuần dữ liệu, và phát ra **Domain Events** qua `EventBus`.
+3. **`src/render/`, `src/audio/`, `src/platform/`, `src/ui/`** **CHỈ ĐỌC** state và lắng nghe Events — **không bao giờ tự tính điểm, tự xóa ô, hay tự đổi trạng thái thắng/thua**.
+4. Nhờ tách tuyệt đối `src/core/`, toàn bộ luật chơi có thể chạy **Vitest unit test trong < 1 giây** và tái hiện 100% mọi bug chỉ bằng 1 con số `seed`.
+
+---
+
+## 2. Cấu Trúc Thư Mục & Trách Nhiệm Từng Module
+
+*(Quy tắc: mỗi file không vượt quá 250–300 dòng. Khi thêm file mới ở bất kỳ PR nào, PHẢI cập nhật bảng này!)*
+
+| Thư mục / File | Trách nhiệm duy nhất | Giới hạn phụ thuộc |
+|---|---|---|
+| **`src/core/`** | **100% Pure TypeScript — Trái tim logic** | **CẤM** import Pixi, DOM, Capacitor, `Math.random` |
+| `core/rng.ts` | Deterministic PRNG (`Mulberry32`) từ `seed` | Pure TS |
+| `core/board.ts` | Lưới `8×8` (`Uint8Array(64)`), kiểm tra đặt hợp lệ, xóa hàng/cột, tạo gạch lõi (`CORE`) | Pure TS |
+| `core/pieces.ts` | Định nghĩa hình dạng các mảnh gạch & bảng trọng số xuất hiện | Pure TS |
+| `core/spawner.ts` | Thuật toán **Smart Piece Spawner** (chia 3 mảnh hợp lý, tránh chết oan) | `board.ts`, `pieces.ts`, `rng.ts` |
+| `core/scoring.ts` | Tính điểm đặt, điểm ăn 1–4+ hàng, Combo Multiplier, All Clear, Stage Bonus | `buffs.ts` |
+| `core/objectives.ts` | 6 loại Mục Tiêu màn (`SCORE_TARGET`, `TIME_ATTACK`, `COMBO_STREAK`, `BIG_BLAST`, `LINE_HUNTER`, `CORE_BREAKER`) | Pure TS |
+| `core/buffs.ts` | 6 Thẻ Buff kiểu Balatro + tính toán modifier & kỹ năng chủ động (Reroll, Bomb) | Pure TS |
+| `core/runController.ts` | Điều phối vòng đời Run/Stage, nhận Command, phát Domain Events, xuất/nhập JSON Snapshot | Chỉ trong `core/` + `shared/` |
+| **`src/themes/`** | **Cấu hình 5 Chủ Đề CRT (Data-driven)** | Pure Data + Config |
+| `themes/themeRegistry.ts` | Registry 5 chủ đề (`DEEP_SPACE`, `SOLAR_DESERT`, `ABYSSAL_SEA`, `MIDNIGHT_SKY`, `ALIEN_PLANET`) | Pure TS |
+| `themes/tileTextures.ts` | Công thức vẽ texture gạch theo từng chủ đề & **cache thành PixiJS RenderTexture** | `pixi.js` |
+| **`src/render/`** | **PixiJS v8 WebGL Renderer (60fps GPU)** | Không sửa state của `core/` |
+| `render/app.ts` | Khởi tạo PixiJS Application, resize Responsive Portrait + Safe Area + cap `resolution <= 2` | `pixi.js` |
+| `render/layout.ts` | Tính toán tọa độ chuẩn xác cho Top HUD, Board 8×8 sát mép, Tray 3 mảnh cho mọi màn iPhone | Pure math |
+| `render/boardView.ts` | Vẽ lưới 8×8, ô gạch tĩnh, gạch lõi vàng, Ghost Preview, phát sáng hàng/cột sắp ăn | `pixi.js`, `tileTextures.ts` |
+| `render/trayView.ts` | Vẽ khay 3 mảnh gạch, animation xuất hiện đợt gạch mới | `pixi.js` |
+| `render/dragController.ts` | Xử lý cảm ứng iOS Touch, **Touch Offset +65px**, snap vào lưới, hủy kéo mượt | `layout.ts`, `runController.ts` |
+| `render/backgroundView.ts` | Hiển thị ảnh nền retro theo chủ đề + lớp chuyển động sao/cát/bọt nhẹ | `pixi.js`, `themes/` |
+| `render/crtFilter.ts` | Custom GLSL Shader CRT (scanlines, vignette, chromatic flash khi nổ lớn, bật/tắt được) | `pixi.js` |
+| `render/fxPool.ts` | **Object Pool** cho Particles vỡ gạch, Floating Score Popups, Screen Shake (Zero-GC) | `pixi.js` |
+| **`src/audio/`** | **100% Procedural Web Audio API Synth** | Web Audio API |
+| `audio/synthEngine.ts` | Quản lý `AudioContext`, mở khóa âm thanh trên chạm đầu tiên của iOS Safari | Web Audio API |
+| `audio/sfx.ts` | Tạo tiếng `pickup`, `place`, `invalid`, `clear(combo)` lên tông Balatro, `stageClear`, `buffPick` | `synthEngine.ts` |
+| `audio/bgm.ts` | Vòng nhạc nền retro synth nhẹ tự đổi scale/tone theo chủ đề màn | `synthEngine.ts`, `themes/` |
+| **`src/ui/`** | **HUD & Overlays gọn nhẹ (English UI)** | Đọc state, gọi Commands |
+| `ui/hudView.ts` | Thanh Stage, Objective + Progress/Timer, Score / Run Total / Best, Buff icons, nút Skill | Lightweight DOM/Pixi |
+| `ui/overlays.ts` | Màn hình Start, Stage Intro Banner, Pick 1 of 3 Buff Cards, Pause/Settings, Run Over | Lightweight DOM |
+| **`src/platform/`** | **Cầu nối Native iOS (Capacitor)** | Fallback an toàn trên Web |
+| `platform/haptics.ts` | Gọi `@capacitor/haptics` (Taptic Engine iPhone); tự no-op êm trên Windows browser | `@capacitor/haptics` |
+| `platform/storage.ts` | Lưu High Score, Settings, Run Resume (`@capacitor/preferences` fallback `localStorage`) | `@capacitor/preferences` |
+| **`src/debug/`** | **Bộ Công Cụ Debug Tích Hợp (Dev-Only / Hidden Trigger)** | Đọc/Can thiệp có kiểm soát |
+| `debug/debugOverlay.ts` | Panel ẩn (gõ `D` trên PC hoặc chạm 5 lần vào chữ `STAGE` trên iPhone): FPS, Seed, Cheats | `core/`, `render/` |
+| `debug/replayRecorder.ts` | Ghi lại `seed` + danh sách Command để tái hiện 100% bất kỳ bug nào | `core/` |
+| **`src/shared/`** | **Định nghĩa dùng chung** | Không chứa business logic |
+| `shared/types.ts` | Interface cho Grid, Piece, Objective, Buff, Theme, RunState, Command | Pure TS |
+| `shared/eventBus.ts` | Typed EventBus nhẹ (zero-dependency) | Pure TS |
+
+---
+
+## 3. Luật Chống Lag 60fps & Chống Phình Bộ Nhớ Trên iPhone
+
+1. **Cap độ phân giải WebGL**: Luôn đặt `resolution: Math.min(window.devicePixelRatio || 1, 2)`. Màn iPhone 3x nếu render ở 3x sẽ tốn **2.25× pixel fill-rate** vô ích khi chạy kèm CRT shader -> khóa ở `2` vẫn siêu nét mà mát máy, giữ 60fps cứng.
+2. **Zero-GC trong `ticker.add(dt)`**:
+   - Không tạo `new Sprite`, `new Text`, `new Graphics`, `{}` hay `.map()/.filter()` trong vòng lặp render 60fps.
+   - `fxPool.ts` khởi tạo sẵn hồ chứa (vd: 120 particle sprites + 16 floating text objects) lúc boot và chỉ bật/tắt `visible = true/false`.
+3. **Cache Texture gạch theo chủ đề**:
+   - Mỗi khi đổi màn/chủ đề, `tileTextures.ts` vẽ 1 lần ra `RenderTexture` cho các màu gạch của chủ đề đó -> tất cả 64 ô trên bàn & 3 mảnh ở khay dùng chung `Sprite` tham chiếu tới Texture đã cache (chỉ tốn **1–2 WebGL draw calls**!).
+4. **Hủy sạch bộ nhớ khi đổi chủ đề (No Memory Leak)**:
+   - Khi chuyển sang màn mới, hủy (`destroy`) RenderTexture cũ nếu không tái sử dụng hoặc giữ bảng cache cố định 5 chủ đề nhẹ (< 15MB VRAM tổng).
+5. **Chỉ cập nhật HUD khi giá trị thay đổi (Dirty Flag)**:
+   - Không ghi `element.textContent = ...` 60 lần/giây; chỉ update DOM HUD khi điểm/giây/mục tiêu thực sự thay đổi.
+6. **Không bao giờ để file > 300 dòng**: Khi bắt đầu phình, tách ngay theo nguyên tắc 1 trách nhiệm / 1 file.
+
+---
+
+## 4. BẢN ĐỒ DEBUG (Symptom -> Đúng File -> Cách Kiểm Tra Nhanh)
+
+> Khi gặp lỗi ở bất kỳ đâu, **KHÔNG đọc toàn bộ dự án**. Tra bảng này và chỉ mở đúng 1–2 file tương ứng!
+
+| Triệu chứng lỗi (Bạn thấy gì?) | Kiểm tra NGAY file này | Cách chẩn đoán nhanh |
+|---|---|---|
+| **Kéo gạch bị lệch tay / che ngón tay / snap sai ô** | `src/render/dragController.ts`, `src/render/layout.ts` | Bật Debug Overlay xem lưới hitbox & giá trị `TOUCH_OFFSET_Y` |
+| **Gạch đặt được chỗ không hợp lệ / không đặt được chỗ trống** | `src/core/board.ts` | Chạy `npm run test -- board.test.ts` + copy Seed lỗi |
+| **Ăn hàng/cột sai, không xóa gạch, hoặc tính sai điểm / combo** | `src/core/board.ts`, `src/core/scoring.ts` | Bật Debug Overlay -> export State Snapshot -> viết 1 unit test tái hiện |
+| **Ra 3 mảnh "chết chắc" vô lý khi bàn còn trống** | `src/core/spawner.ts` | Kiểm tra hàm kiểm tra khả năng đặt (`canFitAny`) + test seed |
+| **Mục tiêu màn không tăng tiến độ / không báo qua màn / không xử lý thua** | `src/core/objectives.ts`, `src/core/runController.ts` | Dùng Debug Cheat "Jump Objective" để test cô lập từng loại mục tiêu |
+| **Thẻ Buff không có tác dụng hoặc cộng dồn sai** | `src/core/buffs.ts`, `src/core/scoring.ts` | Dùng Debug Cheat "Grant Buff" + kiểm tra unit test `buffs.test.ts` |
+| **Hiệu ứng vỡ gạch/chữ điểm bị lag, tụt FPS trên iPhone** | `src/render/fxPool.ts`, `src/render/crtFilter.ts`, `src/render/app.ts` | Xem FPS & Active Particles trên Debug Overlay; thử tắt CRT toggle để cô lập shader vs particles |
+| **Đổi màn nhưng nền / texture gạch không đổi hoặc bị vỡ màu** | `src/themes/themeRegistry.ts`, `src/themes/tileTextures.ts`, `src/render/backgroundView.ts` | Dùng Debug Cheat "Cycle Theme" kiểm tra cả 5 chủ đề liên tiếp |
+| **Mất tiếng trên iPhone Safari / iOS app** | `src/audio/synthEngine.ts` | Kiểm tra `AudioContext.state === 'running'` sau sự kiện `pointerdown` đầu tiên |
+| **Không rung Haptic trên iPhone / văng lỗi trên Windows** | `src/platform/haptics.ts` | Kiểm tra `Capacitor.isNativePlatform()` guard |
+| **Giao diện bị lẹm vào Dynamic Island / tai thỏ / thanh Home** | `src/render/layout.ts`, `src/ui/hudView.ts`, `index.html` (`viewport-fit=cover`) | Kiểm tra biến CSS `env(safe-area-inset-top/bottom)` |
+| **Không lưu được Best High Score sau khi tắt app** | `src/platform/storage.ts` | Kiểm tra key lưu trữ & luồng ghi khi phát sự kiện `RUN_FAILED` |
+
+---
+
+## 5. Đặc Tả Bộ Công Cụ Debug Tích Hợp (`src/debug/`)
+Xây dựng sớm từ **Milestone 2** để debug cực sướng trên cả PC lẫn iPhone thật:
+- **Cách bật/tắt**:
+  - Trên Windows: nhấn phím `D`.
+  - Trên iPhone: chạm nhanh **5 lần liên tiếp** vào nhãn `STAGE` (tắt hẳn hoặc khóa cờ `VITE_ENABLE_DEBUG=false` khi build bản phát hành App Store).
+- **Tính năng trong Debug Overlay**:
+  1. **Perf Meter**: FPS hiện tại, số Particle đang active trong Pool, bộ nhớ JS (nếu trình duyệt hỗ trợ).
+  2. **Deterministic Seed Box**: Hiện `Run Seed` hiện tại + nút **Copy Replay JSON** (gồm `seed` + lịch sử nước đi) + ô nhập `Seed` để tái hiện lỗi giống hệt 100%.
+  3. **Instant Cheats**:
+     - `Next Stage` / `Win Stage` / `Trigger Fail`
+     - Chọn nhanh 1 trong 6 **Objective** để test
+     - Chọn nhanh 1 trong 5 **Theme** để soi đồ họa & texture
+     - Cấp nhanh bất kỳ **Buff Card** nào
+     - Bật/tắt **CRT Shader** để đo chênh lệch FPS.

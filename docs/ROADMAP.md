@@ -1,0 +1,93 @@
+# ROADMAP.md — Lộ Trình Xây Dựng **BLOCKTRO** (Chia Nhỏ Theo Từng Phiên Chat)
+
+> Mỗi mục `Mx.y` dưới đây được thiết kế vừa khít cho **1 phiên chat duy nhất = 1 nhánh Git + 1 Pull Request**. Làm xong mỗi mục -> merge `main` -> cập nhật `PROJECT_STATE.md` -> mở chat mới!
+
+---
+
+## Milestone 1 — Nền Móng Kỹ Thuật & Vòng Lặp Core Chạy Được (Foundation & Pure Core)
+
+### `M1.1` — Project Scaffold, Tooling, CI & Blank PixiJS Portrait Canvas
+- **Nhánh**: `feat/m1-1-project-scaffold`
+- **Mục tiêu**: Khởi tạo dự án `Vite + TypeScript (strict) + PixiJS v8 + Vitest`, cấu hình GitHub Actions CI (`typecheck + test + build`), tạo khung hiển thị dọc chuẩn iPhone (có Safe Area & cap `resolution <= 2`) có thể mở test ngay qua Wi-Fi trên iPhone.
+- **Done khi**: `npm run dev -- --host` hiện khung trò chơi retro đầu tiên trên Windows & iPhone Safari; CI trên GitHub xanh 100%.
+
+### `M1.2` — Core Engine: Deterministic RNG, Board 8×8, Pieces & Line Clear
+- **Nhánh**: `feat/m1-2-core-board`
+- **Mục tiêu**: Xây `src/core/rng.ts`, `board.ts`, `pieces.ts`, `shared/types.ts`, `shared/eventBus.ts`. Đặt mảnh, kiểm tra hợp lệ, xóa đồng thời nhiều hàng/cột, phát hiện bàn hết chỗ (`hasAnyValidMove`), gạch lõi (`CORE`).
+- **Done khi**: Bộ Vitest unit test đạt độ phủ đầy đủ mọi biên lưới 8×8, chạy thuần Node không đụng Pixi/DOM.
+
+### `M1.3` — Core Engine: Smart Piece Spawner & Combo Scoring
+- **Nhánh**: `feat/m1-3-spawner-scoring`
+- **Mục tiêu**: Xây `src/core/spawner.ts` (Smart Spawner chống chia 3 mảnh chết oan) và `src/core/scoring.ts` (điểm đặt, 1–4+ line clear, Combo Multiplier, All Clear, Stage Bonus).
+- **Done khi**: Chạy simulation 500 ván ngẫu nhiên bằng Vitest chứng minh Smart Spawner giảm hẳn tình trạng chết oan đầu màn & điểm combo tính chính xác 100%.
+
+---
+
+## Milestone 2 — Trải Nghiệm Kéo Thả Siêu Mượt Trên iPhone & Debug Toolkit
+
+### `M2.1` — PixiJS Board View, Tray 3 Mảnh & Responsive iPhone Layout
+- **Nhánh**: `feat/m2-1-board-tray-render`
+- **Mục tiêu**: Xây `src/render/layout.ts`, `boardView.ts`, `trayView.ts` vẽ lưới 8×8 sát 2 mép + khay 3 mảnh gạch bằng `RenderTexture` cache (1–2 draw calls).
+- **Done khi**: Mở trên iPhone thật thấy bố cục cân đối, không bị lẹm Dynamic Island / thanh Home.
+
+### `M2.2` — Touch Drag-and-Drop (+65px Offset), Ghost Preview & Line-Clear Highlight
+- **Nhánh**: `feat/m2-2-touch-drag`
+- **Mục tiêu**: Xây `src/render/dragController.ts` với Touch Offset +65px trên thiết bị cảm ứng, bóng mờ Ghost vị trí đặt, và hiệu ứng phát sáng ngay toàn bộ hàng/cột sắp ăn trước khi thả tay.
+- **Done khi**: Chơi thử mượt bằng 1 tay trên iPhone thật, cảm giác kéo/snap chính xác không bị che ngón tay.
+
+### `M2.3` — Built-in Debug Overlay, FPS Meter & Deterministic Replay
+- **Nhánh**: `feat/m2-3-debug-toolkit`
+- **Mục tiêu**: Xây `src/debug/debugOverlay.ts` & `replayRecorder.ts` (bật bằng phím `D` hoặc chạm 5 lần `STAGE`): xem FPS, Seed hiện tại, copy Replay JSON, cheat nhảy màn / test mục tiêu / đổi chủ đề.
+- **Done khi**: Có thể tái hiện 100% cùng một bàn chơi từ 1 con số `seed`.
+
+---
+
+## Milestone 3 — Vòng Lặp Roguelite Kiểu Balatro (6 Mục Tiêu + 6 Thẻ Buff + HUD)
+
+### `M3.1` — Hệ Thống 6 Loại Mục Tiêu Màn & RunController
+- **Nhánh**: `feat/m3-1-objectives-run`
+- **Mục tiêu**: Xây `src/core/objectives.ts` (`SCORE_TARGET`, `TIME_ATTACK`, `COMBO_STREAK`, `BIG_BLAST`, `LINE_HUNTER`, `CORE_BREAKER`) và `src/core/runController.ts` quản lý trọn vòng đời Run -> Stage -> Next Stage / Run Over (luôn xoay vòng mục tiêu không trùng màn trước).
+- **Done khi**: Unit test đầy đủ điều kiện thắng & thua cho cả 6 mục tiêu + test được từng mục tiêu qua Debug Overlay.
+
+### `M3.2` — Hệ Thống 6 Thẻ Buff / Relic & Màn Hình Chọn Thẻ Kiểu Balatro
+- **Nhánh**: `feat/m3-2-buffs-relics`
+- **Mục tiêu**: Xây `src/core/buffs.ts` (6 thẻ: Overdrive, Fresh Hand/Reroll, Chrono Chip, Prism Edge, Nova Blast/Bomb, Midas Circuit) + giao diện chọn 1 trong 3 thẻ giữa các màn (có animation lật/lắc retro) + nút kỹ năng Reroll/Bomb.
+- **Done khi**: Chọn thẻ hoạt động đúng thực tế trong màn kế tiếp, test toàn diện bằng Vitest.
+
+### `M3.3` — Full Portrait HUD, Persistence (Best Score) & Game Over / Stage Flow
+- **Nhánh**: `feat/m3-3-hud-flow`
+- **Mục tiêu**: Hoàn thiện `src/ui/hudView.ts`, `overlays.ts` (English UI: Title, Stage Intro Banner, Objective Progress/Timer, Stage Score / Run Total / Best, Pause/Settings, Run Over) + `src/platform/storage.ts`.
+- **Done khi**: Chơi trọn vẹn từ đầu tới cuối nhiều Run liên tiếp, lưu High Score bền vững sau khi reload.
+
+---
+
+## Milestone 4 — Đồ Họa Retro CRT Balatro, 5 Chủ Đề Động & Âm Thanh Synth
+
+### `M4.1` — 5 Chủ Đề Hình Ảnh (Background + Palette + Tile Textures Đổi Mỗi Màn)
+- **Nhánh**: `feat/m4-1-themes-backgrounds`
+- **Mục tiêu**: Tạo bộ ảnh/art retro cho 5 chủ đề (`DEEP_SPACE`, `SOLAR_DESERT`, `ABYSSAL_SEA`, `MIDNIGHT_SKY`, `ALIEN_PLANET`) + `themeRegistry.ts`, `tileTextures.ts` (texture gạch đổi đồng bộ theo màn), `backgroundView.ts`.
+- **Done khi**: Mỗi lần qua màn, background + bảng màu + texture gạch chuyển đổi mượt mà, VRAM thấp, không giật khung hình.
+
+### `M4.2` — CRT GLSL Shader & Balatro Juice FX Pool (Particles, Shake, Popups)
+- **Nhánh**: `feat/m4-2-crt-juice-fx`
+- **Mục tiêu**: Xây `src/render/crtFilter.ts` (scanlines, vignette, chromatic flash khi nổ lớn, có nút tắt/bật) + `src/render/fxPool.ts` (Object Pool cho mảnh vỡ pixel, chữ điểm nảy lò xo, rung màn hình).
+- **Done khi**: Đạt 60fps ổn định trên iPhone ngay cả khi nổ Triple/Quad Clear kèm CRT shader.
+
+### `M4.3` — 100% Procedural Web Audio Synth (SFX + BGM Đổi Theo Chủ Đề) & Haptics
+- **Nhánh**: `feat/m4-3-audio-haptics`
+- **Mục tiêu**: Xây `src/audio/synthEngine.ts`, `sfx.ts` (âm combo lên tông kiểu Balatro), `bgm.ts` (nhạc nền synth nhẹ đổi thang âm theo 5 chủ đề) + `src/platform/haptics.ts` (chuẩn bị gọi Capacitor Haptics).
+- **Done khi**: Âm thanh mở khóa chuẩn trên Safari iPhone, không rè, có nút tắt riêng BGM / SFX.
+
+---
+
+## Milestone 5 — Đóng Gói iOS Native (Capacitor) & Xuất Bản App Store / TestFlight
+
+### `M5.1` — Tích Hợp Capacitor iOS, Taptic Haptics, App Icon & Splash Screen
+- **Nhánh**: `feat/m5-1-capacitor-ios`
+- **Mục tiêu**: Cấu hình Capacitor, plugin Haptics & Preferences native, bộ App Icon retro chuẩn iOS, Splash Screen, tắt Debug Flag cho bản Production.
+- **Done khi**: Cấu trúc thư mục `ios/` hoàn chỉnh, sẵn sàng build Xcode.
+
+### `M5.2` — GitHub Actions macOS Build Pipeline & TestFlight Readiness
+- **Nhánh**: `feat/m5-2-ios-ci-release`
+- **Mục tiêu**: Tạo `.github/workflows/ios-build.yml` trên runner `macos-latest` để build archive/IPA tự động (hoặc checklist ngắn gọn nếu bạn thuê Mac vài giờ để ký & upload lên App Store Connect).
+- **Done khi**: Cài được bản build thật lên iPhone qua TestFlight, chạy mượt 60fps, sẵn sàng nộp duyệt App Store!
