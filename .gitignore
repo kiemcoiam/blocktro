@@ -21,13 +21,20 @@ ios/DerivedData/
 *.xcarchive
 *.dSYM.zip
 
-# Env & secrets
+# Env & secrets (NEVER commit to public repo)
 .env
 .env.local
 .env.*.local
 *.p12
+*.p8
+*.pem
+*.key
 *.mobileprovision
 *.cer
+AuthKey_*.p8
+ExportOptions.plist
+google-services.json
+GoogleService-Info.plist
 
 # OS & Editor files
 .DS_Store

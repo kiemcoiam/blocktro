@@ -71,6 +71,13 @@ flowchart LR
 | **`src/shared/`** | **Định nghĩa dùng chung** | Không chứa business logic |
 | `shared/types.ts` | Interface cho Grid, Piece, Objective, Buff, Theme, RunState, Command | Pure TS |
 | `shared/eventBus.ts` | Typed EventBus nhẹ (zero-dependency) | Pure TS |
+| **`Entry, Styles, Tests & CI`** | **Điểm khởi chạy, CSS Safe Area, Kiểm thử & CI** | Không chứa game logic |
+| `index.html` | Viewport khóa zoom + `viewport-fit=cover` + meta iOS WebApp | HTML |
+| `src/main.ts` | Entry point khởi chạy `mountApp` & dọn dẹp Vite HMR | `render/app.ts`, `styles/main.css` |
+| `src/vite-env.d.ts` | Khai báo type cho Vite client (`*.css`, `import.meta.hot`) | `vite/client` |
+| `src/styles/main.css` | Reset full-viewport `100dvh`, chặn bounce/select iOS Safari, biến Safe Area | CSS |
+| `tests/layout.test.ts` | Unit tests thuần Node cho DPR cap (`<= 2`) và layout dọc Safe Area | `vitest`, `render/layout.ts` |
+| `.github/workflows/ci.yml` | GitHub Actions CI (`npm ci` -> `typecheck` -> `test` -> `build`, Node 22) | GitHub Actions |
 
 ---
 
