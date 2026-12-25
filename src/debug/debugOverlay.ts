@@ -6,15 +6,9 @@ const STAGE_TAP_TARGET = 5;
 const STAGE_TAP_GAP_MS = 600;
 const DEFAULT_SPAWN_CORE_COUNT = 3;
 
-const OBJECTIVE_OPTIONS: readonly ObjectiveType[] = [
-  'SCORE_TARGET', 'TIME_ATTACK', 'COMBO_STREAK', 'BIG_BLAST', 'LINE_HUNTER', 'CORE_BREAKER',
-];
-const THEME_OPTIONS: readonly ThemeId[] = [
-  'DEEP_SPACE', 'SOLAR_DESERT', 'ABYSSAL_SEA', 'MIDNIGHT_SKY', 'ALIEN_PLANET',
-];
-const BUFF_OPTIONS: readonly BuffId[] = [
-  'COMBO_AMPLIFIER', 'REROLL_TRAY', 'TIME_WARP', 'LINE_SHARPER', 'SAFETY_BOMB', 'GOLDEN_TOUCH',
-];
+const OBJECTIVE_OPTIONS: readonly ObjectiveType[] = ['SCORE_TARGET', 'TIME_ATTACK', 'COMBO_STREAK', 'BIG_BLAST', 'LINE_HUNTER', 'CORE_BREAKER'];
+const THEME_OPTIONS: readonly ThemeId[] = ['DEEP_SPACE', 'SOLAR_DESERT', 'ABYSSAL_SEA', 'MIDNIGHT_SKY', 'ALIEN_PLANET'];
+const BUFF_OPTIONS: readonly BuffId[] = ['COMBO_AMPLIFIER', 'REROLL_TRAY', 'TIME_WARP', 'LINE_SHARPER', 'SAFETY_BOMB', 'GOLDEN_TOUCH'];
 
 export interface DebugTelemetrySnapshot {
   readonly seed: number;
@@ -24,12 +18,12 @@ export interface DebugTelemetrySnapshot {
   readonly stageScore: number;
   readonly comboCount: number;
   readonly activeParticles?: number | null;
+  readonly stageNumber?: number;
+  readonly objectiveType?: ObjectiveType;
+  readonly phase?: string;
 }
 
-export interface DebugActionFeedback {
-  readonly ok: boolean;
-  readonly message: string;
-}
+export interface DebugActionFeedback { readonly ok: boolean; readonly message: string; }
 
 export interface DebugOverlayHost {
   getSnapshot: () => DebugTelemetrySnapshot;
@@ -39,7 +33,6 @@ export interface DebugOverlayHost {
   redealTray: () => void;
   clearBoard: () => void;
   spawnCoreTiles: (count: number) => void;
-  // Pre-wired extension slots for Milestone 3–4 (auto-enabled when provided)
   onNextStage?: () => void;
   onWinStage?: () => void;
   onTriggerFail?: () => void;
@@ -75,18 +68,11 @@ export class StageTapDetector {
   recordTap(nowMs = performance.now()): boolean {
     this.count = nowMs - this.lastTapMs <= this.maxGapMs ? this.count + 1 : 1;
     this.lastTapMs = nowMs;
-    if (this.count >= this.requiredTaps) {
-      this.count = 0;
-      this.lastTapMs = -Infinity;
-      return true;
-    }
+    if (this.count >= this.requiredTaps) { this.count = 0; this.lastTapMs = -Infinity; return true; }
     return false;
   }
 
-  reset(): void {
-    this.count = 0;
-    this.lastTapMs = -Infinity;
-  }
+  reset(): void { this.count = 0; this.lastTapMs = -Infinity; }
 }
 
 export function isEditableElement(target: EventTarget | null): boolean {
@@ -108,25 +94,15 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, t
   return node;
 }
 
-function mkRow(...children: HTMLElement[]): HTMLDivElement {
-  const row = el('div', 'dbg-row');
-  row.append(...children);
-  return row;
-}
-
-function mkSection(label: string, ...children: HTMLElement[]): HTMLDivElement {
-  const sec = el('div', 'dbg-section');
-  sec.append(el('span', 'dbg-label', label), ...children);
-  return sec;
-}
+const mkRow = (...children: HTMLElement[]): HTMLDivElement => { const r = el('div', 'dbg-row'); r.append(...children); return r; };
+const mkSection = (label: string, ...children: HTMLElement[]): HTMLDivElement => { const s = el('div', 'dbg-section'); s.append(el('span', 'dbg-label', label), ...children); return s; };
 
 function mkSelect<T extends string>(options: readonly T[], disabled: boolean): HTMLSelectElement {
   const select = el('select', 'dbg-select');
   select.disabled = disabled;
   for (const value of options) {
     const opt = document.createElement('option');
-    opt.value = value;
-    opt.textContent = value;
+    opt.value = value; opt.textContent = value;
     select.appendChild(opt);
   }
   return select;
@@ -134,8 +110,7 @@ function mkSelect<T extends string>(options: readonly T[], disabled: boolean): H
 
 function mkBtn(label: string, onClick: () => void, signal: AbortSignal, variant = '', disabled = false): HTMLButtonElement {
   const btn = el('button', variant ? `dbg-btn ${variant}` : 'dbg-btn', label);
-  btn.type = 'button';
-  btn.disabled = disabled;
+  btn.type = 'button'; btn.disabled = disabled;
   if (!disabled) btn.addEventListener('click', onClick, { signal });
   return btn;
 }
@@ -158,12 +133,12 @@ export function createDebugOverlay(host: DebugOverlayHost, mountParent: HTMLElem
 
   const perfLine = el('div', 'dbg-perf', 'FPS --  |  FX N/A  |  MEM N/A');
   const metaLine = el('div', 'dbg-meta', 'SEED -  |  MOVES 0  |  CELLS 0/64  |  CORE 0');
-  const seedInput = el('input', 'dbg-input');
-  seedInput.type = 'text';
-  seedInput.placeholder = 'Seed (number or text)';
-  const jsonBox = el('textarea', 'dbg-json');
-  jsonBox.placeholder = 'Replay JSON (copy or paste here)...';
+  const seedInput = el('input', 'dbg-input'); seedInput.type = 'text'; seedInput.placeholder = 'Seed (number or text)';
+  const jsonBox = el('textarea', 'dbg-json'); jsonBox.placeholder = 'Replay or Snapshot JSON (copy / paste)...';
   const statusLine = el('div', 'dbg-status', '');
+  const objSelect = mkSelect(OBJECTIVE_OPTIONS, !host.onSelectObjective);
+  const themeSelect = mkSelect(THEME_OPTIONS, !host.onSelectTheme);
+  const buffSelect = mkSelect(BUFF_OPTIONS, !host.onGrantBuff);
 
   const setStatus = (message: string, isError = false): void => {
     statusLine.textContent = message;
@@ -172,23 +147,18 @@ export function createDebugOverlay(host: DebugOverlayHost, mountParent: HTMLElem
 
   const syncTelemetry = (): void => {
     const snap = host.getSnapshot();
-    const fxText = snap.activeParticles == null ? 'N/A' : String(snap.activeParticles);
-    const nextPerf = `FPS ${currentFps}  |  FX ${fxText}  |  MEM ${readJsHeapMb()}`;
+    const nextPerf = `FPS ${currentFps}  |  FX ${snap.activeParticles == null ? 'N/A' : snap.activeParticles}  |  MEM ${readJsHeapMb()}`;
     if (nextPerf !== lastPerfText) { perfLine.textContent = nextPerf; lastPerfText = nextPerf; }
-    const nextMeta = `SEED ${snap.seed}  |  MOVES ${snap.moveCount}  |  CELLS ${snap.occupiedCells}/64  |  CORE ${snap.coreCount}`;
+    const stagePrefix = snap.stageNumber !== undefined && snap.objectiveType ? `STG ${snap.stageNumber} ${snap.objectiveType}${snap.phase ? ` [${snap.phase}]` : ''}  |  ` : '';
+    const nextMeta = `${stagePrefix}SEED ${snap.seed}  |  MOVES ${snap.moveCount}  |  CELLS ${snap.occupiedCells}/64  |  CORE ${snap.coreCount}`;
     if (nextMeta !== lastMetaText) { metaLine.textContent = nextMeta; lastMetaText = nextMeta; }
-    if (snap.seed !== lastSeedShown && document.activeElement !== seedInput) {
-      seedInput.value = String(snap.seed);
-      lastSeedShown = snap.seed;
-    }
+    if (snap.objectiveType && document.activeElement !== objSelect && objSelect.value !== snap.objectiveType) objSelect.value = snap.objectiveType;
+    if (snap.seed !== lastSeedShown && document.activeElement !== seedInput) { seedInput.value = String(snap.seed); lastSeedShown = snap.seed; }
   };
 
   const setVisible = (next: boolean): void => {
     if (visible === next) return;
-    visible = next;
-    root.hidden = !next;
-    fpsAccumMs = 0;
-    fpsFrames = 0;
+    visible = next; root.hidden = !next; fpsAccumMs = 0; fpsFrames = 0;
     if (next) syncTelemetry();
   };
 
@@ -196,19 +166,11 @@ export function createDebugOverlay(host: DebugOverlayHost, mountParent: HTMLElem
     const json = host.exportReplayJson();
     jsonBox.value = json;
     try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(json);
-        setStatus(`Copied Replay JSON (${json.length} chars)`);
-        return;
-      }
-    } catch {
-      // Fallback below for HTTP LAN on iPhone Safari
-    }
-    jsonBox.focus();
-    jsonBox.select();
-    jsonBox.setSelectionRange(0, json.length);
+      if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(json); setStatus(`Copied JSON (${json.length} chars)`); return; }
+    } catch { /* Fallback below for HTTP LAN on iPhone Safari */ }
+    jsonBox.focus(); jsonBox.select(); jsonBox.setSelectionRange(0, json.length);
     const copied = typeof document.execCommand === 'function' && document.execCommand('copy');
-    setStatus(copied ? `Copied Replay JSON (${json.length} chars)` : 'JSON ready in box — tap & Copy');
+    setStatus(copied ? `Copied JSON (${json.length} chars)` : 'JSON ready in box — tap & Copy');
   };
 
   const closeBtn = mkBtn('CLOSE [D]', () => setVisible(false), signal, 'dbg-btn--danger');
@@ -220,21 +182,12 @@ export function createDebugOverlay(host: DebugOverlayHost, mountParent: HTMLElem
     const raw = seedInput.value.trim();
     if (!raw) { setStatus('Enter a seed value first', true); return; }
     host.resetToSeed(/^-?\d+$/.test(raw) ? Number(raw) : raw);
-    syncTelemetry();
-    setStatus(`Reset to seed ${host.getSnapshot().seed}`);
+    syncTelemetry(); setStatus(`Reset to seed ${host.getSnapshot().seed}`);
   };
 
-  const objSelect = mkSelect(OBJECTIVE_OPTIONS, !host.onSelectObjective);
-  const themeSelect = mkSelect(THEME_OPTIONS, !host.onSelectTheme);
-  const buffSelect = mkSelect(BUFF_OPTIONS, !host.onGrantBuff);
   const crtBtn = mkBtn(
     host.onToggleCrt ? `CRT: ${host.getCrtEnabled?.() ? 'ON' : 'OFF'}` : 'CRT (M4.2)',
-    () => {
-      if (!host.onToggleCrt) return;
-      const next = !(host.getCrtEnabled?.() ?? true);
-      host.onToggleCrt(next);
-      crtBtn.textContent = `CRT: ${next ? 'ON' : 'OFF'}`;
-    },
+    () => { if (!host.onToggleCrt) return; const next = !(host.getCrtEnabled?.() ?? true); host.onToggleCrt(next); crtBtn.textContent = `CRT: ${next ? 'ON' : 'OFF'}`; },
     signal, '', !host.onToggleCrt,
   );
 
@@ -243,17 +196,9 @@ export function createDebugOverlay(host: DebugOverlayHost, mountParent: HTMLElem
     mkSection('PERF & STATE', perfLine, metaLine),
     mkSection(
       'DETERMINISTIC SEED & REPLAY',
-      mkRow(
-        seedInput,
-        mkBtn('APPLY SEED', applySeed, signal, 'dbg-btn--accent'),
-        mkBtn('RESET SEED', () => { const s = host.getSnapshot().seed; host.resetToSeed(s); syncTelemetry(); setStatus(`Restarted seed ${s}`); }, signal),
-      ),
-      mkRow(
-        mkBtn('COPY REPLAY', () => { void copyReplay(); }, signal, 'dbg-btn--accent'),
-        mkBtn('LOAD REPLAY', () => { const fb = host.loadReplayJson(jsonBox.value); setStatus(fb.message, !fb.ok); if (fb.ok) syncTelemetry(); }, signal),
-      ),
-      jsonBox,
-      statusLine,
+      mkRow(seedInput, mkBtn('APPLY SEED', applySeed, signal, 'dbg-btn--accent'), mkBtn('RESET SEED', () => { const s = host.getSnapshot().seed; host.resetToSeed(s); syncTelemetry(); setStatus(`Restarted seed ${s}`); }, signal)),
+      mkRow(mkBtn('COPY REPLAY', () => { void copyReplay(); }, signal, 'dbg-btn--accent'), mkBtn('LOAD REPLAY', () => { const fb = host.loadReplayJson(jsonBox.value); setStatus(fb.message, !fb.ok); if (fb.ok) syncTelemetry(); }, signal)),
+      jsonBox, statusLine,
     ),
     mkSection(
       'BOARD & TRAY CHEATS',
@@ -266,11 +211,11 @@ export function createDebugOverlay(host: DebugOverlayHost, mountParent: HTMLElem
     mkSection(
       'M3–M4 HOOKS (OBJ / THEME / BUFF / CRT)',
       mkRow(
-        mkBtn('NEXT STAGE', () => host.onNextStage?.(), signal, '', !host.onNextStage),
-        mkBtn('WIN STAGE', () => host.onWinStage?.(), signal, '', !host.onWinStage),
-        mkBtn('FAIL RUN', () => host.onTriggerFail?.(), signal, 'dbg-btn--danger', !host.onTriggerFail),
+        mkBtn('NEXT STAGE', () => { host.onNextStage?.(); syncTelemetry(); setStatus(`Jumped to Stage ${host.getSnapshot().stageNumber ?? ''}`); }, signal, '', !host.onNextStage),
+        mkBtn('WIN STAGE', () => { host.onWinStage?.(); syncTelemetry(); setStatus('Stage force-cleared'); }, signal, '', !host.onWinStage),
+        mkBtn('FAIL RUN', () => { host.onTriggerFail?.(); syncTelemetry(); setStatus('Run force-failed'); }, signal, 'dbg-btn--danger', !host.onTriggerFail),
       ),
-      mkRow(objSelect, mkBtn('SET OBJ', () => host.onSelectObjective?.(objSelect.value as ObjectiveType), signal, '', !host.onSelectObjective)),
+      mkRow(objSelect, mkBtn('SET OBJ', () => { const o = objSelect.value as ObjectiveType; host.onSelectObjective?.(o); syncTelemetry(); setStatus(`Objective set to ${o}`); }, signal, '', !host.onSelectObjective)),
       mkRow(themeSelect, mkBtn('THEME', () => host.onSelectTheme?.(themeSelect.value as ThemeId), signal, '', !host.onSelectTheme)),
       mkRow(buffSelect, mkBtn('BUFF', () => host.onGrantBuff?.(buffSelect.value as BuffId), signal, '', !host.onGrantBuff), crtBtn),
     ),
@@ -287,19 +232,13 @@ export function createDebugOverlay(host: DebugOverlayHost, mountParent: HTMLElem
     isVisible: () => visible,
     setVisible,
     toggle: () => setVisible(!visible),
-    recordStageTap: (nowMs?: number) => {
-      const triggered = tapDetector.recordTap(nowMs);
-      if (triggered) setVisible(!visible);
-      return triggered;
-    },
+    recordStageTap: (nowMs?: number) => { const triggered = tapDetector.recordTap(nowMs); if (triggered) setVisible(!visible); return triggered; },
     tick: (deltaMS: number) => {
       if (!visible) return;
-      fpsAccumMs += deltaMS;
-      fpsFrames += 1;
+      fpsAccumMs += deltaMS; fpsFrames += 1;
       if (fpsAccumMs < PERF_REFRESH_MS) return;
       currentFps = Math.round((fpsFrames * 1000) / fpsAccumMs);
-      fpsAccumMs = 0;
-      fpsFrames = 0;
+      fpsAccumMs = 0; fpsFrames = 0;
       syncTelemetry();
     },
     refreshNow: () => { if (visible) syncTelemetry(); },

@@ -115,7 +115,108 @@ export type ThemeId =
 
 export type RunFailReason = 'NO_VALID_MOVES' | 'TIME_UP' | 'OUT_OF_MOVES';
 
+export type RunPhase = 'PLAYING' | 'STAGE_CLEARED' | 'RUN_OVER';
+
+export const RUN_SNAPSHOT_KIND = 'BLOCKTRO_RUN_SNAPSHOT';
+export const RUN_SNAPSHOT_VERSION = 1;
+
+export interface ScoreStateSnapshot {
+  readonly stageScore: number;
+  readonly runScore: number;
+  readonly comboCount: number;
+  readonly movesSinceLastClear: number;
+  readonly maxComboInStage: number;
+}
+
+export interface RunSnapshot {
+  readonly kind: typeof RUN_SNAPSHOT_KIND;
+  readonly version: typeof RUN_SNAPSHOT_VERSION;
+  readonly seed: number;
+  readonly rngState: number;
+  readonly nextPieceInstanceId: number;
+  readonly stageNumber: number;
+  readonly phase: RunPhase;
+  readonly failReason: RunFailReason | null;
+  readonly lastObjectiveType: ObjectiveType | null;
+  readonly moveCount: number;
+  readonly lastStageBonus: number;
+  readonly boardCells: readonly CellValue[];
+  readonly tray: readonly (PieceInstance | null)[];
+  readonly scoreState: ScoreStateSnapshot;
+  readonly objective: ObjectiveProgressState;
+}
+
+export interface RunStateView {
+  readonly seed: number;
+  readonly stageNumber: number;
+  readonly phase: RunPhase;
+  readonly failReason: RunFailReason | null;
+  readonly lastObjectiveType: ObjectiveType | null;
+  readonly moveCount: number;
+  readonly lastStageBonus: number;
+  readonly stageScore: number;
+  readonly runScore: number;
+  readonly comboCount: number;
+  readonly maxComboInStage: number;
+  readonly occupiedCells: number;
+  readonly coreCount: number;
+  readonly hasAnyValidMove: boolean;
+  readonly objective: ObjectiveProgressState;
+  readonly tray: readonly (PieceInstance | null)[];
+}
+
+export interface ObjectiveModifiers {
+  readonly extraTimeSeconds?: number;
+  readonly extraMoves?: number;
+}
+
+export interface ObjectiveConfig {
+  readonly type: ObjectiveType;
+  readonly title: string;
+  readonly target: number;
+  readonly timeLimitSeconds: number | null;
+  readonly moveLimit: number | null;
+  readonly altLinesTarget: number | null;
+  readonly coreCount: number | null;
+}
+
+export interface ObjectiveProgressState {
+  readonly config: ObjectiveConfig;
+  readonly current: number;
+  readonly completed: boolean;
+  readonly elapsedTimeSeconds: number;
+  readonly remainingTimeSeconds: number | null;
+  readonly movesUsed: number;
+  readonly remainingMoves: number | null;
+  readonly bestSingleMoveScore: number;
+  readonly linesClearedTotal: number;
+  readonly coresBroken: number;
+}
+
+export type RunCommand =
+  | { readonly type: 'START_RUN'; readonly seed: number | string; readonly forcedObjective?: ObjectiveType }
+  | { readonly type: 'PLACE_PIECE'; readonly slotIndex: number; readonly row: number; readonly col: number }
+  | { readonly type: 'TICK_TIMER'; readonly dtSeconds: number }
+  | { readonly type: 'NEXT_STAGE'; readonly forcedObjective?: ObjectiveType; readonly allowFromAnyPhase?: boolean }
+  | { readonly type: 'DEBUG_WIN_STAGE' }
+  | { readonly type: 'DEBUG_TRIGGER_FAIL'; readonly reason?: RunFailReason }
+  | { readonly type: 'DEBUG_SELECT_OBJECTIVE'; readonly objectiveType: ObjectiveType }
+  | { readonly type: 'DEBUG_REDEAL_TRAY' }
+  | { readonly type: 'DEBUG_CLEAR_BOARD' }
+  | { readonly type: 'DEBUG_SPAWN_CORE'; readonly count: number };
+
 export interface DomainEventMap {
+  RUN_STARTED: {
+    readonly seed: number;
+    readonly stageNumber: number;
+    readonly objectiveType: ObjectiveType;
+  };
+  STAGE_STARTED: {
+    readonly stageNumber: number;
+    readonly objectiveType: ObjectiveType;
+    readonly target: number;
+    readonly coreCount: number;
+  };
   PIECE_PLACED: {
     readonly pieceId: string;
     readonly originRow: number;
