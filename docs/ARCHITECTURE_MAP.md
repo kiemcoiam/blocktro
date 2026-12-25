@@ -77,6 +77,10 @@ flowchart LR
 | `src/vite-env.d.ts` | Khai báo type cho Vite client (`*.css`, `import.meta.hot`) | `vite/client` |
 | `src/styles/main.css` | Reset full-viewport `100dvh`, chặn bounce/select iOS Safari, biến Safe Area | CSS |
 | `tests/layout.test.ts` | Unit tests thuần Node cho DPR cap (`<= 2`) và layout dọc Safe Area | `vitest`, `render/layout.ts` |
+| `tests/rng.test.ts` | Unit tests cho Mulberry32 PRNG, seed normalization, save/restore state & weighted pick | `vitest`, `core/rng.ts` |
+| `tests/eventBus.test.ts` | Unit tests cho typed `EventBus` (`on`, `once`, `off`, `emit`, `clear`, `DomainEventMap`) | `vitest`, `shared/eventBus.ts` |
+| `tests/pieces.test.ts` | Unit tests cho 37 mảnh gạch chuẩn hóa, trọng số và rút ngẫu nhiên xác định | `vitest`, `core/pieces.ts`, `core/rng.ts` |
+| `tests/board.test.ts` | Unit tests biên lưới `8×8`, xóa hàng/cột giao nhau, `previewPlacement`, gạch lõi `CORE` & deadlock | `vitest`, `core/board.ts`, `core/pieces.ts`, `core/rng.ts` |
 | `.github/workflows/ci.yml` | GitHub Actions CI (`npm ci` -> `typecheck` -> `test` -> `build`, Node 22) | GitHub Actions |
 
 ---
