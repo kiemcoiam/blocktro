@@ -47,11 +47,12 @@ flowchart LR
 | `themes/themeRegistry.ts` | Registry 5 chủ đề (`DEEP_SPACE`, `SOLAR_DESERT`, `ABYSSAL_SEA`, `MIDNIGHT_SKY`, `ALIEN_PLANET`) | Pure TS |
 | `themes/tileTextures.ts` | Sinh 1 `RenderTexture` Atlas duy nhất (10 loại ô: `empty`, 6 màu, `CORE`, `GOLD`, `highlight`) cho 1 draw call | `pixi.js`, `shared/types.ts` |
 | **`src/render/`** | **PixiJS v8 WebGL Renderer (60fps GPU)** | Không sửa state của `core/` |
-| `render/app.ts` | Khởi tạo PixiJS Application, Safe Area + `visualViewport`, ghép `BoardView` & `TrayView`, cap `resolution <= 2` | `pixi.js`, `themes/`, `core/` |
+| `render/app.ts` | Khởi tạo PixiJS Application, Safe Area + `visualViewport`, ghép `BoardView`, `TrayView` & `DragController`, cap `resolution <= 2` | `pixi.js`, `themes/`, `core/` |
 | `render/layout.ts` | Tính toán tọa độ chuẩn xác (HUD, Board 8×8 sát 2 mép, `boardFrameRect`, 3 `traySlotRects`, `trayCellSize`, hit-test) | Pure math (`shared/types.ts`) |
 | `render/boardView.ts` | Vẽ lưới 8×8 bằng Sprite Pool Zero-GC (`3×64` sprites), viền CRT, gạch `CORE`/`GOLD`, Ghost & Clear-Line Preview | `pixi.js`, `tileTextures.ts`, `layout.ts` |
-| `render/trayView.ts` | Vẽ khay 3 mảnh bằng Sprite Pool Zero-GC (`3×9` sprites), căn giữa mảnh, pop-in spring & idle float | `pixi.js`, `tileTextures.ts`, `layout.ts` |
-| `render/dragController.ts` | Xử lý cảm ứng iOS Touch, **Touch Offset +65px**, snap vào lưới, hủy kéo mượt | `layout.ts`, `runController.ts` |
+| `render/trayView.ts` | Vẽ khay 3 mảnh bằng Sprite Pool Zero-GC (`3×9` sprites), căn giữa mảnh, `clearSlot`, pop-in spring & idle float | `pixi.js`, `tileTextures.ts`, `layout.ts` |
+| `render/dragMath.ts` | Toán kéo-thả thuần: **Touch Offset +65px**, căn tâm mảnh, biên & snap từ tính (`findSnapOrigin`), hit-test mở rộng khay | Pure math (`layout.ts`, `shared/types.ts`) |
+| `render/dragController.ts` | Xử lý cảm ứng iOS Touch Zero-GC (`9` tile + `9` shadow sprites), dirty-checked Ghost/Clear Preview, snap đặt & bật về mượt | `pixi.js`, `dragMath.ts`, `boardView.ts`, `trayView.ts` |
 | `render/backgroundView.ts` | Hiển thị ảnh nền retro theo chủ đề + lớp chuyển động sao/cát/bọt nhẹ | `pixi.js`, `themes/` |
 | `render/crtFilter.ts` | Custom GLSL Shader CRT (scanlines, vignette, chromatic flash khi nổ lớn, bật/tắt được) | `pixi.js` |
 | `render/fxPool.ts` | **Object Pool** cho Particles vỡ gạch, Floating Score Popups, Screen Shake (Zero-GC) | `pixi.js` |
@@ -77,6 +78,7 @@ flowchart LR
 | `src/vite-env.d.ts` | Khai báo type cho Vite client (`*.css`, `import.meta.hot`) | `vite/client` |
 | `src/styles/main.css` | Reset full-viewport `100dvh`, chặn bounce/select iOS Safari, biến Safe Area | CSS |
 | `tests/layout.test.ts` | Unit tests thuần Node (11 tests) cho DPR cap, Safe Area mọi đời iPhone/Safari, 3 slot khay & quy đổi tọa độ | `vitest`, `render/layout.ts` |
+| `tests/dragMath.test.ts` | Unit tests thuần Node (11 tests) cho Touch Offset `+65px`, snap 4 góc, edge/magnetic forgiveness, Line-Clear Preview & pickup khay | `vitest`, `render/dragMath.ts`, `core/board.ts` |
 | `tests/rng.test.ts` | Unit tests cho Mulberry32 PRNG, seed normalization, save/restore state & weighted pick | `vitest`, `core/rng.ts` |
 | `tests/eventBus.test.ts` | Unit tests cho typed `EventBus` (`on`, `once`, `off`, `emit`, `clear`, `DomainEventMap`) | `vitest`, `shared/eventBus.ts` |
 | `tests/pieces.test.ts` | Unit tests cho 37 mảnh gạch chuẩn hóa, trọng số và rút ngẫu nhiên xác định | `vitest`, `core/pieces.ts`, `core/rng.ts` |
@@ -109,7 +111,7 @@ flowchart LR
 
 | Triệu chứng lỗi (Bạn thấy gì?) | Kiểm tra NGAY file này | Cách chẩn đoán nhanh |
 |---|---|---|
-| **Kéo gạch bị lệch tay / che ngón tay / snap sai ô** | `src/render/dragController.ts`, `src/render/layout.ts` | Bật Debug Overlay xem lưới hitbox & giá trị `TOUCH_OFFSET_Y` |
+| **Kéo gạch bị lệch tay / che ngón tay / snap sai ô** | `src/render/dragMath.ts`, `src/render/dragController.ts`, `src/render/layout.ts` | Chạy `npm run test -- dragMath.test.ts` & kiểm tra `TOUCH_OFFSET_Y` / `MAGNETIC_SNAP_RADIUS` |
 | **Gạch đặt được chỗ không hợp lệ / không đặt được chỗ trống** | `src/core/board.ts` | Chạy `npm run test -- board.test.ts` + copy Seed lỗi |
 | **Ăn hàng/cột sai, không xóa gạch, hoặc tính sai điểm / combo** | `src/core/board.ts`, `src/core/scoring.ts` | Bật Debug Overlay -> export State Snapshot -> viết 1 unit test tái hiện |
 | **Ra 3 mảnh "chết chắc" vô lý khi bàn còn trống** | `src/core/spawner.ts` | Kiểm tra hàm kiểm tra khả năng đặt (`canFitAny`) + test seed |
