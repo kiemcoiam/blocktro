@@ -38,8 +38,8 @@ flowchart LR
 | `core/rng.ts` | Deterministic PRNG (`Mulberry32`) từ `seed` | Pure TS |
 | `core/board.ts` | Lưới `8×8` (`Uint8Array(64)`), kiểm tra đặt hợp lệ, xóa hàng/cột, tạo gạch lõi (`CORE`) | Pure TS |
 | `core/pieces.ts` | Định nghĩa hình dạng các mảnh gạch & bảng trọng số xuất hiện | Pure TS |
-| `core/spawner.ts` | Thuật toán **Smart Piece Spawner** (chia 3 mảnh hợp lý, tránh chết oan) | `board.ts`, `pieces.ts`, `rng.ts` |
-| `core/scoring.ts` | Tính điểm đặt, điểm ăn 1–4+ hàng, Combo Multiplier, All Clear, Stage Bonus | `buffs.ts` |
+| `core/spawner.ts` | Thuật toán **Smart Piece Spawner** (chia 3 mảnh hợp lý với 1-step lookahead, tránh chết oan) | `board.ts`, `pieces.ts`, `rng.ts` |
+| `core/scoring.ts` | Tính điểm đặt, điểm ăn 1–4+ hàng, Combo Multiplier, All Clear, Stage Bonus | `shared/types.ts` (nhận `ScoringModifiers` thuần dữ liệu) |
 | `core/objectives.ts` | 6 loại Mục Tiêu màn (`SCORE_TARGET`, `TIME_ATTACK`, `COMBO_STREAK`, `BIG_BLAST`, `LINE_HUNTER`, `CORE_BREAKER`) | Pure TS |
 | `core/buffs.ts` | 6 Thẻ Buff kiểu Balatro + tính toán modifier & kỹ năng chủ động (Reroll, Bomb) | Pure TS |
 | `core/runController.ts` | Điều phối vòng đời Run/Stage, nhận Command, phát Domain Events, xuất/nhập JSON Snapshot | Chỉ trong `core/` + `shared/` |
@@ -81,6 +81,8 @@ flowchart LR
 | `tests/eventBus.test.ts` | Unit tests cho typed `EventBus` (`on`, `once`, `off`, `emit`, `clear`, `DomainEventMap`) | `vitest`, `shared/eventBus.ts` |
 | `tests/pieces.test.ts` | Unit tests cho 37 mảnh gạch chuẩn hóa, trọng số và rút ngẫu nhiên xác định | `vitest`, `core/pieces.ts`, `core/rng.ts` |
 | `tests/board.test.ts` | Unit tests biên lưới `8×8`, xóa hàng/cột giao nhau, `previewPlacement`, gạch lõi `CORE` & deadlock | `vitest`, `core/board.ts`, `core/pieces.ts`, `core/rng.ts` |
+| `tests/scoring.test.ts` | Unit tests điểm đặt, 1–6+ line clear, Combo Multiplier & grace window, Buff modifiers, All Clear & Stage Bonus | `vitest`, `core/scoring.ts`, `core/board.ts`, `core/pieces.ts` |
+| `tests/spawner.test.ts` | Unit tests Smart Piece Spawner (determinism, heavy cap, tight boards) & simulation 500 ván so sánh Smart vs Naive | `vitest`, `core/spawner.ts`, `core/board.ts`, `core/scoring.ts`, `core/rng.ts` |
 | `.github/workflows/ci.yml` | GitHub Actions CI (`npm ci` -> `typecheck` -> `test` -> `build`, Node 22) | GitHub Actions |
 
 ---
