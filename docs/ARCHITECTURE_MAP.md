@@ -51,7 +51,7 @@ flowchart LR
 | `render/layout.ts` | Tính toán tọa độ chuẩn xác (HUD, Board 8×8 sát 2 mép, `boardFrameRect`, 3 `traySlotRects`, `trayCellSize`, hit-test) | Pure math (`shared/types.ts`) |
 | `render/boardView.ts` | Vẽ lưới 8×8 bằng Sprite Pool Zero-GC (`3×64` sprites), viền CRT, gạch `CORE`/`GOLD`, Ghost & Clear-Line Preview | `pixi.js`, `tileTextures.ts`, `layout.ts` |
 | `render/trayView.ts` | Vẽ khay 3 mảnh bằng Sprite Pool Zero-GC (`3×9` sprites), căn giữa mảnh, `clearSlot`, pop-in spring & idle float | `pixi.js`, `tileTextures.ts`, `layout.ts` |
-| `render/dragMath.ts` | Toán kéo-thả thuần: **Touch Offset +95px**, căn tâm mảnh, biên & snap từ tính (`findSnapOrigin`), hit-test mở rộng khay | Pure math (`layout.ts`, `shared/types.ts`) |
+| `render/dragMath.ts` | Toán kéo-thả thuần: **Touch Offset +115px**, căn tâm mảnh, biên & snap từ tính (`findSnapOrigin`), hit-test mở rộng khay | Pure math (`layout.ts`, `shared/types.ts`) |
 | `render/dragController.ts` | Xử lý cảm ứng iOS Touch Zero-GC (`9` tile + `9` shadow sprites), dirty-checked Ghost/Clear Preview, snap đặt & bật về mượt | `pixi.js`, `dragMath.ts`, `boardView.ts`, `trayView.ts` |
 | `render/backgroundView.ts` | Hiển thị ảnh nền retro theo chủ đề + lớp chuyển động sao/cát/bọt nhẹ | `pixi.js`, `themes/` |
 | `render/crtFilter.ts` | Custom GLSL Shader CRT (scanlines, vignette, chromatic flash khi nổ lớn, bật/tắt được) | `pixi.js` |
@@ -78,7 +78,7 @@ flowchart LR
 | `src/vite-env.d.ts` | Khai báo type cho Vite client (`*.css`, `import.meta.hot`) | `vite/client` |
 | `src/styles/main.css` | Reset full-viewport `100dvh`, chặn bounce/select iOS Safari, biến Safe Area | CSS |
 | `tests/layout.test.ts` | Unit tests thuần Node (11 tests) cho DPR cap, Safe Area mọi đời iPhone/Safari, 3 slot khay & quy đổi tọa độ | `vitest`, `render/layout.ts` |
-| `tests/dragMath.test.ts` | Unit tests thuần Node (11 tests) cho Touch Offset `+95px`, snap 4 góc, edge/magnetic forgiveness, Line-Clear Preview & pickup khay | `vitest`, `render/dragMath.ts`, `core/board.ts` |
+| `tests/dragMath.test.ts` | Unit tests thuần Node (11 tests) cho Touch Offset `+115px`, snap 4 góc, edge/magnetic forgiveness, Line-Clear Preview & pickup khay | `vitest`, `render/dragMath.ts`, `core/board.ts` |
 | `tests/rng.test.ts` | Unit tests cho Mulberry32 PRNG, seed normalization, save/restore state & weighted pick | `vitest`, `core/rng.ts` |
 | `tests/eventBus.test.ts` | Unit tests cho typed `EventBus` (`on`, `once`, `off`, `emit`, `clear`, `DomainEventMap`) | `vitest`, `shared/eventBus.ts` |
 | `tests/pieces.test.ts` | Unit tests cho 37 mảnh gạch chuẩn hóa, trọng số và rút ngẫu nhiên xác định | `vitest`, `core/pieces.ts`, `core/rng.ts` |
