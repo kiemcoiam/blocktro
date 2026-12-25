@@ -36,7 +36,7 @@ export interface DragControllerOptions {
 /**
  * Zero-GC touch & pointer drag controller for BLOCKTRO.
  * Pre-allocates 9 shadow + 9 tile sprites sharing the RenderTexture Atlas,
- * applies +65px touch lift, drives dirty-checked Ghost + Clear-Line Preview, and snaps cleanly.
+ * applies +95px touch lift, drives dirty-checked Ghost + Clear-Line Preview, and snaps cleanly.
  */
 export class DragController {
   readonly container = new Container({ label: 'DragLayer', eventMode: 'none' });

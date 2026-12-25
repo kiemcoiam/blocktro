@@ -41,9 +41,9 @@ function pieceCenterAt(
 }
 
 describe('touch offset & anchor math', () => {
-  it('applies +65px vertical lift on touch and 0px on mouse/pen', () => {
-    expect(TOUCH_OFFSET_Y).toBe(65);
-    expect(computeDragAnchor({ x: 200, y: 500 }, 'touch')).toEqual({ x: 200, y: 435 });
+  it('applies +95px vertical lift on touch and 0px on mouse/pen', () => {
+    expect(TOUCH_OFFSET_Y).toBe(95);
+    expect(computeDragAnchor({ x: 200, y: 500 }, 'touch')).toEqual({ x: 200, y: 405 });
     expect(computeDragAnchor({ x: 200, y: 500 }, 'mouse')).toEqual({ x: 200, y: 500 });
     expect(computeDragAnchor({ x: 200, y: 500 }, 'pen')).toEqual({ x: 200, y: 500 });
   });
@@ -67,7 +67,7 @@ describe('touch offset & anchor math', () => {
 });
 
 describe('findSnapOrigin', () => {
-  it('snaps accurately with +65px touch offset across corners and shapes on iPhone layouts', () => {
+  it('snaps accurately with +95px touch offset across corners and shapes on iPhone layouts', () => {
     const board = new Board();
     const shapes = ['DOT_1', 'SQUARE_2', 'SQUARE_3', 'LINE_5H', 'LINE_5V', 'L_4_90'];
 
@@ -86,7 +86,7 @@ describe('findSnapOrigin', () => {
 
         for (const target of targets) {
           const desiredCenter = pieceCenterAt(layout, piece, target.row, target.col);
-          // Finger sits 65px BELOW the desired piece center on touch screens
+          // Finger sits TOUCH_OFFSET_Y (95px) BELOW the desired piece center on touch screens
           const fingerPoint = { x: desiredCenter.x, y: desiredCenter.y + TOUCH_OFFSET_Y };
           const anchor = computeDragAnchor(fingerPoint, 'touch');
           const snap = findSnapOrigin(anchor, piece, layout, (r, c) =>
