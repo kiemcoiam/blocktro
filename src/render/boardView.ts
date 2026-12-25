@@ -1,0 +1,281 @@
+import { Container, Graphics, Sprite } from 'pixi.js';
+import type { Board } from '../core/board';
+import {
+  BOARD_CELL_COUNT,
+  BOARD_SIZE,
+  CELL_CORE,
+  CELL_EMPTY,
+  CELL_GOLD,
+  type CellValue,
+  type ClearPreview,
+  type PieceDefinition,
+  type TileColorId,
+} from '../shared/types';
+import type { TileTextureAtlas } from '../themes/tileTextures';
+import { boardCellToPoint, type PortraitLayout } from './layout';
+
+const OVERLAY_NONE = 0;
+const OVERLAY_GHOST = 1;
+const OVERLAY_CLEAR = 2;
+
+/**
+ * Zero-GC PixiJS v8 view for the 8x8 BLOCKTRO board.
+ * Pre-allocates 64x3 sprites sharing a single RenderTexture Atlas (1 draw call).
+ */
+export class BoardView {
+  readonly container: Container;
+
+  private readonly frameGraphics: Graphics;
+  private readonly pulseBorderGraphics: Graphics;
+  private readonly gridLayer: Container;
+  private readonly tileLayer: Container;
+  private readonly overlayLayer: Container;
+
+  private readonly gridSprites: Sprite[];
+  private readonly tileSprites: Sprite[];
+  private readonly overlaySprites: Sprite[];
+  private readonly cellValues: Uint8Array;
+  private readonly overlayMode: Uint8Array;
+
+  private atlas: TileTextureAtlas;
+  private layout: PortraitLayout | null = null;
+  private elapsedSeconds = 0;
+  private hasSpecialTiles = false;
+  private hasClearOverlay = false;
+
+  constructor(atlas: TileTextureAtlas) {
+    this.atlas = atlas;
+    this.container = new Container({ label: 'BoardView' });
+    this.frameGraphics = new Graphics();
+    this.pulseBorderGraphics = new Graphics();
+    this.gridLayer = new Container({ label: 'BoardGridLayer' });
+    this.tileLayer = new Container({ label: 'BoardTileLayer' });
+    this.overlayLayer = new Container({ label: 'BoardOverlayLayer' });
+
+    this.gridSprites = new Array<Sprite>(BOARD_CELL_COUNT);
+    this.tileSprites = new Array<Sprite>(BOARD_CELL_COUNT);
+    this.overlaySprites = new Array<Sprite>(BOARD_CELL_COUNT);
+    this.cellValues = new Uint8Array(BOARD_CELL_COUNT);
+    this.overlayMode = new Uint8Array(BOARD_CELL_COUNT);
+
+    for (let i = 0; i < BOARD_CELL_COUNT; i += 1) {
+      const gridSprite = new Sprite(atlas.empty);
+      const tileSprite = new Sprite(atlas.empty);
+      const overlaySprite = new Sprite(atlas.highlight);
+
+      tileSprite.visible = false;
+      overlaySprite.visible = false;
+
+      this.gridSprites[i] = gridSprite;
+      this.tileSprites[i] = tileSprite;
+      this.overlaySprites[i] = overlaySprite;
+
+      this.gridLayer.addChild(gridSprite);
+      this.tileLayer.addChild(tileSprite);
+      this.overlayLayer.addChild(overlaySprite);
+    }
+
+    this.container.addChild(
+      this.frameGraphics,
+      this.pulseBorderGraphics,
+      this.gridLayer,
+      this.tileLayer,
+      this.overlayLayer,
+    );
+  }
+
+  applyLayout(layout: PortraitLayout): void {
+    this.layout = layout;
+    this.redrawFrame(layout);
+
+    const { cellSize } = layout;
+    for (let row = 0; row < BOARD_SIZE; row += 1) {
+      for (let col = 0; col < BOARD_SIZE; col += 1) {
+        const idx = row * BOARD_SIZE + col;
+        const pos = boardCellToPoint(layout, row, col);
+
+        const gridSprite = this.gridSprites[idx]!;
+        gridSprite.position.set(pos.x, pos.y);
+        gridSprite.width = cellSize;
+        gridSprite.height = cellSize;
+
+        const tileSprite = this.tileSprites[idx]!;
+        tileSprite.position.set(pos.x, pos.y);
+        tileSprite.width = cellSize;
+        tileSprite.height = cellSize;
+
+        const overlaySprite = this.overlaySprites[idx]!;
+        overlaySprite.position.set(pos.x, pos.y);
+        overlaySprite.width = cellSize;
+        overlaySprite.height = cellSize;
+      }
+    }
+  }
+
+  setTextures(atlas: TileTextureAtlas): void {
+    this.atlas = atlas;
+    for (let i = 0; i < BOARD_CELL_COUNT; i += 1) {
+      this.gridSprites[i]!.texture = atlas.empty;
+      const val = this.cellValues[i] as CellValue;
+      if (val !== CELL_EMPTY) {
+        this.tileSprites[i]!.texture = atlas.getCellTexture(val);
+      }
+      if (this.overlayMode[i] === OVERLAY_CLEAR) {
+        this.overlaySprites[i]!.texture = atlas.highlight;
+      }
+    }
+    if (this.layout) {
+      this.redrawFrame(this.layout);
+    }
+  }
+
+  syncBoard(board: Board): void {
+    let specialFound = false;
+    for (let row = 0; row < BOARD_SIZE; row += 1) {
+      for (let col = 0; col < BOARD_SIZE; col += 1) {
+        const idx = row * BOARD_SIZE + col;
+        const val = board.getCell(row, col);
+        this.cellValues[idx] = val;
+
+        const sprite = this.tileSprites[idx]!;
+        if (val === CELL_EMPTY) {
+          sprite.visible = false;
+        } else {
+          sprite.texture = this.atlas.getCellTexture(val);
+          sprite.alpha = 1;
+          sprite.visible = true;
+          if (val === CELL_CORE || val === CELL_GOLD) {
+            specialFound = true;
+          }
+        }
+      }
+    }
+    this.hasSpecialTiles = specialFound;
+  }
+
+  /** Renders Ghost Placement + Line-Clear Highlight without allocations (used by M2.2 drag). */
+  setGhostPreview(
+    piece: PieceDefinition,
+    originRow: number,
+    originCol: number,
+    colorId: TileColorId,
+    preview: ClearPreview,
+  ): void {
+    this.clearPreview();
+    if (!preview.valid) {
+      return;
+    }
+
+    const pieceTexture = this.atlas.colors[colorId];
+    for (let i = 0; i < piece.cells.length; i += 1) {
+      const cell = piece.cells[i]!;
+      const r = originRow + cell.row;
+      const c = originCol + cell.col;
+      if (r < 0 || r >= BOARD_SIZE || c < 0 || c >= BOARD_SIZE) continue;
+      const idx = r * BOARD_SIZE + c;
+      const sprite = this.overlaySprites[idx]!;
+      sprite.texture = pieceTexture;
+      sprite.tint = 0xffffff;
+      sprite.alpha = 0.44;
+      sprite.visible = true;
+      this.overlayMode[idx] = OVERLAY_GHOST;
+    }
+
+    if (preview.fullRows.length === 0 && preview.fullCols.length === 0) {
+      return;
+    }
+
+    const highlightTint = this.atlas.palette.colors[colorId].light;
+    for (let i = 0; i < preview.fullRows.length; i += 1) {
+      const r = preview.fullRows[i]!;
+      for (let c = 0; c < BOARD_SIZE; c += 1) {
+        this.markClearCell(r * BOARD_SIZE + c, highlightTint);
+      }
+    }
+    for (let i = 0; i < preview.fullCols.length; i += 1) {
+      const c = preview.fullCols[i]!;
+      for (let r = 0; r < BOARD_SIZE; r += 1) {
+        this.markClearCell(r * BOARD_SIZE + c, highlightTint);
+      }
+    }
+    this.hasClearOverlay = true;
+  }
+
+  clearPreview(): void {
+    for (let i = 0; i < BOARD_CELL_COUNT; i += 1) {
+      if (this.overlayMode[i] !== OVERLAY_NONE) {
+        this.overlayMode[i] = OVERLAY_NONE;
+        this.overlaySprites[i]!.visible = false;
+      }
+    }
+    this.hasClearOverlay = false;
+  }
+
+  update(dtSeconds: number): void {
+    this.elapsedSeconds += dtSeconds;
+
+    // Gentle CRT cabinet glow breath
+    const wave = 0.5 + 0.5 * Math.sin(this.elapsedSeconds * 2.2);
+    this.pulseBorderGraphics.alpha = 0.3 + 0.42 * wave;
+
+    if (this.hasSpecialTiles) {
+      const specialAlpha = 0.86 + 0.14 * (0.5 + 0.5 * Math.sin(this.elapsedSeconds * 4.5));
+      for (let i = 0; i < BOARD_CELL_COUNT; i += 1) {
+        const val = this.cellValues[i];
+        if (val === CELL_CORE || val === CELL_GOLD) {
+          this.tileSprites[i]!.alpha = specialAlpha;
+        }
+      }
+    }
+
+    if (this.hasClearOverlay) {
+      const clearAlpha = 0.34 + 0.34 * (0.5 + 0.5 * Math.sin(this.elapsedSeconds * 9.0));
+      for (let i = 0; i < BOARD_CELL_COUNT; i += 1) {
+        if (this.overlayMode[i] === OVERLAY_CLEAR) {
+          this.overlaySprites[i]!.alpha = clearAlpha;
+        }
+      }
+    }
+  }
+
+  destroy(): void {
+    this.container.destroy({ children: true });
+  }
+
+  private markClearCell(index: number, tint: number): void {
+    const sprite = this.overlaySprites[index]!;
+    sprite.texture = this.atlas.highlight;
+    sprite.tint = tint;
+    sprite.alpha = 0.55;
+    sprite.visible = true;
+    this.overlayMode[index] = OVERLAY_CLEAR;
+  }
+
+  private redrawFrame(layout: PortraitLayout): void {
+    const { boardFrameRect } = layout;
+    const { palette } = this.atlas;
+
+    this.frameGraphics.clear();
+    this.frameGraphics
+      .roundRect(
+        boardFrameRect.x,
+        boardFrameRect.y,
+        boardFrameRect.width,
+        boardFrameRect.height,
+        10,
+      )
+      .fill({ color: palette.boardBg, alpha: 0.98 })
+      .stroke({ width: 2, color: palette.boardBorder, alpha: 0.55 });
+
+    this.pulseBorderGraphics.clear();
+    this.pulseBorderGraphics
+      .roundRect(
+        boardFrameRect.x - 2,
+        boardFrameRect.y - 2,
+        boardFrameRect.width + 4,
+        boardFrameRect.height + 4,
+        12,
+      )
+      .stroke({ width: 1.75, color: palette.boardPulse, alpha: 0.85 });
+  }
+}
