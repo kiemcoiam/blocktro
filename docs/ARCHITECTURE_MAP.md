@@ -45,12 +45,12 @@ flowchart LR
 | `core/runController.ts` | Điều phối vòng đời Run/Stage, nhận Command, phát Domain Events, xuất/nhập JSON Snapshot | Chỉ trong `core/` + `shared/` |
 | **`src/themes/`** | **Cấu hình 5 Chủ Đề CRT (Data-driven)** | Pure Data + Config |
 | `themes/themeRegistry.ts` | Registry 5 chủ đề (`DEEP_SPACE`, `SOLAR_DESERT`, `ABYSSAL_SEA`, `MIDNIGHT_SKY`, `ALIEN_PLANET`) | Pure TS |
-| `themes/tileTextures.ts` | Công thức vẽ texture gạch theo từng chủ đề & **cache thành PixiJS RenderTexture** | `pixi.js` |
+| `themes/tileTextures.ts` | Sinh 1 `RenderTexture` Atlas duy nhất (10 loại ô: `empty`, 6 màu, `CORE`, `GOLD`, `highlight`) cho 1 draw call | `pixi.js`, `shared/types.ts` |
 | **`src/render/`** | **PixiJS v8 WebGL Renderer (60fps GPU)** | Không sửa state của `core/` |
-| `render/app.ts` | Khởi tạo PixiJS Application, resize Responsive Portrait + Safe Area + cap `resolution <= 2` | `pixi.js` |
-| `render/layout.ts` | Tính toán tọa độ chuẩn xác cho Top HUD, Board 8×8 sát mép, Tray 3 mảnh cho mọi màn iPhone | Pure math |
-| `render/boardView.ts` | Vẽ lưới 8×8, ô gạch tĩnh, gạch lõi vàng, Ghost Preview, phát sáng hàng/cột sắp ăn | `pixi.js`, `tileTextures.ts` |
-| `render/trayView.ts` | Vẽ khay 3 mảnh gạch, animation xuất hiện đợt gạch mới | `pixi.js` |
+| `render/app.ts` | Khởi tạo PixiJS Application, Safe Area + `visualViewport`, ghép `BoardView` & `TrayView`, cap `resolution <= 2` | `pixi.js`, `themes/`, `core/` |
+| `render/layout.ts` | Tính toán tọa độ chuẩn xác (HUD, Board 8×8 sát 2 mép, `boardFrameRect`, 3 `traySlotRects`, `trayCellSize`, hit-test) | Pure math (`shared/types.ts`) |
+| `render/boardView.ts` | Vẽ lưới 8×8 bằng Sprite Pool Zero-GC (`3×64` sprites), viền CRT, gạch `CORE`/`GOLD`, Ghost & Clear-Line Preview | `pixi.js`, `tileTextures.ts`, `layout.ts` |
+| `render/trayView.ts` | Vẽ khay 3 mảnh bằng Sprite Pool Zero-GC (`3×9` sprites), căn giữa mảnh, pop-in spring & idle float | `pixi.js`, `tileTextures.ts`, `layout.ts` |
 | `render/dragController.ts` | Xử lý cảm ứng iOS Touch, **Touch Offset +65px**, snap vào lưới, hủy kéo mượt | `layout.ts`, `runController.ts` |
 | `render/backgroundView.ts` | Hiển thị ảnh nền retro theo chủ đề + lớp chuyển động sao/cát/bọt nhẹ | `pixi.js`, `themes/` |
 | `render/crtFilter.ts` | Custom GLSL Shader CRT (scanlines, vignette, chromatic flash khi nổ lớn, bật/tắt được) | `pixi.js` |
@@ -76,7 +76,7 @@ flowchart LR
 | `src/main.ts` | Entry point khởi chạy `mountApp` & dọn dẹp Vite HMR | `render/app.ts`, `styles/main.css` |
 | `src/vite-env.d.ts` | Khai báo type cho Vite client (`*.css`, `import.meta.hot`) | `vite/client` |
 | `src/styles/main.css` | Reset full-viewport `100dvh`, chặn bounce/select iOS Safari, biến Safe Area | CSS |
-| `tests/layout.test.ts` | Unit tests thuần Node cho DPR cap (`<= 2`) và layout dọc Safe Area | `vitest`, `render/layout.ts` |
+| `tests/layout.test.ts` | Unit tests thuần Node (11 tests) cho DPR cap, Safe Area mọi đời iPhone/Safari, 3 slot khay & quy đổi tọa độ | `vitest`, `render/layout.ts` |
 | `tests/rng.test.ts` | Unit tests cho Mulberry32 PRNG, seed normalization, save/restore state & weighted pick | `vitest`, `core/rng.ts` |
 | `tests/eventBus.test.ts` | Unit tests cho typed `EventBus` (`on`, `once`, `off`, `emit`, `clear`, `DomainEventMap`) | `vitest`, `shared/eventBus.ts` |
 | `tests/pieces.test.ts` | Unit tests cho 37 mảnh gạch chuẩn hóa, trọng số và rút ngẫu nhiên xác định | `vitest`, `core/pieces.ts`, `core/rng.ts` |
