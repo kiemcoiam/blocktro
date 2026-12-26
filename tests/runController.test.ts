@@ -421,11 +421,11 @@ describe('RunController — Deterministic Seed, Snapshot Export/Import & Debug C
 });
 
 describe('RunController — M3.2 Buff / Relic Integration (All 6 Cards)', () => {
-  it('offers 3 deterministic buffs on STAGE_CLEARED, acquires picked buff, and starts next stage', () => {
+  it('offers 4 deterministic reward cards on STAGE_CLEARED, acquires picked Relic buff, and starts next stage', () => {
     const bus = createDomainEventBus();
     const offered: string[][] = [];
     const acquired: { buffId: string; level: number; viaDebug: boolean }[] = [];
-    bus.on('BUFF_OFFERED', (e) => offered.push([...e.choices]));
+    bus.on('REWARD_OFFERED', (e) => offered.push(e.offers.map((o) => o.cardId)));
     bus.on('BUFF_ACQUIRED', (e) => acquired.push(e));
 
     const ctrlA = new RunController({ seed: 2026, eventBus: bus });
@@ -433,19 +433,19 @@ describe('RunController — M3.2 Buff / Relic Integration (All 6 Cards)', () => 
     ctrlA.debugWinStage();
     ctrlB.debugWinStage();
 
-    const choicesA = ctrlA.getState().buffs.pendingChoices;
-    const choicesB = ctrlB.getState().buffs.pendingChoices;
-    expect(choicesA).toHaveLength(3);
-    expect(choicesA).toEqual(choicesB);
-    expect(offered).toEqual([choicesA]);
+    const offersA = ctrlA.getState().buffs.pendingOffers;
+    const offersB = ctrlB.getState().buffs.pendingOffers;
+    expect(offersA).toHaveLength(4);
+    expect(offersA).toEqual(offersB);
+    expect(offered).toEqual([offersA.map((o) => o.cardId)]);
 
-    const picked = choicesA[1]!;
-    expect(ctrlA.dispatch({ type: 'PICK_BUFF', buffId: picked }).ok).toBe(true);
+    const relicOffer = offersA.find((o) => o.category === 'RELIC')!;
+    expect(ctrlA.dispatch({ type: 'PICK_BUFF', buffId: relicOffer.cardId as never }).ok).toBe(true);
     expect(ctrlA.getPhase()).toBe('PLAYING');
     expect(ctrlA.getState().stageNumber).toBe(2);
-    expect(ctrlA.getBuffLevel(picked)).toBe(1);
-    expect(ctrlA.getState().buffs.pendingChoices).toEqual([]);
-    expect(acquired).toEqual([{ buffId: picked, level: 1, viaDebug: false }]);
+    expect(ctrlA.getBuffLevel(relicOffer.cardId as never)).toBe(1);
+    expect(ctrlA.getState().buffs.pendingOffers).toEqual([]);
+    expect(acquired).toEqual([{ buffId: relicOffer.cardId, level: 1, viaDebug: false }]);
   });
 
   it('applies COMBO_AMPLIFIER (+0.5x) and LINE_SHARPER (+40% on 2+ lines) to move scores', () => {

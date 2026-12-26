@@ -6,6 +6,7 @@ import {
   type CellCoord,
   type DifficultyMode,
   type ObjectiveType,
+  type SpawnerModifiers,
   type TileColorId,
 } from '../shared/types';
 import type { Board } from './board';
@@ -67,7 +68,11 @@ export function getStageClearBonusMultiplier(mode: DifficultyMode): number {
  * Dynamically tightens Smart Spawner generosity as stages climb and in HARD mode.
  * Keeps Stage 1 NORMAL identical to DEFAULT_SPAWNER_CONFIG while adding genuine late-game pressure.
  */
-export function getStageSpawnerConfig(stageNumber: number, difficulty: DifficultyMode): SpawnerConfig {
+export function getStageSpawnerConfig(
+  stageNumber: number,
+  difficulty: DifficultyMode,
+  modifiers?: SpawnerModifiers,
+): SpawnerConfig {
   const safeStage = Math.max(1, Math.floor(stageNumber));
   const profile = DIFFICULTY_PROFILES[difficulty];
   const rampSteps = Math.max(0, safeStage - 2);
@@ -85,6 +90,8 @@ export function getStageSpawnerConfig(stageNumber: number, difficulty: Difficult
       Number((DEFAULT_SPAWNER_CONFIG.lineClearAssistMultiplier - rampSteps * 0.07 - (difficulty === 'HARD' ? 0.18 : 0)).toFixed(3)),
     ),
     duplicateDefPenalty: DEFAULT_SPAWNER_CONFIG.duplicateDefPenalty,
+    smallPieceWeightMultiplier: modifiers?.smallPieceWeightMultiplier,
+    heavyPieceWeightMultiplier: modifiers?.heavyPieceWeightMultiplier,
   };
 }
 

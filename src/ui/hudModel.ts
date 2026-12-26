@@ -7,17 +7,15 @@ import {
   formatObjectiveSummaryLocalized,
   formatRunOverBanner,
   formatStageClearBanner,
-  formatStageIntroGoalLocalized,
   formatStageLabel,
   getDifficultyLabel,
   getFailReasonLabel,
-  getObjectiveTitle,
-  getThemeDisplayName,
   getUiStrings,
   type Language,
 } from '../shared/i18n';
 import type { DifficultyMode, ObjectiveProgressState, PlaceResult, RunFailReason, RunPhase, RunStateView } from '../shared/types';
-import { DEFAULT_THEME_ID, getThemeDefinition, toCssHex, type ThemeDefinition } from '../themes/themeRegistry';
+
+export * from './stageIntroModel';
 
 export type UiScreen = 'TITLE' | 'PLAYING' | 'PAUSED' | 'BUFF_PICKER' | 'RUN_OVER';
 export type HudTone = 'cyan' | 'gold' | 'magenta' | 'muted';
@@ -85,21 +83,6 @@ export interface HudViewModel {
   readonly needsRescue: boolean;
   readonly audioMuted: boolean;
   readonly audioLabel: string;
-}
-
-export interface StageIntroModel {
-  readonly stageNumber: number;
-  readonly difficulty: DifficultyMode;
-  readonly stageLabel: string;
-  readonly themeName: string;
-  readonly themeAccentHex: string;
-  readonly themeSecondaryHex: string;
-  readonly themeGoldHex: string;
-  readonly themeBgTopHex: string;
-  readonly themeBgBottomHex: string;
-  readonly objectiveTitle: string;
-  readonly objectiveGoal: string;
-  readonly isBossStage: boolean;
 }
 
 export interface RunOverModel {
@@ -174,35 +157,6 @@ export function resolveRunSeed(rawInput: string, nextAutoSeed: () => number): nu
     if (Number.isSafeInteger(parsed)) return parsed;
   }
   return trimmed;
-}
-
-export function formatStageIntroGoal(
-  objective: ObjectiveProgressState,
-  language: Language = DEFAULT_LANGUAGE,
-): string {
-  return formatStageIntroGoalLocalized(objective, language);
-}
-
-export function buildStageIntroModel(
-  state: RunStateView,
-  theme: ThemeDefinition = getThemeDefinition(DEFAULT_THEME_ID),
-  language: Language = DEFAULT_LANGUAGE,
-): StageIntroModel {
-  const isBossStage = state.objective.config.type === 'CORE_BREAKER';
-  return {
-    stageNumber: state.stageNumber,
-    difficulty: state.difficulty,
-    stageLabel: formatStageLabel(state.stageNumber, language, isBossStage, state.difficulty),
-    themeName: getThemeDisplayName(theme.id, language),
-    themeAccentHex: toCssHex(theme.ui.accentPrimary),
-    themeSecondaryHex: toCssHex(theme.ui.accentSecondary),
-    themeGoldHex: toCssHex(theme.ui.accentGold),
-    themeBgTopHex: toCssHex(theme.ui.hudPanelBg),
-    themeBgBottomHex: toCssHex(theme.ui.appBg),
-    objectiveTitle: getObjectiveTitle(state.objective.config.type, language),
-    objectiveGoal: formatStageIntroGoalLocalized(state.objective, language),
-    isBossStage,
-  };
 }
 
 export function buildRunOverModel(

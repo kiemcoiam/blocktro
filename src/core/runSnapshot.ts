@@ -9,13 +9,25 @@ import {
   type DifficultyMode,
   type ObjectiveProgressState,
   type ObjectiveType,
+  type PactId,
   type PieceInstance,
+  type RewardOffer,
+  type RewardResolutionSummary,
   type RunFailReason,
   type RunPhase,
   type RunSnapshot,
+  type StageBoostId,
 } from '../shared/types';
 import { Board } from './board';
-import { MAX_BUFF_LEVEL, isBuffId } from './buffs';
+import {
+  MAX_BUFF_LEVEL,
+  getRewardCardCategory,
+  isBuffId,
+  isMysteryOutcomeKind,
+  isPactId,
+  isRewardCardId,
+  isStageBoostId,
+} from './buffs';
 import { DEFAULT_DIFFICULTY, isDifficultyMode } from './difficulty';
 import { isObjectiveType } from './objectives';
 import { getPieceById } from './pieces';
@@ -51,7 +63,42 @@ export function cloneObjectiveProgress(state: ObjectiveProgressState): Objective
 }
 
 export function createEmptyBuffSnapshot(): BuffSnapshot {
-  return { stacks: [], rerollCharges: 0, bombCharges: 0, midasMoveCounter: 0, pendingChoices: [] };
+  return {
+    stacks: [], rerollCharges: 0, bombCharges: 0, shieldCharges: 0, midasMoveCounter: 0,
+    pendingChoices: [], pendingOffers: [], queuedStageBoosts: [], activeStageBoosts: [],
+    queuedPacts: [], activePacts: [], queuedMysteryOutcome: null, activeMysteryOutcome: null,
+    lastRewardSummary: null,
+  };
+}
+
+function parseOfferList(raw: unknown): RewardOffer[] {
+  if (!Array.isArray(raw)) return [];
+  const offers: RewardOffer[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    if (!isRewardCardId(rec.cardId)) throw new Error(`Invalid pending reward offer: ${String(rec.cardId)}`);
+    offers.push({ cardId: rec.cardId, category: getRewardCardCategory(rec.cardId) });
+  }
+  return offers;
+}
+
+function parseSummary(raw: unknown): RewardResolutionSummary | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  if (!isRewardCardId(r.cardId)) return null;
+  return {
+    cardId: r.cardId,
+    category: getRewardCardCategory(r.cardId),
+    mysteryOutcome: isMysteryOutcomeKind(r.mysteryOutcome) ? r.mysteryOutcome : null,
+    grantedBuffId: isBuffId(r.grantedBuffId) ? r.grantedBuffId : null,
+    grantedBuffLevel: nonNegOrZero(r.grantedBuffLevel),
+    bonusScore: nonNegOrZero(r.bonusScore),
+    extraGoldTiles: nonNegOrZero(r.extraGoldTiles),
+    extraRerolls: nonNegOrZero(r.extraRerolls),
+    extraBombs: nonNegOrZero(r.extraBombs),
+    extraShields: nonNegOrZero(r.extraShields),
+  };
 }
 
 export function parseBuffSnapshot(raw: unknown): BuffSnapshot {
@@ -88,12 +135,26 @@ export function parseBuffSnapshot(raw: unknown): BuffSnapshot {
     return v;
   };
 
+  const queuedStageBoosts = Array.isArray(r.queuedStageBoosts) ? r.queuedStageBoosts.filter(isStageBoostId) as StageBoostId[] : [];
+  const activeStageBoosts = Array.isArray(r.activeStageBoosts) ? r.activeStageBoosts.filter(isStageBoostId) as StageBoostId[] : [];
+  const queuedPacts = Array.isArray(r.queuedPacts) ? r.queuedPacts.filter(isPactId) as PactId[] : [];
+  const activePacts = Array.isArray(r.activePacts) ? r.activePacts.filter(isPactId) as PactId[] : [];
+
   return {
     stacks,
     rerollCharges: nonNegInt(r.rerollCharges ?? 0, 'rerollCharges'),
     bombCharges: nonNegInt(r.bombCharges ?? 0, 'bombCharges'),
+    shieldCharges: nonNegInt(r.shieldCharges ?? 0, 'shieldCharges'),
     midasMoveCounter: nonNegInt(r.midasMoveCounter ?? 0, 'midasMoveCounter'),
     pendingChoices,
+    pendingOffers: parseOfferList(r.pendingOffers),
+    queuedStageBoosts,
+    activeStageBoosts,
+    queuedPacts,
+    activePacts,
+    queuedMysteryOutcome: isMysteryOutcomeKind(r.queuedMysteryOutcome) ? r.queuedMysteryOutcome : null,
+    activeMysteryOutcome: isMysteryOutcomeKind(r.activeMysteryOutcome) ? r.activeMysteryOutcome : null,
+    lastRewardSummary: parseSummary(r.lastRewardSummary),
   };
 }
 

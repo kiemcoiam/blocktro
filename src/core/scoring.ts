@@ -27,6 +27,9 @@ export const SCORING_CONFIG: ScoringConfig = {
 export interface ScoringModifiers {
   readonly comboMultiplierBonus?: number;
   readonly multiLineBonusRate?: number;
+  readonly scoreMultiplier?: number;
+  readonly goldTileBonusExtra?: number;
+  readonly comboGraceOverride?: number;
 }
 
 export interface ComboState {
@@ -141,39 +144,31 @@ export function evaluateMoveScore(
   }
 
   const placementPoints = placeResult.placedCells.length * config.pointsPerPlacedCell;
-  const goldBonus = placeResult.clearedGoldCount * config.goldTileBonus;
+  const goldPerTile = config.goldTileBonus + (modifiers?.goldTileBonusExtra ?? 0);
+  const goldBonus = placeResult.clearedGoldCount * goldPerTile;
+  const scoreMult = modifiers?.scoreMultiplier && modifiers.scoreMultiplier > 0 ? modifiers.scoreMultiplier : 1;
+  const graceMoves = modifiers?.comboGraceOverride !== undefined ? Math.max(0, modifiers.comboGraceOverride) : config.comboGraceMoves;
 
   if (placeResult.linesCleared > 0) {
-    const canContinue =
-      prevState.comboCount > 0 && prevState.movesSinceLastClear <= config.comboGraceMoves;
+    const canContinue = prevState.comboCount > 0 && prevState.movesSinceLastClear <= graceMoves;
     const comboCount = canContinue ? prevState.comboCount + 1 : 1;
     const comboMultiplier = getComboMultiplier(comboCount, modifiers, config);
     const lineClearBasePoints = getLineClearBasePoints(placeResult.linesCleared, config);
-    const multiLineRate =
-      placeResult.linesCleared >= 2 ? (modifiers?.multiLineBonusRate ?? 0) : 0;
+    const multiLineRate = placeResult.linesCleared >= 2 ? (modifiers?.multiLineBonusRate ?? 0) : 0;
 
     const baseMultiplied = Math.round(lineClearBasePoints * comboMultiplier);
     const lineClearPoints = Math.round(lineClearBasePoints * (1 + multiLineRate) * comboMultiplier);
     const multiLineBonusPoints = lineClearPoints - baseMultiplied;
     const allClearBonus = placeResult.isAllClear ? config.allClearBonus : 0;
-    const totalPoints = placementPoints + lineClearPoints + allClearBonus + goldBonus;
+    const rawTotal = placementPoints + lineClearPoints + allClearBonus + goldBonus;
+    const totalPoints = scoreMult === 1 ? rawTotal : Math.round(rawTotal * scoreMult);
 
     return {
       nextState: { comboCount, movesSinceLastClear: 0 },
       breakdown: {
-        placed: true,
-        placementPoints,
-        lineClearBasePoints,
-        multiLineBonusPoints,
-        lineClearPoints,
-        allClearBonus,
-        goldBonus,
-        totalPoints,
-        comboCount,
-        comboMultiplier,
-        comboActive: true,
-        comboBroken: false,
-        didTriggerComboHit: comboCount >= 2,
+        placed: true, placementPoints, lineClearBasePoints, multiLineBonusPoints, lineClearPoints,
+        allClearBonus, goldBonus, totalPoints, comboCount, comboMultiplier,
+        comboActive: true, comboBroken: false, didTriggerComboHit: comboCount >= 2,
       },
     };
   }
@@ -184,29 +179,21 @@ export function evaluateMoveScore(
 
   if (comboCount > 0) {
     movesSinceLastClear += 1;
-    if (movesSinceLastClear > config.comboGraceMoves) {
+    if (movesSinceLastClear > graceMoves) {
       comboCount = 0;
       movesSinceLastClear = 0;
       comboBroken = true;
     }
   }
 
+  const rawIdleTotal = placementPoints + goldBonus;
+  const totalPoints = scoreMult === 1 ? rawIdleTotal : Math.round(rawIdleTotal * scoreMult);
   return {
     nextState: { comboCount, movesSinceLastClear },
     breakdown: {
-      placed: true,
-      placementPoints,
-      lineClearBasePoints: 0,
-      multiLineBonusPoints: 0,
-      lineClearPoints: 0,
-      allClearBonus: 0,
-      goldBonus,
-      totalPoints: placementPoints + goldBonus,
-      comboCount,
-      comboMultiplier: 1,
-      comboActive: comboCount > 0,
-      comboBroken,
-      didTriggerComboHit: false,
+      placed: true, placementPoints, lineClearBasePoints: 0, multiLineBonusPoints: 0, lineClearPoints: 0,
+      allClearBonus: 0, goldBonus, totalPoints, comboCount, comboMultiplier: 1,
+      comboActive: comboCount > 0, comboBroken, didTriggerComboHit: false,
     },
   };
 }

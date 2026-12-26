@@ -1,4 +1,5 @@
-import type { BuffId, ObjectiveType, ThemeId } from '../shared/types';
+import { ALL_DEBUG_GRANTABLE_REWARDS } from '../core/rewardCatalog';
+import type { ObjectiveType, RewardCardId, ThemeId } from '../shared/types';
 import './debugOverlay.css';
 
 const PERF_REFRESH_MS = 250;
@@ -11,7 +12,7 @@ const OBJECTIVE_OPTIONS: readonly ObjectiveType[] = [
   'CORE_BREAKER', 'DOUBLE_TROUBLE', 'GOLD_RUSH', 'CROSS_BLITZ', 'SURVIVAL_WAVE',
 ];
 const THEME_OPTIONS: readonly ThemeId[] = ['DEEP_SPACE', 'SOLAR_DESERT', 'ABYSSAL_SEA', 'MIDNIGHT_SKY', 'ALIEN_PLANET'];
-const BUFF_OPTIONS: readonly BuffId[] = ['COMBO_AMPLIFIER', 'REROLL_TRAY', 'TIME_WARP', 'LINE_SHARPER', 'SAFETY_BOMB', 'GOLDEN_TOUCH'];
+const REWARD_OPTIONS: readonly RewardCardId[] = ALL_DEBUG_GRANTABLE_REWARDS;
 
 export interface DebugTelemetrySnapshot {
   readonly seed: number;
@@ -26,6 +27,7 @@ export interface DebugTelemetrySnapshot {
   readonly themeId?: ThemeId;
   readonly phase?: string;
   readonly buffCount?: number;
+  readonly activeModsCount?: number;
 }
 
 export interface DebugActionFeedback { readonly ok: boolean; readonly message: string; }
@@ -44,7 +46,7 @@ export interface DebugOverlayHost {
   onSelectObjective?: (objective: ObjectiveType) => void;
   onSelectTheme?: (theme: ThemeId) => void;
   onCycleTheme?: () => ThemeId | void;
-  onGrantBuff?: (buff: BuffId) => void;
+  onGrantBuff?: (cardId: RewardCardId) => void;
   onToggleCrt?: (enabled: boolean) => void;
   getCrtEnabled?: () => boolean;
 }
@@ -145,7 +147,7 @@ export function createDebugOverlay(host: DebugOverlayHost, mountParent: HTMLElem
   const objSelect = mkSelect(OBJECTIVE_OPTIONS, !host.onSelectObjective);
   const themeEnabled = Boolean(host.onSelectTheme || host.onCycleTheme);
   const themeSelect = mkSelect(THEME_OPTIONS, !host.onSelectTheme);
-  const buffSelect = mkSelect(BUFF_OPTIONS, !host.onGrantBuff);
+  const buffSelect = mkSelect(REWARD_OPTIONS, !host.onGrantBuff);
 
   const setStatus = (message: string, isError = false): void => {
     statusLine.textContent = message;
@@ -158,7 +160,7 @@ export function createDebugOverlay(host: DebugOverlayHost, mountParent: HTMLElem
     if (nextPerf !== lastPerfText) { perfLine.textContent = nextPerf; lastPerfText = nextPerf; }
     const stagePrefix = snap.stageNumber !== undefined && snap.objectiveType ? `STG ${snap.stageNumber} ${snap.objectiveType}${snap.phase ? ` [${snap.phase}]` : ''}  |  ` : '';
     const themeSuffix = snap.themeId ? `  |  THM ${snap.themeId}` : '';
-    const buffSuffix = snap.buffCount !== undefined ? `  |  BUFFS ${snap.buffCount}` : '';
+    const buffSuffix = snap.buffCount !== undefined ? `  |  BUFFS ${snap.buffCount}${snap.activeModsCount ? `+${snap.activeModsCount}M` : ''}` : '';
     const nextMeta = `${stagePrefix}SEED ${snap.seed}  |  MOVES ${snap.moveCount}  |  CELLS ${snap.occupiedCells}/64  |  CORE ${snap.coreCount}${buffSuffix}${themeSuffix}`;
     if (nextMeta !== lastMetaText) { metaLine.textContent = nextMeta; lastMetaText = nextMeta; }
     if (snap.objectiveType && document.activeElement !== objSelect && objSelect.value !== snap.objectiveType) objSelect.value = snap.objectiveType;
@@ -256,9 +258,9 @@ export function createDebugOverlay(host: DebugOverlayHost, mountParent: HTMLElem
       mkRow(
         buffSelect,
         mkBtn(
-          'BUFF',
+          'REWARD',
           () => {
-            const b = buffSelect.value as BuffId;
+            const b = buffSelect.value as RewardCardId;
             host.onGrantBuff?.(b);
             syncTelemetry();
             setStatus(`Granted ${b}`);

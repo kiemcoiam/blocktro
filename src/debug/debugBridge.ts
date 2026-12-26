@@ -1,6 +1,6 @@
-import { getBuffDefinition } from '../core/buffs';
+import { getRewardCardMeta } from '../core/buffs';
 import { RUN_SNAPSHOT_KIND, parseRunSnapshotJson, type RunController } from '../core/runController';
-import type { BuffId, ObjectiveType, ThemeId } from '../shared/types';
+import type { ObjectiveType, RewardCardId, ThemeId } from '../shared/types';
 import { getThemeDefinition } from '../themes/themeRegistry';
 import { createDebugOverlay, type DebugOverlayController } from './debugOverlay';
 import { ReplayRecorder, parseReplayJson, type ReplayCommand } from './replayRecorder';
@@ -63,6 +63,7 @@ export function createDebugBridge(ctx: DebugBridgeContext): DebugBridgeHandle {
         themeId: getThemeId(),
         phase: st.phase,
         buffCount: st.buffs.stacks.length,
+        activeModsCount: st.buffs.activeStageBoosts.length + st.buffs.activePacts.length,
       };
     },
     exportReplayJson: () =>
@@ -144,13 +145,13 @@ export function createDebugBridge(ctx: DebugBridgeContext): DebugBridgeHandle {
       syncAll(false, `THEME: ${def.name}`, def.ui.accentPrimary);
       return next;
     },
-    onGrantBuff: (buffId: BuffId) => {
+    onGrantBuff: (cardId: RewardCardId) => {
       useSnapshotExport = true;
       cancelInteractions();
-      if (runController.debugGrantBuff(buffId)) {
-        const def = getBuffDefinition(buffId);
-        const lvl = runController.getBuffLevel(buffId);
-        syncAll(false, `CHEAT: +${def.name} LV.${lvl}`, def.accentColor);
+      if (runController.debugGrantReward(cardId)) {
+        const meta = getRewardCardMeta(cardId);
+        const suffix = meta.category === 'RELIC' ? ` LV.${runController.getBuffLevel(cardId as never)}` : ` [${meta.category}]`;
+        syncAll(false, `CHEAT: +${meta.name}${suffix}`, meta.accentColor);
       }
     },
     getCrtEnabled,

@@ -1,26 +1,30 @@
-import { getBuffDefinition } from '../core/buffs';
+import { getRewardCardMeta } from '../core/buffs';
 import {
   DEFAULT_LANGUAGE,
   formatBuffLevelBadge,
   formatBuffPickerSubtitle,
   formatBuffPickerTitle,
   getBuffText,
+  getMysteryText,
+  getPactText,
+  getRewardCategoryLabel,
+  getStageBoostText,
   getUiStrings,
   type Language,
 } from '../shared/i18n';
-import type { BuffId, BuffStack } from '../shared/types';
+import type { BuffId, BuffStack, MysteryCardId, PactId, RewardCardId, RewardOffer, StageBoostId } from '../shared/types';
 import './buffPickerOverlay.css';
 
 export interface BuffPickerShowPayload {
   readonly stageNumber: number;
   readonly stageBonus: number;
-  readonly choices: readonly BuffId[];
+  readonly offers: readonly RewardOffer[];
   readonly ownedStacks: readonly BuffStack[];
   readonly language?: Language;
 }
 
 export interface BuffPickerCallbacks {
-  readonly onPickBuff: (buffId: BuffId) => void;
+  readonly onPickReward: (cardId: RewardCardId) => void;
   readonly onSkip: () => void;
 }
 
@@ -50,8 +54,16 @@ function findOwnedLevel(stacks: readonly BuffStack[], id: BuffId): number {
   return 0;
 }
 
+const CATEGORY_CLASS: Readonly<Record<RewardOffer['category'], string>> = {
+  RELIC: 'buff-card--relic',
+  STAGE_BOOST: 'buff-card--boost',
+  MYSTERY: 'buff-card--mystery',
+  PACT: 'buff-card--pact',
+};
+
 /**
- * Lightweight Balatro-style Retro CRT modal for picking 1 of 3 Buff / Relic cards between stages.
+ * Balatro-style 2x2 Reward Card Picker supporting 4 distinct categories:
+ * Relic (permanent), Next-Stage Boost, Mystery (?), and Cursed Pact (+PRO / -CON).
  * Hidden during active gameplay so zero DOM work happens in the 60fps hot loop.
  */
 export function createBuffPickerOverlay(
@@ -81,24 +93,24 @@ export function createBuffPickerOverlay(
   mountParent.appendChild(backdrop);
 
   let visible = false;
-  let activeChoices: readonly BuffId[] = [];
+  let activeOffers: readonly RewardOffer[] = [];
   let pickLocked = false;
 
   const hide = (): void => {
     if (!visible) return;
     visible = false;
     pickLocked = false;
-    activeChoices = [];
+    activeOffers = [];
     lastPayload = null;
     backdrop.hidden = true;
     cardsGrid.replaceChildren();
   };
 
-  const commitPick = (buffId: BuffId): void => {
+  const commitPick = (cardId: RewardCardId): void => {
     if (!visible || pickLocked) return;
     pickLocked = true;
     hide();
-    callbacks.onPickBuff(buffId);
+    callbacks.onPickReward(cardId);
   };
 
   skipBtn.addEventListener(
@@ -116,19 +128,68 @@ export function createBuffPickerOverlay(
     'keydown',
     (event: KeyboardEvent) => {
       if (!visible || pickLocked || event.ctrlKey || event.metaKey || event.altKey) return;
-      if (event.code === 'Digit1' && activeChoices[0]) {
+      const idx =
+        event.code === 'Digit1' ? 0 : event.code === 'Digit2' ? 1 : event.code === 'Digit3' ? 2 : event.code === 'Digit4' ? 3 : -1;
+      if (idx >= 0 && activeOffers[idx]) {
         event.preventDefault();
-        commitPick(activeChoices[0]);
-      } else if (event.code === 'Digit2' && activeChoices[1]) {
-        event.preventDefault();
-        commitPick(activeChoices[1]);
-      } else if (event.code === 'Digit3' && activeChoices[2]) {
-        event.preventDefault();
-        commitPick(activeChoices[2]);
+        commitPick(activeOffers[idx]!.cardId);
       }
     },
     { signal },
   );
+
+  const buildCardNode = (offer: RewardOffer, index: number, payload: BuffPickerShowPayload, lang: Language): HTMLButtonElement => {
+    const ui = getUiStrings(lang);
+    const meta = getRewardCardMeta(offer.cardId);
+    const card = el('button', `buff-card ${CATEGORY_CLASS[offer.category]}`);
+    card.type = 'button';
+    card.style.setProperty('--buff-accent', meta.accentHex);
+    card.style.setProperty('--card-index', String(index));
+    card.dataset.cardId = offer.cardId;
+    card.dataset.category = offer.category;
+
+    const topRow = el('div', 'buff-card__top');
+    const catPill = el('span', 'buff-card__cat', getRewardCategoryLabel(offer.category, lang));
+    topRow.appendChild(catPill);
+
+    if (offer.category === 'RELIC') {
+      const buffId = offer.cardId as BuffId;
+      const text = getBuffText(buffId, lang);
+      const lvl = findOwnedLevel(payload.ownedStacks, buffId);
+      topRow.appendChild(el('span', 'buff-card__level', formatBuffLevelBadge(lvl, lang)));
+      const footRow = el('div', 'buff-card__foot');
+      footRow.append(el('span', 'buff-card__stack', text.stackHint), el('span', 'buff-card__hotkey', `[${index + 1}]`));
+      card.append(topRow, el('div', 'buff-card__name', text.name), el('p', 'buff-card__desc', text.description), footRow);
+    } else if (offer.category === 'STAGE_BOOST') {
+      const text = getStageBoostText(offer.cardId as StageBoostId, lang);
+      topRow.appendChild(el('span', 'buff-card__tag', text.shortTag));
+      const footRow = el('div', 'buff-card__foot');
+      footRow.append(el('span', 'buff-card__stack', text.footHint), el('span', 'buff-card__hotkey', `[${index + 1}]`));
+      card.append(topRow, el('div', 'buff-card__name', text.name), el('p', 'buff-card__desc', text.description), footRow);
+    } else if (offer.category === 'MYSTERY') {
+      const text = getMysteryText(offer.cardId as MysteryCardId, lang);
+      topRow.appendChild(el('span', 'buff-card__tag', text.shortTag));
+      const emblem = el('div', 'buff-card__mystery-emblem', text.shortTag);
+      const footRow = el('div', 'buff-card__foot');
+      footRow.append(el('span', 'buff-card__stack', text.footHint), el('span', 'buff-card__hotkey', `[${index + 1}]`));
+      card.append(topRow, emblem, el('div', 'buff-card__name', text.name), el('p', 'buff-card__desc', text.description), footRow);
+    } else {
+      const text = getPactText(offer.cardId as PactId, lang);
+      topRow.appendChild(el('span', 'buff-card__tag', text.shortTag));
+      const pactBody = el('div', 'buff-card__pact-body');
+      const proRow = el('div', 'buff-card__pro');
+      proRow.append(el('span', 'buff-card__pact-prefix', ui.introProPrefix), el('span', '', text.proText));
+      const conRow = el('div', 'buff-card__con');
+      conRow.append(el('span', 'buff-card__pact-prefix', ui.introConPrefix), el('span', '', text.conText));
+      pactBody.append(proRow, conRow);
+      const footRow = el('div', 'buff-card__foot');
+      footRow.append(el('span', 'buff-card__stack', lang === 'vi' ? 'Rủi ro cao' : 'High stakes'), el('span', 'buff-card__hotkey', `[${index + 1}]`));
+      card.append(topRow, el('div', 'buff-card__name', text.name), pactBody, footRow);
+    }
+
+    card.addEventListener('click', () => commitPick(offer.cardId), { signal });
+    return card;
+  };
 
   const renderCards = (payload: BuffPickerShowPayload, lang: Language): void => {
     const ui = getUiStrings(lang);
@@ -138,44 +199,16 @@ export function createBuffPickerOverlay(
     skipBtn.textContent = ui.buffSkip;
 
     const fragment = document.createDocumentFragment();
-    for (let i = 0; i < payload.choices.length; i += 1) {
-      const buffId = payload.choices[i]!;
-      const def = getBuffDefinition(buffId);
-      const text = getBuffText(buffId, lang);
-      const currentLevel = findOwnedLevel(payload.ownedStacks, buffId);
-
-      const card = el('button', 'buff-card');
-      card.type = 'button';
-      card.style.setProperty('--buff-accent', def.accentHex);
-      card.style.setProperty('--card-index', String(i));
-      card.dataset.buffId = buffId;
-
-      const topRow = el('div', 'buff-card__top');
-      topRow.append(
-        el('span', 'buff-card__tag', text.shortTag),
-        el('span', 'buff-card__level', formatBuffLevelBadge(currentLevel, lang)),
-      );
-
-      const nameEl = el('div', 'buff-card__name', text.name);
-      const descEl = el('p', 'buff-card__desc', text.description);
-      const footRow = el('div', 'buff-card__foot');
-      footRow.append(
-        el('span', 'buff-card__stack', text.stackHint),
-        el('span', 'buff-card__hotkey', `[${i + 1}]`),
-      );
-
-      card.append(topRow, nameEl, descEl, footRow);
-      card.addEventListener('click', () => commitPick(buffId), { signal });
-      fragment.appendChild(card);
+    for (let i = 0; i < payload.offers.length; i += 1) {
+      fragment.appendChild(buildCardNode(payload.offers[i]!, i, payload, lang));
     }
-
     cardsGrid.replaceChildren(fragment);
   };
 
   const show = (payload: BuffPickerShowPayload): void => {
     currentLang = payload.language ?? currentLang;
     lastPayload = payload;
-    activeChoices = payload.choices;
+    activeOffers = payload.offers;
     pickLocked = false;
     renderCards(payload, currentLang);
     visible = true;

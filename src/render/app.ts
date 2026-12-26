@@ -2,14 +2,14 @@ import { Application, Container, type Ticker } from 'pixi.js';
 import { BgmController } from '../audio/bgm';
 import { SfxController } from '../audio/sfx';
 import { SynthEngine } from '../audio/synthEngine';
-import { getBuffDefinition } from '../core/buffs';
+import { getRewardCardMeta } from '../core/buffs';
 import { getPieceById } from '../core/pieces';
 import { RunController } from '../core/runController';
 import type { DebugBridgeHandle } from '../debug/debugBridge';
 import { createHapticsController } from '../platform/haptics';
 import { createStorageService, type AppSettings } from '../platform/storage';
 import { createDomainEventBus } from '../shared/eventBus';
-import { formatBombBlastHint, formatBuffAcquiredHint, formatHazardDropHint, getUiStrings, type Language } from '../shared/i18n';
+import { formatBombBlastHint, formatHazardDropHint, formatRewardAcquiredHint, getUiStrings, type Language } from '../shared/i18n';
 import { TRAY_SIZE, type DifficultyMode, type ThemeId } from '../shared/types';
 import { DEFAULT_THEME_ID, getNextThemeId, getThemeDefinition, selectStageTheme, type ThemeDefinition } from '../themes/themeRegistry';
 import { createTileAtlasCache } from '../themes/tileTextures';
@@ -32,21 +32,14 @@ import { SkillBarView } from './skillBarView';
 import { TrayView } from './trayView';
 
 const INITIAL_SEED = 20261225;
-const DEBUG_ENABLED =
-  import.meta.env.VITE_ENABLE_DEBUG !== 'false' && import.meta.env.VITE_ENABLE_DEBUG !== '0' &&
-  (import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEBUG === 'true' || import.meta.env.VITE_ENABLE_DEBUG === '1');
-
+const DEBUG_ENABLED = import.meta.env.VITE_ENABLE_DEBUG !== 'false' && import.meta.env.VITE_ENABLE_DEBUG !== '0' && (import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEBUG === 'true' || import.meta.env.VITE_ENABLE_DEBUG === '1');
 const createSafeAreaProbe = (): HTMLDivElement => {
-  const probe = document.createElement('div'); probe.setAttribute('aria-hidden', 'true');
-  probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);';
-  document.body.appendChild(probe); return probe;
+  const p = document.createElement('div'); p.setAttribute('aria-hidden', 'true');
+  p.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);';
+  document.body.appendChild(p); return p;
 };
-const readSafeAreaInsets = (probe: HTMLDivElement): SafeAreaInsets => {
-  const s = window.getComputedStyle(probe);
-  return { top: parseFloat(s.paddingTop) || 0, right: parseFloat(s.paddingRight) || 0, bottom: parseFloat(s.paddingBottom) || 0, left: parseFloat(s.paddingLeft) || 0 };
-};
-const isEditableTarget = (t: EventTarget | null): boolean =>
-  t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+const readSafeAreaInsets = (p: HTMLDivElement): SafeAreaInsets => { const s = window.getComputedStyle(p); return { top: parseFloat(s.paddingTop) || 0, right: parseFloat(s.paddingRight) || 0, bottom: parseFloat(s.paddingBottom) || 0, left: parseFloat(s.paddingLeft) || 0 }; };
+const isEditableTarget = (t: EventTarget | null): boolean => t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 const timerBucket = (s: number): number => (s < 10 ? Math.floor(s * 10) : Math.ceil(s));
 
 export async function mountApp(container: HTMLElement): Promise<() => void> {
@@ -77,6 +70,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   let screen: UiScreen = 'TITLE'; let pauseFromTitle = false; let stageIntroActive = false;
   let activeLang: Language = initCfg.language; let activeDifficulty: DifficultyMode = initCfg.difficulty;
   let bestBeforeRun = storage.getBestScore(activeDifficulty); let bestStageBeforeRun = storage.getBestStage(activeDifficulty); let autoSeedCounter = 0;
+  let lastStageBoardStats = { obstacleCount: 0, goldCount: 0 };
   let lastStageThemeKey = `${runController.getState().seed}:${runController.getState().stageNumber}`;
   const nextAutoSeed = (): number => (((Date.now() & 0x7fffffff) ^ Math.imul(++autoSeedCounter, 2654435761)) >>> 0) || 1;
   const colorToTone = (c?: number): HudTone | undefined =>
@@ -90,7 +84,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   });
   const cancelInteractions = (): void => { dragController.cancelActiveDrag(); bombController.setArmed(false); };
   const canDragPlay = (): boolean => runController.getPhase() === 'PLAYING' && canInteractWithBoard(screen, stageIntroActive, bombController.isArmed());
-  const showStageIntro = (): void => { stageIntroActive = true; overlays.showStageIntro(buildStageIntroModel(runController.getState(), activeTheme, activeLang)); };
+  const showStageIntro = (): void => { stageIntroActive = true; overlays.showStageIntro(buildStageIntroModel(runController.getState(), activeTheme, activeLang, lastStageBoardStats)); };
   const closeTransient = (): void => { cancelInteractions(); overlays.dismissStageIntro(); stageIntroActive = false; };
 
   const applyTheme = (themeId: ThemeId, animateTransition = true): void => {
@@ -150,8 +144,8 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     const st = runController.getState();
     if (st.phase === 'STAGE_CLEARED') {
       storage.recordRunProgress(st.runScore, st.stageNumber, st.difficulty); overlays.dismissStageIntro(); stageIntroActive = false; overlays.hideModal(); screen = 'BUFF_PICKER';
-      if (st.buffs.pendingChoices.length > 0 && !buffPicker.isVisible()) {
-        buffPicker.show({ stageNumber: st.stageNumber, stageBonus: st.lastStageBonus, choices: st.buffs.pendingChoices, ownedStacks: st.buffs.stacks, language: activeLang });
+      if (st.buffs.pendingOffers.length > 0 && !buffPicker.isVisible()) {
+        buffPicker.show({ stageNumber: st.stageNumber, stageBonus: st.lastStageBonus, offers: st.buffs.pendingOffers, ownedStacks: st.buffs.stacks, language: activeLang });
       }
       return;
     }
@@ -172,10 +166,12 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     screen = 'PLAYING'; syncAll(true); if (!skipIntro) showStageIntro();
   };
 
-  let trayRefilledThisMove = false; let goldSpawnedThisMove = false; let hazardDroppedThisMove = 0;
+  let trayRefilledThisMove = false; let goldSpawnedThisMove = false; let hazardDroppedThisMove = 0; let shieldSavedThisMove = false;
+  eventBus.on('STAGE_STARTED', (e) => { lastStageBoardStats = { obstacleCount: e.obstacleCount ?? 0, goldCount: e.goldCount ?? 0 }; });
   eventBus.on('TRAY_REFILLED', () => { trayRefilledThisMove = true; });
   eventBus.on('GOLD_TILES_SPAWNED', () => { goldSpawnedThisMove = true; });
   eventBus.on('HAZARD_TILES_SPAWNED', ({ cells }) => { hazardDroppedThisMove = cells.length; });
+  eventBus.on('SHIELD_TRIGGERED', () => { shieldSavedThisMove = true; });
 
   const hudView = new HudView({
     onPauseTap: () => { if (screen === 'PLAYING') openPauseModal(false); else if (screen === 'TITLE') openPauseModal(true); },
@@ -191,9 +187,11 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     onStageIntroDone: () => { stageIntroActive = false; },
   });
   const buffPicker = createBuffPickerOverlay({
-    onPickBuff: (buffId) => {
-      cancelInteractions(); if (!runController.pickBuff(buffId)) return;
-      screen = 'PLAYING'; syncAll(true, formatBuffAcquiredHint(buffId, runController.getBuffLevel(buffId), activeLang), getBuffDefinition(buffId).accentColor); showStageIntro();
+    onPickReward: (cardId) => {
+      cancelInteractions(); if (!runController.pickReward(cardId)) return;
+      const summary = runController.getState().buffs.lastRewardSummary;
+      const hint = summary ? formatRewardAcquiredHint(summary, activeLang) : undefined;
+      screen = 'PLAYING'; syncAll(true, hint, getRewardCardMeta(cardId).accentColor); showStageIntro();
     },
     onSkip: () => { cancelInteractions(); if (runController.advanceToNextStage()) { screen = 'PLAYING'; syncAll(true); showStageIntro(); } },
   });
@@ -225,7 +223,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     canPlacePiece: (def, row, col) => canDragPlay() && runController.getBoard().canPlacePiece(def, row, col),
     previewPlacement: (def, row, col) => runController.getBoard().previewPlacement(def, row, col),
     onCommitPlacement: (slotIndex, originRow, originCol) => {
-      trayRefilledThisMove = false; goldSpawnedThisMove = false; hazardDroppedThisMove = 0;
+      trayRefilledThisMove = false; goldSpawnedThisMove = false; hazardDroppedThisMove = 0; shieldSavedThisMove = false;
       const outcome = runController.placePiece(slotIndex, originRow, originCol);
       if (!outcome.ok || !outcome.placeResult || !outcome.scoreBreakdown) return false;
       debugBridge?.recordPlacement(slotIndex, originRow, originCol);
@@ -233,9 +231,11 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
       if (trayRefilledThisMove) trayView.setTray(runController.getState().tray, true); else trayView.clearSlot(slotIndex);
       syncPhaseOverlays(); syncPlayability();
       if (hazardDroppedThisMove > 0) { sfx.playInvalid(); haptics.invalid(); }
-      const hint = runController.getPhase() !== 'PLAYING' ? null : hazardDroppedThisMove > 0
-        ? { text: formatHazardDropHint(hazardDroppedThisMove, activeLang), tone: 'magenta' as HudTone }
-        : formatMoveHint(outcome.placeResult, outcome.scoreBreakdown, goldSpawnedThisMove, activeLang);
+      const hint = runController.getPhase() !== 'PLAYING' ? null : shieldSavedThisMove
+        ? { text: getUiStrings(activeLang).hintShieldSaved, tone: 'gold' as HudTone }
+        : hazardDroppedThisMove > 0
+          ? { text: formatHazardDropHint(hazardDroppedThisMove, activeLang), tone: 'magenta' as HudTone }
+          : formatMoveHint(outcome.placeResult, outcome.scoreBreakdown, goldSpawnedThisMove, activeLang);
       syncHud(hint?.text, hint ? hudToneToColor(hint.tone, activeTheme.ui) : undefined); debugBridge?.overlay.refreshNow();
       return true;
     },
@@ -262,7 +262,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     backgroundView.applyLayout(layout); hudView.applyLayout(layout); boardView.applyLayout(layout); trayView.applyLayout(layout); dragController.applyLayout(layout); skillBarView.applyLayout(layout); bombController.applyLayout(layout); fxPool.applyLayout(layout); crtController.applyLayout(layout);
   };
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (isEditableTarget(event.target)) return;
+    if (isEditableTarget(event.target) || stageIntroActive) return;
     if (event.code === 'Escape') {
       if (bombController.isArmed()) { event.preventDefault(); bombController.setArmed(false); return; }
       if (screen === 'PLAYING') { event.preventDefault(); openPauseModal(false); return; }
