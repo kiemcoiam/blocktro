@@ -37,5 +37,6 @@
 - Chưa có.
 
 ## Bước Tiếp Theo (Phiên Chat Kế Tiếp)
-- **Mục tiêu**: `M4.3 — 100% Procedural Web Audio Synth (SFX + BGM Đổi Theo Chủ Đề) & Haptics` (`docs/ROADMAP.md` Mục `M4.3` & `docs/GAME_DESIGN.md` Mục 8)
-- **Nhánh dự kiến**: `feat/m4-3-audio-haptics` (tự động merge PR `M4.2` vào `main` trước nếu đang mở, rồi tách từ `main`)
+- **Mục tiêu**: `M4.2b — Tactile Brick Physics & Weight (Quán Tính Kéo, Đầm Tay, Sóng Va Chạm & Hit-Stop)` (`docs/ROADMAP.md` Mục `M4.2b`)
+- **Nhánh dự kiến**: `feat/m4-2b-tactile-physics` (tự động merge PR #12 `M4.2` vào `main` trước nếu đang mở, rồi tách từ `main`)
+- **Sau M4.2b**: `M4.3 — 100% Procedural Web Audio Synth (SFX + BGM Đổi Theo Chủ Đề) & Haptics` (`feat/m4-3-audio-haptics`)

@@ -69,9 +69,18 @@
 - **Done khi**: Mỗi lần qua màn, background + bảng màu + texture gạch chuyển đổi mượt mà, VRAM thấp, không giật khung hình.
 
 ### `M4.2` — CRT GLSL Shader & Balatro Juice FX Pool (Particles, Shake, Popups)
-- **Nhánh**: `feat/m4-2-crt-juice-fx`
+- **Nhánh**: `feat/m4-2-crt-fx-pool`
 - **Mục tiêu**: Xây `src/render/crtFilter.ts` (scanlines, vignette, chromatic flash khi nổ lớn, có nút tắt/bật) + `src/render/fxPool.ts` (Object Pool cho mảnh vỡ pixel, chữ điểm nảy lò xo, rung màn hình).
 - **Done khi**: Đạt 60fps ổn định trên iPhone ngay cả khi nổ Triple/Quad Clear kèm CRT shader.
+
+### `M4.2b` — Tactile Brick Physics & Weight (Quán Tính Kéo, Đầm Tay, Sóng Va Chạm & Hit-Stop)
+- **Nhánh**: `feat/m4-2b-tactile-physics`
+- **Mục tiêu**: Nâng cấp cảm giác sức nặng vật lý kiểu *Balatro* ở 100% lớp `src/render/` (Zero-GC, giữ `src/core/` sạch hoàn toàn):
+  1. **Quán tính khi kéo (Drag Tilt & Spring Lag)**: Mảnh gạch nghiêng theo tốc độ kéo trái/phải, dừng tay lắc nhẹ hồi thẳng + bóng đổ giãn sâu theo độ cao nhấc.
+  2. **Độ nặng khi đặt & Nhún bàn cờ (Impact Squash & Board Thud)**: Viên gạch vừa đặt hơi ép dẹt rồi bật nảy đàn hồi; khung bàn cờ nhún nhẹ tỷ lệ theo số ô của mảnh gạch vừa thả (1 ô nhẹ, 3×3 đầm tay).
+  3. **Sóng lực lan tỏa (Neighbor Ripple)**: Các viên gạch xung quanh vùng vừa đặt / vùng ăn hàng / tâm Bom 3×3 bị hất nhẹ ra ngoài rồi bật lò xo về đúng ô.
+  4. **Hit-Stop cực ngắn (~35–45ms)**: Khựng khung hình 1 tích tắc trước các cú nổ lớn (Triple/Quad Clear, All Clear, Bomb 3×3) tạo cảm giác "cú đập ngàn cân".
+- **Done khi**: Kéo thả & nổ hàng trên iPhone có cảm giác đầm tay rõ rệt, vẫn giữ cứng 60fps Zero-GC, mọi file ≤ 300 dòng, có unit test xác định cho toán lò xo/sóng lực/hit-stop.
 
 ### `M4.3` — 100% Procedural Web Audio Synth (SFX + BGM Đổi Theo Chủ Đề) & Haptics
 - **Nhánh**: `feat/m4-3-audio-haptics`
