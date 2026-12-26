@@ -94,12 +94,12 @@ export const MYSTERY_TEXTS_I18N: Readonly<Record<Language, Readonly<Record<Myste
   vi: Object.freeze({
     MYSTERY_CACHE: Object.freeze({
       name: 'HỘP BÍ ẨN', shortTag: '?',
-      description: 'Mở thưởng bất ngờ: +2 cấp Relic, Kho Kỹ Năng, +500 Vàng hoặc -25% Mục Tiêu.',
+      description: 'Mở thưởng bất ngờ: +2 cấp Vĩnh Viễn, Kho Kỹ Năng, +500 Vàng hoặc -25% Mục Tiêu.',
       footHint: 'Bốc theo Seed',
     }),
     MYSTERY_PRISM: Object.freeze({
       name: 'LĂNG KÍNH LẠ', shortTag: '?+',
-      description: 'Mở phúc lợi hiếm: Relic+Bom, +40% Điểm hoặc Kho Thời Gian.',
+      description: 'Mở phúc lợi hiếm: Vĩnh Viễn + Bom, +40% Điểm hoặc Kho Thời Gian.',
       footHint: 'Thưởng biến dị',
     }),
   }),
@@ -146,7 +146,7 @@ export const PACT_TEXTS_I18N: Readonly<Record<Language, Readonly<Record<PactId, 
     }),
     PACT_GREED_TAX: Object.freeze({
       name: 'VÀNG NGUYỀN RỦA', shortTag: 'NGUYỀN',
-      proText: '+1 cấp Relic ngẫu nhiên & 4 ô Vàng',
+      proText: '+1 thẻ Vĩnh Viễn ngẫu nhiên & 4 ô Vàng',
       conText: 'Tăng +25% chỉ tiêu màn kế tiếp',
     }),
   }),

@@ -219,6 +219,8 @@
   font-family: inherit;
   font-size: 12px;
   font-weight: 700;
+  line-height: 1.45;
+  padding: 2px 0;
   letter-spacing: 0.8px;
   user-select: text;
   -webkit-user-select: text;
@@ -414,6 +416,19 @@
 .stage-intro__ready-hint { font-size: 9.5px; font-weight: 700; letter-spacing: 0.7px; color: var(--intro-gold); opacity: 0.9; }
 .stage-intro__skip { font-size: 9px; letter-spacing: 1px; color: #8ea4d2; }
 
+.crt-relics { display: flex; flex-direction: column; gap: 5px; text-align: left; }
+.crt-relics[hidden] { display: none !important; }
+.crt-relic-item {
+  display: flex; flex-direction: column; gap: 2px; padding: 6px 9px; border-radius: 7px;
+  border: 1px solid rgba(255, 200, 87, 0.36); background: rgba(9, 14, 34, 0.88);
+}
+.crt-relic-name { font-size: 10.5px; font-weight: 900; letter-spacing: 0.6px; color: #ffc857; }
+.crt-relic-desc { font-size: 9.5px; line-height: 1.32; color: #c8d6f5; }
+
+@media (pointer: coarse) {
+  .stage-intro__skip { display: none; }
+}
+
 @keyframes crtPopIn {
   0% { opacity: 0; transform: scale(0.94) translateY(8px); }
   100% { opacity: 1; transform: scale(1) translateY(0); }
@@ -593,3 +608,6 @@ html.theme-light .stage-intro__mod-title { color: #171d2e; }
 html.theme-light .stage-intro__mod-pro { color: #0a7a43; }
 html.theme-light .stage-intro__mod-con { color: #b81b5a; }
 html.theme-light .stage-intro__skip { color: #4f5c78; }
+html.theme-light .crt-relic-item { border-color: rgba(184, 109, 0, 0.38); background: #f5eee0; }
+html.theme-light .crt-relic-name { color: #b86d00; }
+html.theme-light .crt-relic-desc { color: #36415c; }

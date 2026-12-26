@@ -73,21 +73,21 @@ export class SkillBarView {
     this.callbacks = callbacks;
 
     for (let i = 0; i < MAX_BADGES; i += 1) {
-      const badge = createPill(10.5);
+      const badge = createPill(11.5);
       this.badges.push(badge);
       this.container.addChild(badge.root);
     }
 
-    this.rerollBtn = createPill(12.5);
+    this.rerollBtn = createPill(13);
     this.rerollBtn.root.eventMode = 'static';
     this.rerollBtn.root.cursor = 'pointer';
     this.rerollBtn.root.on('pointertap', this.handleRerollTap);
 
-    this.bombBtn = createPill(12.5);
+    this.bombBtn = createPill(13);
     this.bombBtn.root.eventMode = 'static';
     this.bombBtn.root.cursor = 'pointer';
     this.bombBtn.root.on('pointertap', this.handleBombTap);
-    this.hintText = createMonoLabel(9, DEFAULT_UI.textMuted);
+    this.hintText = createMonoLabel(9.5, DEFAULT_UI.textMuted);
     this.hintText.visible = false;
 
     this.container.addChild(this.hintText, this.rerollBtn.root, this.bombBtn.root);
@@ -115,16 +115,28 @@ export class SkillBarView {
   }
 
   syncHint(text: string, color: number, visible: boolean): void {
-    this.hintText.visible = visible;
-    if (!visible) return;
+    if (!visible || !this.layout) { this.hintText.visible = false; return; }
+    const { skillBarRect } = this.layout;
+    const showReroll = this.rerollBtn.root.visible;
+    const showBomb = this.bombBtn.root.visible;
+    const btnW = Math.min(136, Math.floor((skillBarRect.width - 10) / 2));
+    let zoneX = skillBarRect.x + 4;
+    let zoneW = skillBarRect.width - 8;
+    if (showReroll && showBomb) {
+      zoneX = skillBarRect.x + btnW + 6;
+      zoneW = skillBarRect.width - btnW * 2 - 12;
+      if (zoneW < 64) { this.hintText.visible = false; return; }
+    } else if (showBomb) {
+      zoneW = Math.max(48, skillBarRect.width - btnW - 12);
+    } else if (showReroll) {
+      zoneX = skillBarRect.x + btnW + 8;
+      zoneW = Math.max(48, skillBarRect.width - btnW - 12);
+    }
+    this.hintText.visible = true;
     if (this.hintText.text !== text) this.hintText.text = text;
     this.hintText.style.fill = color;
-    if (!this.layout) return;
-    const { skillBarRect } = this.layout;
-    this.hintText.position.set(skillBarRect.x + skillBarRect.width / 2, skillBarRect.y + skillBarRect.height / 2);
-    this.hintText.scale.set(1);
-    const maxW = this.hasAnySkillButton() ? Math.max(56, skillBarRect.width - 216) : Math.max(80, skillBarRect.width - 12);
-    if (this.hintText.width > maxW) this.hintText.scale.set(maxW / this.hintText.width);
+    this.hintText.position.set(zoneX + zoneW / 2, skillBarRect.y + skillBarRect.height / 2);
+    fitWidth(this.hintText, Math.max(44, zoneW - 4));
   }
 
   update(dtSeconds: number): void {
@@ -173,11 +185,11 @@ export class SkillBarView {
     const { hudRect } = layout;
     const availW = Math.max(40, hudRect.width - 18 - HUD_RIGHT_CONTROLS_RESERVE);
     const gap = 5;
-    const pillW = count > 0 ? Math.min(68, Math.floor((availW - gap * (count - 1)) / count)) : 60;
-    const pillH = hudRect.height >= 110 ? 20 : 17;
+    const pillW = count > 0 ? Math.min(72, Math.floor((availW - gap * (count - 1)) / count)) : 64;
+    const pillH = hudRect.height >= 110 ? 23 : 19;
     const totalW = count > 0 ? count * pillW + (count - 1) * gap : 0;
     const startX = hudRect.x + Math.floor((hudRect.width - totalW) / 2);
-    const y = hudRect.y + hudRect.height - pillH - 3;
+    const y = hudRect.y + hudRect.height - pillH - 2;
 
     for (let i = 0; i < MAX_BADGES; i += 1) {
       const node = this.badges[i]!;
@@ -208,8 +220,8 @@ export class SkillBarView {
     const { skillBarRect } = layout;
     const barVisible = skillBarRect.height >= 20;
     const playing = this.lastPhase === 'PLAYING';
-    const btnH = Math.max(26, skillBarRect.height);
-    const btnW = Math.min(154, Math.floor((skillBarRect.width - 10) / 2));
+    const btnH = Math.max(30, skillBarRect.height);
+    const btnW = Math.min(136, Math.floor((skillBarRect.width - 10) / 2));
 
     const hasReroll = this.getOwnedLevel('REROLL_TRAY') > 0 || buffs.rerollCharges > 0;
     if (barVisible && hasReroll) {
@@ -270,10 +282,12 @@ export class SkillBarView {
     const light = this.mode === 'light';
     node.bg
       .clear()
-      .roundRect(0, 0, w, h, 8)
-      .fill({ color: highlighted ? (light ? 0xffe0eb : 0x35123a) : this.ui.hudBannerBg, alpha: 0.97 })
-      .stroke({ width: highlighted ? 2.4 : 1.7, color: accent, alpha: 0.98 });
-    node.bg.roundRect(3, 2, Math.max(8, w - 6), Math.max(4, Math.floor(h * 0.28)), 4).fill({ color: accent, alpha: highlighted ? 0.22 : 0.12 });
+      .roundRect(0, 2, w, h, 9)
+      .fill({ color: light ? 0x1a2033 : 0x04060f, alpha: light ? 0.14 : 0.36 })
+      .roundRect(0, 0, w, h, 9)
+      .fill({ color: highlighted ? (light ? 0xffe0eb : 0x35123a) : this.ui.hudBannerBg, alpha: 0.98 })
+      .stroke({ width: highlighted ? 2.5 : 1.9, color: accent, alpha: 0.98 });
+    node.bg.roundRect(3, 2, Math.max(8, w - 6), Math.max(5, Math.floor(h * 0.28)), 5).fill({ color: accent, alpha: highlighted ? 0.24 : 0.14 });
     node.label.text = text;
     node.label.style.fill = highlighted ? (light ? this.ui.accentSecondary : this.ui.accentGold) : accent;
     node.label.position.set(w / 2, h / 2);

@@ -148,8 +148,8 @@ export class HudView {
   setTheme(theme: ThemeDefinition): void {
     this.ui = theme.ui; this.isLight = theme.mode === 'light';
     this.stageBadge.style.fill = this.ui.accentGold;
-    this.totalScoreText.style.stroke = this.isLight ? { color: 0xfffdf5, width: 3.5, join: 'round' as const } : { color: 0x050814, width: 4.5, join: 'round' as const };
-    this.totalScoreText.style.dropShadow = this.isLight ? { color: 0x1a2033, alpha: 0.2, blur: 4, distance: 1.5, angle: Math.PI / 2 } : { color: 0x000000, alpha: 0.72, blur: 6, distance: 2, angle: Math.PI / 2 };
+    this.totalScoreText.style.stroke = this.isLight ? { color: 0xfffdf5, width: 1.5, join: 'round' as const } : { color: 0x050814, width: 4.5, join: 'round' as const };
+    this.totalScoreText.style.dropShadow = this.isLight ? { color: 0x1a2033, alpha: 0.14, blur: 1, distance: 1, angle: Math.PI / 2 } : { color: 0x000000, alpha: 0.72, blur: 6, distance: 2, angle: Math.PI / 2 };
     this.redrawThemeChrome();
   }
 
