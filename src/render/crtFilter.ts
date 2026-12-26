@@ -61,11 +61,11 @@ in vec2 vTextureCoord;
 out vec4 finalColor;
 
 uniform sampler2D uTexture;
-uniform vec4 uInputSize;
-uniform vec4 uInputClamp;
-uniform vec4 uOutputFrame;
+uniform highp vec4 uInputSize;
+uniform highp vec4 uInputClamp;
+uniform highp vec4 uOutputFrame;
 
-uniform float uTime;
+uniform highp float uTime;
 uniform float uScanlinePitch;
 uniform float uScanlineAlpha;
 uniform float uScanlineSpeed;
@@ -188,6 +188,7 @@ export function createCrtFilterController(
       vertex: defaultFilterVert,
       fragment: CRT_FRAGMENT_GLSL,
       name: 'blocktro-crt',
+      preferredFragmentPrecision: 'highp',
     }),
     resources: { crtUniforms: uniforms },
     resolution: 'inherit',

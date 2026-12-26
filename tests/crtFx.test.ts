@@ -25,10 +25,11 @@ describe('render/crtFilter — config sanitization, GLSL contract & chromatic fl
     });
   });
 
-  it('declares required PixiJS v8 GLSL uniforms and clamps chromatic texture reads', () => {
+  it('declares required PixiJS v8 GLSL uniforms with matching highp precision and clamps chromatic reads', () => {
     for (const token of [
-      'uTexture', 'uInputSize', 'uInputClamp', 'uOutputFrame', 'uTime', 'uScanlinePitch',
-      'uScanlineAlpha', 'uScanlineSpeed', 'uVignetteStrength', 'uVignetteRadius', 'uChromaticOffset', 'uFlashBoost',
+      'uTexture', 'uniform highp vec4 uInputSize;', 'uniform highp vec4 uInputClamp;', 'uniform highp vec4 uOutputFrame;',
+      'uniform highp float uTime;', 'uScanlinePitch', 'uScanlineAlpha', 'uScanlineSpeed',
+      'uVignetteStrength', 'uVignetteRadius', 'uChromaticOffset', 'uFlashBoost',
       'clamp(vTextureCoord + vec2(chromaUv, 0.0), uInputClamp.xy, uInputClamp.zw)',
       'clamp(vTextureCoord - vec2(chromaUv, 0.0), uInputClamp.xy, uInputClamp.zw)',
     ]) {
