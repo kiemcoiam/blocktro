@@ -1,81 +1,30 @@
 import type { EventBus, Unsubscribe } from '../shared/eventBus';
 import type { DomainEventMap, RunFailReason, ThemeId } from '../shared/types';
 import { DEFAULT_THEME_ID, getThemeDefinition } from '../themes/themeRegistry';
+import {
+  buildBombRecipe, buildClearNotes, buildClearOverdriveRecipe, buildCoreBreakRecipe,
+  buildPlaceSoundRecipe, computeAudioPieceWeight, MAX_COMBO_STEP, THEME_ROOT_MIDI,
+  type BombSoundRecipe, type ClearHarmonyNote, type ClearNoteRecipe, type ClearOverdriveRecipe,
+  type ClearShimmerRecipe, type ClearSubPunchRecipe, type CoreBreakRecipe, type DebrisCrackleRecipe,
+  type PlaceSoundRecipe,
+} from './sfxRecipes';
 import { getScaleMidi, midiToFreq, type ScaleKind, type SynthEngine } from './synthEngine';
 
-const COMBO_GRACE_MOVES = 1;
-const MAX_COMBO_STEP = 10;
-
-const THEME_ROOT_MIDI: Readonly<Record<ScaleKind, number>> = {
-  pentatonic_minor: 57, // A3
-  phrygian_warm: 50,    // D3
-  dorian_aqua: 48,      // C3
-  lydian_night: 53,     // F3
-  chromatic_sci: 52,    // E3
+export {
+  buildBombRecipe, buildClearNotes, buildClearOverdriveRecipe, buildCoreBreakRecipe,
+  buildPlaceSoundRecipe, computeAudioPieceWeight,
+  type BombSoundRecipe, type ClearHarmonyNote, type ClearNoteRecipe, type ClearOverdriveRecipe,
+  type ClearShimmerRecipe, type ClearSubPunchRecipe, type CoreBreakRecipe, type DebrisCrackleRecipe,
+  type PlaceSoundRecipe,
 };
 
-export interface PlaceSoundRecipe {
-  readonly weight: number; readonly startFreq: number; readonly endFreq: number;
-  readonly durationSec: number; readonly gain: number; readonly clickFreq: number;
-}
-export interface ClearNoteRecipe {
-  readonly midi: number; readonly freq: number; readonly delaySec: number;
-  readonly durationSec: number; readonly gain: number;
-}
+const COMBO_GRACE_MOVES = 1;
 const clamp = (v: number, min: number, max: number): number => (v < min ? min : v > max ? max : v);
-
-/** Monotonic piece weight in [0.25, 1.0]: 1 cell is light (0.25), 3x3 block is heavy (1.0). */
-export function computeAudioPieceWeight(cellCount: number): number {
-  if (!Number.isFinite(cellCount)) return 0.25;
-  return 0.25 + 0.75 * ((clamp(cellCount, 1, 9) - 1) / 8);
-}
-
-/** Deterministic bass-depth recipe for piece placement: heavier blocks sound deeper and fuller. */
-export function buildPlaceSoundRecipe(cellCount: number): PlaceSoundRecipe {
-  const weight = computeAudioPieceWeight(cellCount);
-  return {
-    weight,
-    startFreq: Math.round(232 - 118 * weight),
-    endFreq: Math.round(98 - 50 * weight),
-    durationSec: 0.068 + 0.056 * weight,
-    gain: 0.22 + 0.14 * weight,
-    clickFreq: Math.round(2300 - 850 * weight),
-  };
-}
-
-/** Deterministic Balatro-style rising combo pitch & chord recipe harmonized to the active theme scale. */
-export function buildClearNotes(
-  scale: ScaleKind,
-  comboCount: number,
-  linesCleared: number,
-  isAllClear = false,
-): readonly ClearNoteRecipe[] {
-  const safeCombo = Math.max(1, Math.floor(comboCount));
-  const safeLines = Math.max(1, Math.floor(linesCleared));
-  const rootMidi = THEME_ROOT_MIDI[scale] + 12; // Bright arcade register
-  const comboDegree = clamp(safeCombo - 1, 0, MAX_COMBO_STEP);
-  const baseMidi = Math.min(84, getScaleMidi(scale, rootMidi, comboDegree));
-  const noteCount = isAllClear ? 5 : clamp(safeLines + 1, 2, 5);
-  const degreeOffsets = [0, 2, 4, 5, 7];
-
-  const notes: ClearNoteRecipe[] = [];
-  for (let i = 0; i < noteCount; i += 1) {
-    const rawMidi = getScaleMidi(scale, rootMidi, comboDegree + degreeOffsets[i]!);
-    const midi = Math.min(96, Math.max(baseMidi, rawMidi));
-    notes.push({
-      midi,
-      freq: midiToFreq(midi),
-      delaySec: i * 0.036,
-      durationSec: i === noteCount - 1 ? 0.24 : 0.14,
-      gain: i === noteCount - 1 ? 0.24 : 0.19,
-    });
-  }
-  return notes;
-}
 
 /**
  * Procedural retro SFX controller reacting to Domain Events and tactile interactions.
- * Keeps `src/core/` untouched and mirrors theme scales + Balatro rising combo energy.
+ * Delivers punchy sub-bass impacts, multi-layer Balatro combo chords, shimmer bursts,
+ * and crackling Bomb/Core shatters while keeping `src/core/` completely untouched.
  */
 export class SfxController {
   private readonly engine: SynthEngine;
@@ -129,10 +78,10 @@ export class SfxController {
 
   playPickup(cellCount = 3): void {
     const w = computeAudioPieceWeight(cellCount);
-    const startFreq = 450 - 90 * w;
+    const startFreq = 465 - 92 * w;
     this.engine.playTone({
-      bus: 'sfx', waveform: 'triangle', startFreq, endFreq: startFreq * 1.42,
-      gain: 0.14, durationSec: 0.048, attackSec: 0.004,
+      bus: 'sfx', waveform: 'triangle', startFreq, endFreq: startFreq * 1.44,
+      gain: 0.15, durationSec: 0.048, attackSec: 0.003,
     });
   }
 
@@ -141,97 +90,158 @@ export class SfxController {
     this.engine.playTone({
       bus: 'sfx', waveform: 'triangle', startFreq: r.startFreq, endFreq: r.endFreq,
       gain: r.gain, durationSec: r.durationSec, attackSec: 0.003,
-      filterType: 'lowpass', filterFreq: 900,
+      filterType: 'lowpass', filterFreq: 960,
+    });
+    if (r.subGain > 0) {
+      this.engine.playTone({
+        bus: 'sfx', waveform: 'sine', startFreq: r.subStartFreq, endFreq: r.subEndFreq,
+        gain: r.subGain, durationSec: r.durationSec * 1.25, attackSec: 0.003,
+      });
+    }
+    this.engine.playTone({
+      bus: 'sfx', waveform: 'triangle', startFreq: r.snapFreq, endFreq: r.snapFreq * 0.48,
+      gain: r.snapGain, durationSec: 0.02, attackSec: 0.002,
+      filterType: 'bandpass', filterFreq: r.clickFreq, filterQ: 1.4,
     });
     this.engine.playNoise({
-      bus: 'sfx', gain: 0.09 + 0.05 * r.weight, durationSec: 0.018,
-      filterType: 'bandpass', filterFreq: r.clickFreq, filterQ: 1.6,
+      bus: 'sfx', gain: 0.1 + 0.05 * r.weight, durationSec: 0.015,
+      filterType: 'bandpass', filterFreq: r.clickFreq, filterQ: 1.8,
     });
   }
 
   playInvalid(): void {
     this.engine.playTone({
       bus: 'sfx', waveform: 'triangle', startFreq: 265, endFreq: 225,
-      gain: 0.13, durationSec: 0.065, attackSec: 0.004, filterType: 'lowpass', filterFreq: 700,
+      gain: 0.14, durationSec: 0.065, attackSec: 0.004, filterType: 'lowpass', filterFreq: 700,
     });
     this.engine.playTone({
       bus: 'sfx', waveform: 'triangle', startFreq: 210, endFreq: 165,
-      gain: 0.13, durationSec: 0.085, delaySec: 0.055, attackSec: 0.004, filterType: 'lowpass', filterFreq: 600,
+      gain: 0.14, durationSec: 0.085, delaySec: 0.055, attackSec: 0.004, filterType: 'lowpass', filterFreq: 600,
     });
   }
 
   playClear(linesCleared: number, comboCount = 1, isAllClear = false): void {
-    const notes = buildClearNotes(this.scale, comboCount, linesCleared, isAllClear);
-    for (let i = 0; i < notes.length; i += 1) {
-      const n = notes[i]!;
+    const recipe = buildClearOverdriveRecipe(this.scale, comboCount, linesCleared, isAllClear);
+    const sub = recipe.subPunch;
+    this.engine.playTone({
+      bus: 'sfx', waveform: 'sine', startFreq: sub.startFreq, endFreq: sub.endFreq,
+      gain: sub.gain, durationSec: sub.durationSec, attackSec: 0.003,
+    });
+
+    for (let i = 0; i < recipe.harmony.length; i += 1) {
+      const h = recipe.harmony[i]!;
       this.engine.playTone({
-        bus: 'sfx', waveform: i === notes.length - 1 ? 'triangle' : 'sine',
-        startFreq: n.freq, endFreq: n.freq * 1.006,
+        bus: 'sfx', waveform: 'triangle', startFreq: h.freq,
+        gain: h.gain, durationSec: h.durationSec, delaySec: h.delaySec, attackSec: 0.008,
+        filterType: 'lowpass', filterFreq: 1450,
+      });
+    }
+
+    for (let i = 0; i < recipe.melody.length; i += 1) {
+      const n = recipe.melody[i]!;
+      const isPeak = i === recipe.melody.length - 1;
+      this.engine.playTone({
+        bus: 'sfx', waveform: isPeak ? 'triangle' : 'sine',
+        startFreq: n.freq, endFreq: n.freq * 1.007,
         gain: n.gain, durationSec: n.durationSec, delaySec: n.delaySec, attackSec: 0.004,
       });
     }
-    if (linesCleared >= 3 || isAllClear) {
+
+    for (let i = 0; i < recipe.shimmer.notes.length; i += 1) {
+      const s = recipe.shimmer.notes[i]!;
+      this.engine.playTone({
+        bus: 'sfx', waveform: 'sine', startFreq: s.freq, endFreq: s.freq * 1.01,
+        gain: s.gain, durationSec: s.durationSec, delaySec: s.delaySec, attackSec: 0.003,
+      });
+    }
+
+    if (recipe.shimmer.sweepGain > 0) {
       this.engine.playNoise({
-        bus: 'sfx', gain: isAllClear ? 0.14 : 0.09, durationSec: 0.14, delaySec: 0.04,
-        filterType: 'bandpass', filterFreq: 2600, filterEndFreq: 4200, filterQ: 2.2,
+        bus: 'sfx', gain: recipe.shimmer.sweepGain, durationSec: recipe.shimmer.sweepDurationSec,
+        delaySec: 0.035, filterType: 'bandpass',
+        filterFreq: recipe.shimmer.sweepStartFreq, filterEndFreq: recipe.shimmer.sweepEndFreq, filterQ: 2.0,
       });
     }
   }
 
   playComboAccent(comboCount: number): void {
-    const degree = clamp(Math.max(1, comboCount) + 2, 2, MAX_COMBO_STEP + 4);
-    const midi = Math.min(98, getScaleMidi(this.scale, THEME_ROOT_MIDI[this.scale] + 24, degree));
-    const freq = midiToFreq(midi);
+    const safeCombo = Math.max(1, Math.floor(comboCount));
+    const degree = clamp(safeCombo + 2, 2, MAX_COMBO_STEP + 4);
+    const root = THEME_ROOT_MIDI[this.scale] + 24;
+    const midiA = Math.min(98, getScaleMidi(this.scale, root, degree));
+    const midiB = Math.min(103, getScaleMidi(this.scale, root, degree + 2));
+    const boost = clamp((safeCombo - 2) * 0.015, 0, 0.06);
     this.engine.playTone({
-      bus: 'sfx', waveform: 'sine', startFreq: freq, endFreq: freq * 1.015,
-      gain: 0.18, durationSec: 0.18, delaySec: 0.055, attackSec: 0.004,
+      bus: 'sfx', waveform: 'sine', startFreq: midiToFreq(midiA), endFreq: midiToFreq(midiA) * 1.012,
+      gain: 0.17 + boost, durationSec: 0.19, delaySec: 0.05, attackSec: 0.003,
     });
+    if (safeCombo >= 3) {
+      this.engine.playTone({
+        bus: 'sfx', waveform: 'triangle', startFreq: midiToFreq(midiB), endFreq: midiToFreq(midiB) * 1.015,
+        gain: 0.13 + boost, durationSec: 0.22, delaySec: 0.085, attackSec: 0.003,
+        filterType: 'lowpass', filterFreq: 4200,
+      });
+    }
   }
 
   playCoreBreak(clearedCount = 1, remainingCount = 1): void {
-    const boost = clearedCount > 1 ? 2 : 0;
-    const root = THEME_ROOT_MIDI[this.scale] + 24;
-    const baseMidi = Math.min(96, getScaleMidi(this.scale, root, 2 + boost));
-    const topMidi = Math.min(100, remainingCount === 0 ? baseMidi + 12 : baseMidi + 7);
-    this.engine.playNoise({
-      bus: 'sfx', gain: 0.16, durationSec: 0.09,
-      filterType: 'bandpass', filterFreq: 3400, filterEndFreq: 1400, filterQ: 2.5,
+    const r = buildCoreBreakRecipe(this.scale, clearedCount, remainingCount);
+    this.engine.playTone({
+      bus: 'sfx', waveform: 'sine', startFreq: r.subStartFreq, endFreq: r.subEndFreq,
+      gain: r.subGain, durationSec: 0.18, attackSec: 0.003,
     });
     this.engine.playTone({
-      bus: 'sfx', waveform: 'triangle', startFreq: midiToFreq(baseMidi), endFreq: midiToFreq(baseMidi - 1),
-      gain: 0.19, durationSec: 0.13, attackSec: 0.003,
+      bus: 'sfx', waveform: 'triangle', startFreq: midiToFreq(r.baseMidi), endFreq: midiToFreq(r.baseMidi - 1),
+      gain: 0.21, durationSec: 0.15, attackSec: 0.003,
     });
     this.engine.playTone({
-      bus: 'sfx', waveform: 'sine', startFreq: midiToFreq(topMidi),
-      gain: 0.17, durationSec: remainingCount === 0 ? 0.28 : 0.16, delaySec: 0.045, attackSec: 0.003,
+      bus: 'sfx', waveform: 'sine', startFreq: midiToFreq(r.topMidi),
+      gain: r.finishBoost ? 0.21 : 0.18, durationSec: r.finishBoost ? 0.32 : 0.18,
+      delaySec: 0.042, attackSec: 0.003,
     });
+    for (let i = 0; i < r.crackles.length; i += 1) {
+      const c = r.crackles[i]!;
+      this.engine.playNoise({
+        bus: 'sfx', gain: c.gain, durationSec: c.durationSec, delaySec: c.delaySec,
+        filterType: 'bandpass', filterFreq: c.filterFreq, filterEndFreq: c.filterFreq * 0.55, filterQ: 2.6,
+      });
+    }
   }
 
   playBombDetonate(destroyedCount = 5): void {
-    const power = clamp(destroyedCount / 9, 0.35, 1);
+    const r = buildBombRecipe(destroyedCount);
     this.engine.playTone({
-      bus: 'sfx', waveform: 'sine', startFreq: 160, endFreq: 34,
-      gain: 0.34 + 0.08 * power, durationSec: 0.26, attackSec: 0.004,
+      bus: 'sfx', waveform: 'sine', startFreq: r.subStartFreq, endFreq: r.subEndFreq,
+      gain: r.subGain, durationSec: r.subDurationSec, attackSec: 0.003,
     });
     this.engine.playTone({
-      bus: 'sfx', waveform: 'triangle', startFreq: 110, endFreq: 42,
-      gain: 0.22, durationSec: 0.18, delaySec: 0.015, attackSec: 0.003, filterType: 'lowpass', filterFreq: 420,
+      bus: 'sfx', waveform: 'sawtooth', startFreq: r.bodyStartFreq, endFreq: r.bodyEndFreq,
+      gain: r.bodyGain, durationSec: r.bodyDurationSec, delaySec: 0.01, attackSec: 0.003,
+      filterType: 'lowpass', filterFreq: 680, filterEndFreq: 115, filterQ: 1.4,
     });
     this.engine.playNoise({
-      bus: 'sfx', gain: 0.26 + 0.08 * power, durationSec: 0.28,
-      filterType: 'lowpass', filterFreq: 1800, filterEndFreq: 180, filterQ: 0.9,
+      bus: 'sfx', gain: r.roarGain, durationSec: r.roarDurationSec,
+      filterType: 'lowpass', filterFreq: 2300, filterEndFreq: 150, filterQ: 0.9,
     });
+    for (let i = 0; i < r.debris.length; i += 1) {
+      const d = r.debris[i]!;
+      this.engine.playNoise({
+        bus: 'sfx', gain: d.gain, durationSec: d.durationSec, delaySec: d.delaySec,
+        filterType: 'bandpass', filterFreq: d.filterFreq, filterEndFreq: d.filterFreq * 0.6, filterQ: 2.4,
+      });
+    }
   }
 
   playStageClear(stageNumber = 1): void {
     const root = THEME_ROOT_MIDI[this.scale] + 12 + (stageNumber % 4 === 0 ? 2 : 0);
     const fanfare = [0, 2, 4, 7];
+    this.engine.playTone({ bus: 'sfx', waveform: 'sine', startFreq: 120, endFreq: 46, gain: 0.24, durationSec: 0.2, attackSec: 0.004 });
     for (let i = 0; i < fanfare.length; i += 1) {
       const freq = midiToFreq(getScaleMidi(this.scale, root, fanfare[i]!));
       const isLast = i === fanfare.length - 1;
       this.engine.playTone({
         bus: 'sfx', waveform: isLast ? 'triangle' : 'sine', startFreq: freq,
-        gain: isLast ? 0.24 : 0.18, durationSec: isLast ? 0.38 : 0.15, delaySec: i * 0.075, attackSec: 0.005,
+        gain: isLast ? 0.25 : 0.19, durationSec: isLast ? 0.42 : 0.16, delaySec: i * 0.072, attackSec: 0.005,
       });
     }
   }
@@ -243,7 +253,7 @@ export class SfxController {
       const freq = midiToFreq(getScaleMidi(this.scale, root, arp[i]!));
       this.engine.playTone({
         bus: 'sfx', waveform: 'triangle', startFreq: freq, endFreq: freq * 1.01,
-        gain: 0.19, durationSec: i === 2 ? 0.26 : 0.11, delaySec: i * 0.048, attackSec: 0.004,
+        gain: 0.2, durationSec: i === 2 ? 0.28 : 0.12, delaySec: i * 0.046, attackSec: 0.004,
       });
     }
   }
@@ -256,25 +266,25 @@ export class SfxController {
       const isLast = i === descent.length - 1;
       this.engine.playTone({
         bus: 'sfx', waveform: 'triangle', startFreq: freq, endFreq: isLast ? freq * 0.96 : freq,
-        gain: isLast ? 0.2 : 0.16, durationSec: isLast ? 0.42 : 0.16, delaySec: i * 0.105,
+        gain: isLast ? 0.21 : 0.16, durationSec: isLast ? 0.42 : 0.16, delaySec: i * 0.105,
         attackSec: 0.008, filterType: 'lowpass', filterFreq: 950,
       });
     }
   }
 
   playReroll(): void {
-    const freqs = [360, 440, 540];
+    const freqs = [360, 450, 560];
     for (let i = 0; i < freqs.length; i += 1) {
       this.engine.playTone({
         bus: 'sfx', waveform: 'triangle', startFreq: freqs[i]!,
-        gain: 0.12, durationSec: 0.055, delaySec: i * 0.032, attackSec: 0.003,
+        gain: 0.13, durationSec: 0.055, delaySec: i * 0.03, attackSec: 0.003,
       });
     }
   }
 
   playGoldSpawn(): void {
-    this.engine.playTone({ bus: 'sfx', waveform: 'sine', startFreq: 1046, gain: 0.11, durationSec: 0.09, attackSec: 0.003 });
-    this.engine.playTone({ bus: 'sfx', waveform: 'sine', startFreq: 1397, gain: 0.12, durationSec: 0.14, delaySec: 0.045, attackSec: 0.003 });
+    this.engine.playTone({ bus: 'sfx', waveform: 'sine', startFreq: 1046, gain: 0.12, durationSec: 0.09, attackSec: 0.003 });
+    this.engine.playTone({ bus: 'sfx', waveform: 'sine', startFreq: 1397, gain: 0.13, durationSec: 0.15, delaySec: 0.045, attackSec: 0.003 });
   }
 
   private resetComboTracking(): void { this.trackedCombo = 0; this.movesSinceClear = 0; this.clearPlayedInMove = false; }

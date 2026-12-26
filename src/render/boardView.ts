@@ -6,22 +6,24 @@ import {
   type CellValue, type ClearPreview, type DomainEventMap, type PieceDefinition, type TileColorId,
 } from '../shared/types';
 import type { TileTextureAtlas } from '../themes/tileTextures';
+import { BoardGlowView } from './boardGlowView';
 import { BoardPhysics } from './brickPhysics';
 import { boardCellToPoint, type PortraitLayout } from './layout';
 
-const OVERLAY_NONE = 0; const OVERLAY_GHOST = 1; const OVERLAY_CLEAR = 2; const OVERLAY_BOMB = 3;
+const OVERLAY_NONE = 0; const OVERLAY_GHOST = 1; const OVERLAY_CLEAR = 2; const OVERLAY_CLEAR_CROSS = 3; const OVERLAY_BOMB = 4;
 const BOMB_PREVIEW_TINT = 0xff3d8b;
 
 /**
  * Zero-GC PixiJS v8 view for the 8x8 BLOCKTRO board.
- * Pre-allocates 64x3 sprites sharing a single RenderTexture Atlas (1 draw call)
- * and drives Zero-GC spring squash/rebound, neighbor ripples, and weighted board thud.
+ * Pre-allocates 64x3 sprites sharing a single RenderTexture Atlas (1 draw call),
+ * drives Zero-GC spring squash/rebound, neighbor ripples, weighted board thud,
+ * Combo Hype Aura border glow, and bright neon Clear-Line Preview strips.
  */
 export class BoardView {
   readonly container: Container;
 
   private readonly frameGraphics = new Graphics();
-  private readonly pulseBorderGraphics = new Graphics();
+  private readonly glowView: BoardGlowView;
   private readonly gridLayer = new Container({ label: 'BoardGridLayer' });
   private readonly tileLayer = new Container({ label: 'BoardTileLayer' });
   private readonly overlayLayer = new Container({ label: 'BoardOverlayLayer' });
@@ -45,6 +47,7 @@ export class BoardView {
   constructor(atlas: TileTextureAtlas, eventBus?: EventBus<DomainEventMap>) {
     this.atlas = atlas;
     this.container = new Container({ label: 'BoardView' });
+    this.glowView = new BoardGlowView(atlas.palette, eventBus);
 
     for (let i = 0; i < BOARD_CELL_COUNT; i += 1) {
       const gridSprite = new Sprite(atlas.empty);
@@ -58,13 +61,15 @@ export class BoardView {
       this.gridLayer.addChild(gridSprite); this.tileLayer.addChild(tileSprite); this.overlayLayer.addChild(overlaySprite);
     }
 
-    this.container.addChild(this.frameGraphics, this.pulseBorderGraphics, this.gridLayer, this.tileLayer, this.overlayLayer);
+    this.overlayLayer.addChild(this.glowView.previewStripContainer);
+    this.container.addChild(this.frameGraphics, this.glowView.auraContainer, this.gridLayer, this.tileLayer, this.overlayLayer);
     if (eventBus) this.unbindPhysics = this.physics.bindEvents(eventBus);
   }
 
   applyLayout(layout: PortraitLayout): void {
     this.layout = layout;
     this.redrawFrame(layout);
+    this.glowView.applyLayout(layout);
 
     const { boardRect, cellSize } = layout;
     this.boardCenterX = boardRect.x + boardRect.width * 0.5;
@@ -96,6 +101,7 @@ export class BoardView {
 
   setTextures(atlas: TileTextureAtlas): void {
     this.atlas = atlas;
+    this.glowView.setPalette(atlas.palette);
     if (this.layout) this.baseTileScale = this.layout.cellSize / atlas.tileSize;
     for (let i = 0; i < BOARD_CELL_COUNT; i += 1) {
       this.gridSprites[i]!.texture = atlas.empty;
@@ -116,6 +122,7 @@ export class BoardView {
 
   resetPhysics(): void {
     this.physics.reset();
+    this.glowView.reset();
     this.physicsDirty = true;
     this.syncPhysicsTransforms();
   }
@@ -151,7 +158,7 @@ export class BoardView {
     }
   }
 
-  /** Renders Ghost Placement + Line-Clear Highlight without allocations (used by M2.2 drag). */
+  /** Renders Ghost Placement + enhanced neon Line-Clear Highlight without allocations. */
   setGhostPreview(piece: PieceDefinition, originRow: number, originCol: number, colorId: TileColorId, preview: ClearPreview): void {
     this.clearPreview();
     if (!preview.valid) return;
@@ -163,13 +170,14 @@ export class BoardView {
       if (r < 0 || r >= BOARD_SIZE || c < 0 || c >= BOARD_SIZE) continue;
       const idx = r * BOARD_SIZE + c;
       const sprite = this.overlaySprites[idx]!;
-      sprite.texture = pieceTexture; sprite.tint = 0xffffff; sprite.alpha = 0.44; sprite.visible = true;
+      sprite.texture = pieceTexture; sprite.tint = 0xffffff; sprite.alpha = 0.48; sprite.blendMode = 'normal'; sprite.visible = true;
       this.overlayMode[idx] = OVERLAY_GHOST;
     }
 
     if (preview.fullRows.length === 0 && preview.fullCols.length === 0) return;
 
-    const highlightTint = this.atlas.palette.colors[colorId].light;
+    const totalLines = preview.fullRows.length + preview.fullCols.length;
+    const highlightTint = totalLines >= 3 ? this.atlas.palette.gold.light : this.atlas.palette.colors[colorId].light;
     for (let i = 0; i < preview.fullRows.length; i += 1) {
       const r = preview.fullRows[i]!;
       for (let c = 0; c < BOARD_SIZE; c += 1) this.markClearCell(r * BOARD_SIZE + c, highlightTint);
@@ -178,6 +186,7 @@ export class BoardView {
       const c = preview.fullCols[i]!;
       for (let r = 0; r < BOARD_SIZE; r += 1) this.markClearCell(r * BOARD_SIZE + c, highlightTint);
     }
+    this.glowView.setClearLines(preview.fullRows, preview.fullCols, highlightTint);
     this.hasClearOverlay = true;
   }
 
@@ -191,8 +200,8 @@ export class BoardView {
       for (let c = minC; c <= maxC; c += 1) {
         const idx = r * BOARD_SIZE + c;
         const sprite = this.overlaySprites[idx]!;
-        sprite.texture = this.atlas.highlight; sprite.tint = BOMB_PREVIEW_TINT;
-        sprite.alpha = r === centerRow && c === centerCol ? 0.72 : 0.45; sprite.visible = true;
+        sprite.texture = this.atlas.highlight; sprite.tint = BOMB_PREVIEW_TINT; sprite.blendMode = 'add';
+        sprite.alpha = r === centerRow && c === centerCol ? 0.78 : 0.48; sprite.visible = true;
         this.overlayMode[idx] = OVERLAY_BOMB;
       }
     }
@@ -203,16 +212,18 @@ export class BoardView {
     for (let i = 0; i < BOARD_CELL_COUNT; i += 1) {
       if (this.overlayMode[i] !== OVERLAY_NONE) {
         this.overlayMode[i] = OVERLAY_NONE;
-        this.overlaySprites[i]!.visible = false;
+        const sp = this.overlaySprites[i]!;
+        sp.visible = false;
+        sp.blendMode = 'normal';
       }
     }
+    this.glowView.clearPreviewStrips();
     this.hasClearOverlay = false;
   }
 
   update(dtSeconds: number): void {
     this.elapsedSeconds += dtSeconds;
-    const wave = 0.5 + 0.5 * Math.sin(this.elapsedSeconds * 2.2);
-    this.pulseBorderGraphics.alpha = 0.3 + 0.42 * wave;
+    this.glowView.update(dtSeconds);
 
     if (this.hasSpecialTiles) {
       const specialAlpha = 0.86 + 0.14 * (0.5 + 0.5 * Math.sin(this.elapsedSeconds * 4.5));
@@ -223,11 +234,13 @@ export class BoardView {
     }
 
     if (this.hasClearOverlay) {
-      const clearAlpha = 0.34 + 0.34 * (0.5 + 0.5 * Math.sin(this.elapsedSeconds * 9.0));
+      const wave = 0.5 + 0.5 * Math.sin(this.elapsedSeconds * 10.5);
+      const clearAlpha = 0.44 + 0.36 * wave;
+      const crossAlpha = 0.68 + 0.3 * wave;
       for (let i = 0; i < BOARD_CELL_COUNT; i += 1) {
-        if (this.overlayMode[i] === OVERLAY_CLEAR || this.overlayMode[i] === OVERLAY_BOMB) {
-          this.overlaySprites[i]!.alpha = clearAlpha;
-        }
+        const mode = this.overlayMode[i];
+        if (mode === OVERLAY_CLEAR || mode === OVERLAY_BOMB) this.overlaySprites[i]!.alpha = clearAlpha;
+        else if (mode === OVERLAY_CLEAR_CROSS) this.overlaySprites[i]!.alpha = crossAlpha;
       }
     }
 
@@ -237,6 +250,7 @@ export class BoardView {
 
   destroy(): void {
     this.unbindPhysics?.(); this.unbindPhysics = null;
+    this.glowView.destroy();
     this.container.destroy({ children: true });
   }
 
@@ -263,16 +277,19 @@ export class BoardView {
 
   private markClearCell(index: number, tint: number): void {
     const sprite = this.overlaySprites[index]!;
-    sprite.texture = this.atlas.highlight; sprite.tint = tint; sprite.alpha = 0.55; sprite.visible = true;
-    this.overlayMode[index] = OVERLAY_CLEAR;
+    const isCross = this.overlayMode[index] === OVERLAY_CLEAR;
+    sprite.texture = this.atlas.highlight;
+    sprite.blendMode = 'add';
+    sprite.tint = isCross ? 0xffffff : tint;
+    sprite.alpha = isCross ? 0.88 : 0.62;
+    sprite.visible = true;
+    this.overlayMode[index] = isCross ? OVERLAY_CLEAR_CROSS : OVERLAY_CLEAR;
   }
 
   private redrawFrame(layout: PortraitLayout): void {
     const { boardFrameRect: f } = layout;
     const { palette } = this.atlas;
     this.frameGraphics.clear().roundRect(f.x, f.y, f.width, f.height, 10)
-      .fill({ color: palette.boardBg, alpha: 0.93 }).stroke({ width: 2, color: palette.boardBorder, alpha: 0.58 });
-    this.pulseBorderGraphics.clear().roundRect(f.x - 2, f.y - 2, f.width + 4, f.height + 4, 12)
-      .stroke({ width: 1.75, color: palette.boardPulse, alpha: 0.85 });
+      .fill({ color: palette.boardBg, alpha: 0.93 }).stroke({ width: 2, color: palette.boardBorder, alpha: 0.62 });
   }
 }

@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BgmController, BGM_PROFILES, getBgmStepDurationSec, resolveBgmStepNotes } from '../src/audio/bgm';
-import { buildClearNotes, buildPlaceSoundRecipe, SfxController } from '../src/audio/sfx';
+import {
+  buildBombRecipe, buildClearNotes, buildClearOverdriveRecipe, buildCoreBreakRecipe,
+  buildPlaceSoundRecipe, SfxController,
+} from '../src/audio/sfx';
 import {
   BGM_BUS_GAIN, BGM_DUCK_FACTOR, COMPRESSOR_PRESET, MASTER_GAIN, MAX_CONCURRENT_SFX_VOICES,
   resolveBusGains, SFX_BUS_GAIN, SynthEngine,
@@ -146,6 +149,36 @@ describe('M4.3 Procedural Web Audio Engine, SFX & BGM', () => {
     expect(tiny.endFreq).toBeGreaterThan(heavy.endFreq);
     expect(heavy.durationSec).toBeGreaterThan(tiny.durationSec);
     expect(heavy.gain).toBeGreaterThan(tiny.gain);
+    expect(tiny.subGain).toBe(0);
+    expect(heavy.subGain).toBeGreaterThan(medium.subGain);
+    expect(tiny.snapGain).toBeGreaterThan(0);
+  });
+
+  it('scales clear sub-punch, multi-layer harmony & shimmer across Double/Triple/Quad/All Clear and Bomb/Core crackles', () => {
+    const single = buildClearOverdriveRecipe('pentatonic_minor', 1, 1, false);
+    const dbl = buildClearOverdriveRecipe('pentatonic_minor', 1, 2, false);
+    const triple = buildClearOverdriveRecipe('pentatonic_minor', 1, 3, false);
+    const quad = buildClearOverdriveRecipe('pentatonic_minor', 1, 4, false);
+    const allClear = buildClearOverdriveRecipe('pentatonic_minor', 5, 4, true);
+
+    expect(allClear.subPunch.gain).toBeGreaterThan(single.subPunch.gain);
+    expect(allClear.subPunch.endFreq).toBeLessThan(single.subPunch.endFreq);
+    expect(dbl.harmony.length).toBeGreaterThan(single.harmony.length);
+    expect(triple.harmony.length).toBeGreaterThan(dbl.harmony.length);
+    expect(quad.harmony.length).toBeGreaterThan(triple.harmony.length);
+    expect(single.shimmer.notes).toHaveLength(0);
+    expect(dbl.shimmer.notes.length).toBeGreaterThanOrEqual(2);
+    expect(triple.shimmer.notes.length).toBeGreaterThan(dbl.shimmer.notes.length);
+    expect(allClear.shimmer.notes.length).toBeGreaterThanOrEqual(5);
+    expect(allClear.shimmer.sweepGain).toBeGreaterThan(dbl.shimmer.sweepGain);
+
+    const bomb = buildBombRecipe(9);
+    expect(bomb.subEndFreq).toBeLessThan(35);
+    expect(bomb.debris.length).toBeGreaterThanOrEqual(4);
+    const coreLast = buildCoreBreakRecipe('lydian_night', 2, 0);
+    expect(coreLast.subGain).toBeGreaterThan(0.25);
+    expect(coreLast.finishBoost).toBe(true);
+    expect(coreLast.crackles.length).toBeGreaterThanOrEqual(3);
   });
 
   it('climbs Balatro combo clear pitch monotonically and expands chords for multi-line & All Clear', () => {
@@ -173,9 +206,18 @@ describe('M4.3 Procedural Web Audio Engine, SFX & BGM', () => {
       expect(profile.waveform).toBe(THEME_REGISTRY[themeId].audio.waveform);
       expect(profile.bassPattern).toHaveLength(16);
       expect(profile.leadPattern).toHaveLength(16);
+      expect(profile.chordPattern).toHaveLength(16);
+      expect(profile.kickPattern).toHaveLength(16);
+      expect(profile.hatPattern).toHaveLength(16);
+      expect(profile.kickPattern.some((v) => v > 0)).toBe(true);
+      expect(profile.hatPattern.some((v) => v > 0)).toBe(true);
       expect(getBgmStepDurationSec(profile.bpm)).toBeGreaterThan(0.2);
-      expect(resolveBgmStepNotes(themeId, 0).bassMidi).not.toBeNull();
+      const step0 = resolveBgmStepNotes(themeId, 0);
+      expect(step0.bassMidi).not.toBeNull();
+      expect(step0.chordMidis.length).toBe(2);
+      expect(step0.kickGain).toBeGreaterThan(0);
     }
+    expect(BGM_BUS_GAIN).toBeLessThan(SFX_BUS_GAIN * 0.4);
 
     const rig = createFakeAudioRig('suspended');
     const engine = new SynthEngine({ contextFactory: () => rig.ctx, autoBindLifecycle: false });

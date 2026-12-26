@@ -13,70 +13,98 @@ export interface BgmThemeProfile {
   readonly bpm: number;
   readonly rootMidi: number;
   readonly filterHz: number;
-  readonly bassPattern: readonly number[]; // scale degree, or -1 for rest
-  readonly leadPattern: readonly number[]; // scale degree (+1 octave), or -1 for rest
+  readonly chordFilterHz: number;
+  readonly bassPattern: readonly number[];  // scale degree, or -1 for rest
+  readonly leadPattern: readonly number[];  // scale degree (+1 octave), or -1 for rest
+  readonly chordPattern: readonly number[]; // root degree for 2-note warm pad, or -1 for rest
+  readonly kickPattern: readonly number[];  // 0 = rest, 0.3..1.0 = soft retro kick level
+  readonly hatPattern: readonly number[];   // 0 = rest, 0.3..1.0 = soft crisp hi-hat level
 }
 
 export interface BgmStepNotes {
   readonly bassMidi: number | null;
   readonly leadMidi: number | null;
+  readonly chordMidis: readonly number[];
+  readonly kickGain: number;
+  readonly hatGain: number;
   readonly accent: number;
 }
 
 /**
  * 5 retro CRT musical palettes strictly aligned with `THEME_REGISTRY[id].audio`.
- * Uses 8th-note steps (16 steps = 2 bars of 4/4) with generous rests for calm, Balatro-style warmth.
+ * Layers soft retro kick/hi-hat groove + warm harmony chords under the theme bass/lead
+ * while staying gentle and spacious so SFX always punches cleanly on top.
  */
 export const BGM_PROFILES: Readonly<Record<ThemeId, BgmThemeProfile>> = {
   DEEP_SPACE: {
     themeId: 'DEEP_SPACE',
     scale: 'pentatonic_minor',
     waveform: 'triangle',
-    bpm: 108,
+    bpm: 110,
     rootMidi: 57, // A3
-    filterHz: 1650,
+    filterHz: 1700,
+    chordFilterHz: 980,
     bassPattern: [0, -1, -1, 0, -1, -1, 3, -1, 2, -1, -1, 2, -1, -1, 4, -1],
     leadPattern: [-1, 2, -1, 4, -1, 5, -1, 4, -1, 3, -1, 2, -1, 4, -1, 1],
+    chordPattern: [0, -1, -1, -1, -1, -1, -1, -1, 2, -1, -1, -1, -1, -1, -1, -1],
+    kickPattern: [1, 0, 0, 0, 0.78, 0, 0, 0, 0.95, 0, 0, 0, 0.78, 0, 0.45, 0],
+    hatPattern: [0, 0, 0.65, 0, 0, 0, 0.7, 0.35, 0, 0, 0.65, 0, 0, 0, 0.7, 0.4],
   },
   SOLAR_DESERT: {
     themeId: 'SOLAR_DESERT',
     scale: 'phrygian_warm',
     waveform: 'sawtooth',
-    bpm: 114,
+    bpm: 116,
     rootMidi: 50, // D3
-    filterHz: 920,
+    filterHz: 960,
+    chordFilterHz: 860,
     bassPattern: [0, -1, 0, -1, 1, -1, 0, -1, 4, -1, 3, -1, 1, -1, 0, -1],
     leadPattern: [-1, 4, -1, 5, 4, -1, 2, -1, -1, 1, -1, 2, 4, -1, 1, -1],
+    chordPattern: [0, -1, -1, -1, -1, -1, 1, -1, 4, -1, -1, -1, 1, -1, -1, -1],
+    kickPattern: [1, 0, 0, 0.55, 0, 0, 0.8, 0, 1, 0, 0, 0.55, 0, 0.45, 0.75, 0],
+    hatPattern: [0, 0.45, 0.75, 0, 0, 0.45, 0.7, 0.35, 0, 0.45, 0.75, 0, 0, 0.5, 0.7, 0.4],
   },
   ABYSSAL_SEA: {
     themeId: 'ABYSSAL_SEA',
     scale: 'dorian_aqua',
     waveform: 'sine',
-    bpm: 94,
+    bpm: 96,
     rootMidi: 48, // C3
-    filterHz: 1450,
+    filterHz: 1480,
+    chordFilterHz: 920,
     bassPattern: [0, -1, -1, -1, 3, -1, -1, -1, 4, -1, -1, -1, 2, -1, -1, -1],
     leadPattern: [-1, -1, 4, -1, -1, 6, -1, 5, -1, -1, 3, -1, -1, 5, -1, 2],
+    chordPattern: [0, -1, -1, -1, 3, -1, -1, -1, 4, -1, -1, -1, 2, -1, -1, -1],
+    kickPattern: [0.85, 0, 0, 0, 0, 0, 0.55, 0, 0.8, 0, 0, 0, 0, 0, 0.5, 0],
+    hatPattern: [0, 0, 0.45, 0, 0, 0, 0.5, 0, 0, 0, 0.45, 0, 0, 0, 0.55, 0.3],
   },
   MIDNIGHT_SKY: {
     themeId: 'MIDNIGHT_SKY',
     scale: 'lydian_night',
     waveform: 'triangle',
-    bpm: 100,
+    bpm: 102,
     rootMidi: 53, // F3
-    filterHz: 1700,
+    filterHz: 1750,
+    chordFilterHz: 1040,
     bassPattern: [0, -1, -1, 4, -1, -1, 2, -1, 3, -1, -1, 0, -1, -1, 4, -1],
     leadPattern: [-1, 3, -1, 6, -1, 4, -1, -1, -1, 5, -1, 3, -1, 2, -1, 4],
+    chordPattern: [0, -1, -1, -1, -1, -1, -1, -1, 3, -1, -1, -1, -1, -1, 4, -1],
+    kickPattern: [0.9, 0, 0, 0, 0, 0, 0.65, 0, 0.85, 0, 0, 0.45, 0, 0, 0.6, 0],
+    hatPattern: [0, 0, 0.55, 0, 0.35, 0, 0.6, 0, 0, 0, 0.55, 0, 0.35, 0, 0.65, 0.35],
   },
   ALIEN_PLANET: {
     themeId: 'ALIEN_PLANET',
     scale: 'chromatic_sci',
     waveform: 'square',
-    bpm: 120,
+    bpm: 122,
     rootMidi: 52, // E3
-    filterHz: 1080,
+    filterHz: 1120,
+    chordFilterHz: 940,
     bassPattern: [0, -1, 3, -1, 0, -1, 4, -1, 2, -1, 5, -1, 3, -1, 1, -1],
     leadPattern: [-1, 4, -1, 3, -1, 6, 4, -1, -1, 2, -1, 5, -1, 3, 1, -1],
+    chordPattern: [0, -1, -1, -1, -1, -1, -1, -1, 2, -1, -1, -1, 3, -1, -1, -1],
+    kickPattern: [1, 0, 0, 0, 0.85, 0, 0, 0.45, 1, 0, 0, 0, 0.85, 0, 0.5, 0],
+    hatPattern: [0, 0.4, 0.75, 0.35, 0, 0.4, 0.75, 0.4, 0, 0.4, 0.75, 0.35, 0, 0.45, 0.8, 0.45],
   },
 };
 
@@ -94,9 +122,16 @@ export function resolveBgmStepNotes(themeId: ThemeId, stepIndex: number): BgmSte
   const idx = ((Math.floor(stepIndex) % LOOP_STEPS) + LOOP_STEPS) % LOOP_STEPS;
   const bassDeg = profile.bassPattern[idx]!;
   const leadDeg = profile.leadPattern[idx]!;
+  const chordDeg = profile.chordPattern[idx]!;
+  const chordMidis = chordDeg >= 0
+    ? [getScaleMidi(profile.scale, profile.rootMidi, chordDeg), getScaleMidi(profile.scale, profile.rootMidi, chordDeg + 2)]
+    : [];
   return {
     bassMidi: bassDeg >= 0 ? getScaleMidi(profile.scale, profile.rootMidi - 12, bassDeg) : null,
     leadMidi: leadDeg >= 0 ? getScaleMidi(profile.scale, profile.rootMidi + 12, leadDeg) : null,
+    chordMidis,
+    kickGain: profile.kickPattern[idx]!,
+    hatGain: profile.hatPattern[idx]!,
     accent: idx % 4 === 0 ? 1 : 0.78,
   };
 }
@@ -172,6 +207,41 @@ export class BgmController {
   private scheduleStep(idx: number, when: number, stepDur: number): void {
     const p = this.profile;
     const accent = idx % 4 === 0 ? 1 : 0.78;
+
+    const kick = p.kickPattern[idx]!;
+    if (kick > 0) {
+      this.engine.playTone({
+        bus: 'bgm', waveform: 'sine', startFreq: 108, endFreq: 44,
+        gain: 0.28 * kick, durationSec: 0.11, attackSec: 0.004, startTime: when,
+        filterType: 'lowpass', filterFreq: 240,
+      });
+    }
+
+    const hat = p.hatPattern[idx]!;
+    if (hat > 0) {
+      this.engine.playNoise({
+        bus: 'bgm', gain: 0.078 * hat, durationSec: 0.022, attackSec: 0.003, startTime: when,
+        filterType: 'highpass', filterFreq: 6800, filterQ: 0.9,
+      });
+    }
+
+    const chordDeg = p.chordPattern[idx]!;
+    if (chordDeg >= 0) {
+      const m1 = getScaleMidi(p.scale, p.rootMidi, chordDeg);
+      const m2 = getScaleMidi(p.scale, p.rootMidi, chordDeg + 2);
+      const chordDur = stepDur * 3.4;
+      this.engine.playTone({
+        bus: 'bgm', waveform: 'triangle', startFreq: midiToFreq(m1),
+        gain: 0.125, durationSec: chordDur, attackSec: 0.028, startTime: when,
+        filterType: 'lowpass', filterFreq: p.chordFilterHz,
+      });
+      this.engine.playTone({
+        bus: 'bgm', waveform: 'sine', startFreq: midiToFreq(m2),
+        gain: 0.11, durationSec: chordDur, attackSec: 0.032, startTime: when,
+        filterType: 'lowpass', filterFreq: p.chordFilterHz,
+      });
+    }
+
     const bassDeg = p.bassPattern[idx]!;
     if (bassDeg >= 0) {
       const bassMidi = getScaleMidi(p.scale, p.rootMidi - 12, bassDeg);
@@ -179,7 +249,7 @@ export class BgmController {
         bus: 'bgm',
         waveform: p.waveform === 'square' || p.waveform === 'sawtooth' ? 'triangle' : 'sine',
         startFreq: midiToFreq(bassMidi),
-        gain: 0.44 * accent,
+        gain: 0.42 * accent,
         durationSec: stepDur * 1.45,
         attackSec: 0.012,
         startTime: when,
@@ -195,7 +265,7 @@ export class BgmController {
         bus: 'bgm',
         waveform: p.waveform,
         startFreq: midiToFreq(leadMidi),
-        gain: (p.waveform === 'sawtooth' || p.waveform === 'square' ? 0.2 : 0.28) * accent,
+        gain: (p.waveform === 'sawtooth' || p.waveform === 'square' ? 0.19 : 0.27) * accent,
         durationSec: stepDur * 0.88,
         attackSec: 0.01,
         startTime: when,

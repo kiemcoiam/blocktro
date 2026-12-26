@@ -87,6 +87,13 @@
 - **Mục tiêu**: Xây `src/audio/synthEngine.ts`, `sfx.ts` (âm combo lên tông kiểu Balatro), `bgm.ts` (nhạc nền synth nhẹ đổi thang âm theo 5 chủ đề) + `src/platform/haptics.ts` (chuẩn bị gọi Capacitor Haptics).
 - **Done khi**: Âm thanh mở khóa chuẩn trên Safari iPhone, không rè, có nút tắt riêng BGM / SFX.
 
+### `M4.4` — Juicy Audio & VFX Overdrive (Âm Thanh Bùng Nổ & Hiệu Ứng Mãn Nhãn)
+- **Nhánh**: `feat/m4-4-juicy-audio-vfx`
+- **Mục tiêu**: Nâng cấp tối đa trải nghiệm "đã tay – đã tai – mãn nhãn" ở lớp `src/audio/` & `src/render/` (100% GPU PixiJS Zero-GC 60fps, giữ `src/core/` sạch hoàn toàn 0 thay đổi):
+  1. **Âm thanh bùng nổ hơn**: Thêm lực đập trầm (sub-punch), hợp âm dày nhiều lớp & tiếng lấp lánh (shimmer) bung mạnh ở Double / Triple / Quad / All Clear & chuỗi Combo cao; tiếng đặt gạch đầm tay sắc nét hơn; tiếng nổ Bom 3×3 & vỡ gạch Lõi cực lực kèm mảnh vỡ lách tách qua bộ nén chống rè loa iPhone; nhạc nền BGM 5 chủ đề thêm nhịp trống retro Kick/Hi-Hat êm & hòa âm ấm áp không lấn SFX.
+  2. **Hiệu ứng hình ảnh bắt mắt hơn**: Dải sáng neon quét lóe dọc/ngang qua hàng & cột vừa ăn + vòng sóng xung kích (Shockwave Ring) + tâm lóe điện ảnh cho Bom 3×3; mảnh vỡ & tia lửa dài (`streak`) sắc nét theo đúng màu ô; hào quang viền bàn cờ rực sáng dần theo chuỗi Combo (Combo Hype Aura) và dải sáng làm rõ hàng/cột sắp ăn khi đang kéo gạch.
+- **Done khi**: Âm thanh dày lực không rè trên iPhone, hiệu ứng bùng nổ giữ cứng 60fps Zero-GC, mọi file `.ts` ≤ 300 dòng, đầy đủ unit tests xác định cho Audio & VFX.
+
 ---
 
 ## Milestone 5 — Đóng Gói iOS Native (Capacitor) & Xuất Bản App Store / TestFlight

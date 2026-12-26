@@ -7,10 +7,10 @@ export type SynthFilterType = 'lowpass' | 'highpass' | 'bandpass';
 
 export const MASTER_GAIN = 0.9;
 export const SFX_BUS_GAIN = 0.85;
-export const BGM_BUS_GAIN = 0.24;
+export const BGM_BUS_GAIN = 0.26;
 export const BGM_DUCK_FACTOR = 0.45;
-export const MAX_CONCURRENT_SFX_VOICES = 16;
-export const COMPRESSOR_PRESET = Object.freeze({ threshold: -12, knee: 18, ratio: 4, attack: 0.004, release: 0.12 });
+export const MAX_CONCURRENT_SFX_VOICES = 24;
+export const COMPRESSOR_PRESET = Object.freeze({ threshold: -13, knee: 16, ratio: 6, attack: 0.003, release: 0.11 });
 
 const GAIN_EPS = 0.0001;
 const MIN_RAMP_SEC = 0.003;
