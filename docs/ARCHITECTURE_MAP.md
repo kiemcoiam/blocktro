@@ -48,10 +48,10 @@ flowchart LR
 | `themes/themeRegistry.ts` | Registry 5 chủ đề (`DEEP_SPACE`, `SOLAR_DESERT`, `ABYSSAL_SEA`, `MIDNIGHT_SKY`, `ALIEN_PLANET`) | Pure TS |
 | `themes/tileTextures.ts` | Sinh 1 `RenderTexture` Atlas duy nhất (10 loại ô: `empty`, 6 màu, `CORE`, `GOLD`, `highlight`) cho 1 draw call | `pixi.js`, `shared/types.ts` |
 | **`src/render/`** | **PixiJS v8 WebGL Renderer (60fps GPU)** | Không sửa state của `core/` |
-| `render/app.ts` | Khởi tạo PixiJS Application, Safe Area + `visualViewport`, nối `RunController` với `BoardView`, `TrayView`, `DragController`, `SkillBarView`, `BombController`, `BuffPickerOverlay` & `debugBridge` động (strip 100% ở Production), cap `resolution <= 2` | `pixi.js`, `themes/`, `core/`, `ui/`, `debug/` |
+| `render/app.ts` | Khởi tạo PixiJS Application, Safe Area + `visualViewport`, load `StorageService`, điều phối luồng màn hình (`TITLE -> Stage Intro -> PLAYING -> PAUSED / BUFF_PICKER / RUN_OVER`), nối `RunController` với `HudView`, `GameOverlays`, `BoardView`, `TrayView`, `DragController`, `SkillBarView`, `BombController`, `BuffPickerOverlay` & `debugBridge` động (strip 100% ở Production), cap `resolution <= 2` | `pixi.js`, `platform/`, `themes/`, `core/`, `ui/`, `debug/` |
 | `render/layout.ts` | Tính toán tọa độ chuẩn xác (HUD, Board 8×8 sát 2 mép, `boardFrameRect`, `skillBarRect`, 3 `traySlotRects`, `trayCellSize`, hit-test) | Pure math (`shared/types.ts`) |
 | `render/boardView.ts` | Vẽ lưới 8×8 bằng Sprite Pool Zero-GC (`3×64` sprites), viền CRT, gạch `CORE`/`GOLD`, Ghost, Clear-Line & Bomb 3×3 Preview | `pixi.js`, `tileTextures.ts`, `layout.ts` |
-| `render/skillBarView.ts` | PixiJS v8 Zero-GC: hiển thị huy hiệu tối đa 6 Thẻ Buff đang giữ ở thanh HUD + nút kỹ năng chủ động `REROLL` & `BOMB` ở `skillBarRect` | `pixi.js`, `core/buffs.ts`, `layout.ts` |
+| `render/skillBarView.ts` | PixiJS v8 Zero-GC: hiển thị huy hiệu tối đa 6 Thẻ Buff đang giữ căn trái ở dải đáy HUD (chừa chỗ cho nút Audio/Pause) + nút kỹ năng chủ động `REROLL` & `BOMB` ở `skillBarRect` | `pixi.js`, `core/buffs.ts`, `layout.ts` |
 | `render/bombController.ts` | Điều khiển ngắm & kích nổ `NOVA BLAST` 3×3 trực tiếp trên lưới 8×8 (hover/click PC + tap/drag iPhone) với preview nhấp nháy Zero-GC | `boardView.ts`, `layout.ts` |
 | `render/trayView.ts` | Vẽ khay 3 mảnh bằng Sprite Pool Zero-GC (`3×9` sprites), căn giữa mảnh, `clearSlot`, pop-in spring & idle float | `pixi.js`, `tileTextures.ts`, `layout.ts` |
 | `render/dragMath.ts` | Toán kéo-thả thuần: **Touch Offset +115px**, căn tâm mảnh, biên & snap từ tính (`findSnapOrigin`), hit-test mở rộng khay | Pure math (`layout.ts`, `shared/types.ts`) |
@@ -66,11 +66,13 @@ flowchart LR
 | **`src/ui/`** | **HUD & Overlays gọn nhẹ (English UI)** | Đọc state, gọi Commands |
 | `ui/buffPickerOverlay.ts` | Modal chọn 1 trong 3 Thẻ Buff / Relic kiểu Balatro giữa các màn (phím `1/2/3`, tap chọn & `SKIP`, ẩn hoàn toàn khi đang chơi) | `core/buffs.ts`, `shared/types.ts`, `buffPickerOverlay.css` |
 | `ui/buffPickerOverlay.css` | Style CRT retro cho modal chọn thẻ (animation 3D lật thẻ + dao động nhẹ thuần GPU `transform/opacity`, chuẩn Safe Area iPhone) | CSS |
-| `ui/hudView.ts` | Thanh Stage, Objective + Progress/Timer, Score / Run Total / Best, Buff icons, nút Skill | Lightweight DOM/Pixi |
-| `ui/overlays.ts` | Màn hình Start, Stage Intro Banner, Pause/Settings, Run Over | Lightweight DOM |
+| `ui/hudModel.ts` | 100% Pure TS: tính tỉ lệ thanh tiến độ/đếm ngược 6 mục tiêu, cảnh báo khẩn cấp, `NEW BEST!`, guard kéo-thả/timer theo màn hình UI, sinh dữ liệu HUD / Stage Intro / Run Over | `core/objectives.ts`, `shared/types.ts` |
+| `ui/hudView.ts` | PixiJS v8 Zero-GC Portrait HUD trong `hudRect`: Stage badge (5× tap debug), `SCR`/`TOT`/`BEST`, Objective Progress Bar + Countdown Timer Bar, move hint & nút `[VOL/MUTE]` + `[II]` Pause | `pixi.js`, `render/layout.ts`, `ui/hudModel.ts` |
+| `ui/overlays.ts` | Controller DOM CRT gọn nhẹ (ẩn `hidden` khi đang chơi): Title / Start Run (`PLAY`, `BEST`, `SEED`), Stage Intro Banner (~1.35s / chạm bỏ qua), Pause/Settings (`CRT`/`SFX`/`BGM`), Run Over (`NEW BEST!`, `NEW RUN`) | `platform/storage.ts`, `ui/hudModel.ts`, `ui/overlays.css` |
+| `ui/overlays.css` | Style Retro CRT cho Title, Stage Intro Banner, Pause/Settings & Run Over (GPU-only `transform/opacity`, chuẩn Safe Area iPhone) | CSS |
 | **`src/platform/`** | **Cầu nối Native iOS (Capacitor)** | Fallback an toàn trên Web |
 | `platform/haptics.ts` | Gọi `@capacitor/haptics` (Taptic Engine iPhone); tự no-op êm trên Windows browser | `@capacitor/haptics` |
-| `platform/storage.ts` | Lưu High Score, Settings, Run Resume (`@capacitor/preferences` fallback `localStorage`) | `@capacitor/preferences` |
+| `platform/storage.ts` | Lưu bền vững `bestScore` & settings (`crtEnabled`/`sfxMuted`/`bgmMuted`) qua `StorageAdapter` sẵn sàng cho `@capacitor/preferences`, fallback an toàn `localStorage` & memory (chống lỗi Private Mode), cache RAM Zero-GC | Pure TS (chuẩn bị `@capacitor/preferences`) |
 | **`src/debug/`** | **Bộ Công Cụ Debug Tích Hợp (Dev-Only / Hidden Trigger)** | Đọc/Can thiệp có kiểm soát |
 | `debug/debugBridge.ts` | Cầu nối dev-only (dynamic import, strip 100% ở Production) nối `DebugOverlay` + `ReplayRecorder` vào `RunController`, gồm cheat `BUFF` (`onGrantBuff`) M3.2 | `core/`, `debug/`, `shared/` |
 | `debug/debugOverlay.ts` | Panel ẩn Zero-GC (phím `D` trên PC hoặc chạm nhanh 5 lần nhãn `STAGE` trên iPhone): FPS/FX/MEM meter, Seed, Copy/Load Replay/Snapshot JSON, Board/Tray/Stage/Objective/Buff Cheats | `shared/types.ts`, `debugOverlay.css` |
@@ -96,6 +98,8 @@ flowchart LR
 | `tests/objectives.test.ts` | Unit tests thuần Node (12 tests) cho điều kiện thắng & thua của cả 6 mục tiêu, chọn không trùng màn trước (100 màn), Boss Stage mỗi 4 màn, scaling độ khó & `ObjectiveModifiers` | `vitest`, `core/objectives.ts`, `core/rng.ts` |
 | `tests/buffs.test.ts` | Unit tests thuần Node (9 tests) cho cả 6 Thẻ Buff, cộng dồn cấp độ, giới hạn 5 slot vs Debug bypass, bốc 1/3 xác định, Bomb 3×3 (`CORE`/`GOLD`/empty) & hóa vàng Midas | `vitest`, `core/buffs.ts`, `core/board.ts`, `core/runSnapshot.ts` |
 | `tests/runController.test.ts` | Unit tests thuần Node (16 tests) cho vòng đời `Run -> Stage Clear -> Buff Pick -> Next Stage / Run Over`, cả 6 mục tiêu, cả 6 Thẻ Buff end-to-end, Rescue Guard, Snapshot & Debug Cheats | `vitest`, `core/runController.ts`, `core/board.ts`, `shared/eventBus.ts` |
+| `tests/storage.test.ts` | Unit tests thuần Node (6 tests) cho `platform/storage.ts`: sanitize dữ liệu hỏng, lưu/đọc `bestScore` & `settings`, `CapacitorPreferencesPlugin` async adapter, fallback Safari Private Mode & lỗi adapter | `vitest`, `platform/storage.ts` |
+| `tests/hudFlow.test.ts` | Unit tests thuần Node (6 tests) cho `ui/hudModel.ts`: tỉ lệ tiến độ/đếm ngược 6 mục tiêu, Stage Intro goals, guard tương tác/timer, `NEW BEST!`, parse Seed & Run Over model | `vitest`, `ui/hudModel.ts`, `core/objectives.ts`, `core/runController.ts` |
 | `.github/workflows/ci.yml` | GitHub Actions CI (`npm ci` -> `typecheck` -> `test` -> `build`, Node 22) | GitHub Actions |
 
 ---
