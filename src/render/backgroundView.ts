@@ -67,7 +67,7 @@ export class BackgroundView {
   }
 
   setTheme(theme: ThemeDefinition, animateTransition = true): void {
-    const changed = this.theme.id !== theme.id;
+    const changed = this.theme.id !== theme.id || this.theme.mode !== theme.mode;
     this.theme = theme;
     if (this.stageRect) {
       this.redrawStageGeometry(this.stageRect);
@@ -75,7 +75,7 @@ export class BackgroundView {
       if (animateTransition && changed) {
         this.transitionTimer = TRANSITION_FLASH_SECONDS;
         this.transitionVeil.visible = true;
-        this.transitionVeil.alpha = 0.24;
+        this.transitionVeil.alpha = theme.mode === 'light' ? 0.16 : 0.24;
       }
     }
   }
@@ -142,22 +142,23 @@ export class BackgroundView {
 
   private redrawStageGeometry(rect: Rect): void {
     const { ui, background: bg } = this.theme;
+    const light = this.theme.mode === 'light';
     this.stageMask.clear().roundRect(rect.x + 1, rect.y + 1, rect.width - 2, rect.height - 2, 16).fill({ color: 0xffffff });
     drawThemeBackdrop(this.backdropGraphics, rect, this.theme);
 
     this.breathGlow.clear()
       .ellipse(rect.x + rect.width * 0.5, rect.y + rect.height * 0.28, rect.width * 0.48, rect.height * 0.16)
-      .fill({ color: bg.primaryGlow, alpha: 0.08 })
+      .fill({ color: bg.primaryGlow, alpha: light ? 0.06 : 0.08 })
       .ellipse(rect.x + rect.width * 0.5, rect.y + rect.height * 0.84, rect.width * 0.52, rect.height * 0.14)
-      .fill({ color: bg.secondaryGlow, alpha: 0.07 });
+      .fill({ color: bg.secondaryGlow, alpha: light ? 0.05 : 0.07 });
 
     this.transitionVeil.clear()
       .rect(rect.x, rect.y, rect.width, rect.height)
-      .fill({ color: bg.primaryGlow, alpha: 1 });
+      .fill({ color: light ? ui.hudPanelBg : bg.primaryGlow, alpha: 1 });
 
     this.cabinetFrame.clear()
       .roundRect(rect.x + 1, rect.y + 1, rect.width - 2, rect.height - 2, 16)
-      .stroke({ width: 1.5, color: ui.cabinetBorder, alpha: 0.34 });
+      .stroke({ width: 1.5, color: ui.cabinetBorder, alpha: light ? 0.5 : 0.34 });
   }
 
   private reseedParticles(rect: Rect): void {

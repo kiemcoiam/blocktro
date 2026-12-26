@@ -197,16 +197,17 @@ export class ScoreFlySimulation {
       const swirlSign = i % 2 === 0 ? -1 : 1;
       const ctrlX = (bx + this.targetX) * 0.5 + swirlSign * (32 + tier * 15 + this.nextUnit() * 24);
       const ctrlY = Math.min(by, this.targetY) + (by - this.targetY) * 0.32 - 22;
+      const light = this.theme.mode === 'light';
       const color =
         tier >= 5
-          ? (i % 3 === 0 ? ui.accentGold : i % 3 === 1 ? 0xffffff : ui.accentSecondary)
+          ? (i % 3 === 0 ? ui.accentGold : i % 3 === 1 ? (light ? ui.accentPrimary : 0xffffff) : ui.accentSecondary)
           : tier >= 4
             ? (i % 2 === 0 ? ui.accentGold : ui.accentSecondary)
             : tier >= 3
               ? (i % 2 === 0 ? ui.accentGold : ui.accentPrimary)
               : tier === 2
                 ? ui.accentPrimary
-                : 0xd8f8ff;
+                : (light ? ui.accentPrimary : 0xd8f8ff);
 
       this.spawnOrb(
         sx, sy, bx, by, ctrlX, ctrlY, this.targetX, this.targetY,

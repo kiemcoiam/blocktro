@@ -1,5 +1,6 @@
 import { DEFAULT_LANGUAGE, isLanguage, type Language } from '../shared/i18n';
 import type { DifficultyMode } from '../shared/types';
+import { DEFAULT_THEME_MODE, isThemeMode, type ThemeMode } from '../themes/themeRegistry';
 
 export const BLOCKTRO_STORAGE_KEY = 'blocktro:v1:state';
 export const STORAGE_SCHEMA_VERSION = 1;
@@ -11,6 +12,7 @@ export interface AppSettings {
   readonly voiceMuted: boolean;
   readonly language: Language;
   readonly difficulty: DifficultyMode;
+  readonly themeMode: ThemeMode;
 }
 
 export interface ModeRecord {
@@ -84,6 +86,7 @@ export const DEFAULT_SETTINGS: AppSettings = Object.freeze({
   voiceMuted: false,
   language: DEFAULT_LANGUAGE,
   difficulty: 'NORMAL',
+  themeMode: DEFAULT_THEME_MODE,
 });
 
 export const DEFAULT_PERSISTED_STATE: PersistedState = Object.freeze({
@@ -112,6 +115,7 @@ export function sanitizeSettings(raw: unknown, fallback: AppSettings = DEFAULT_S
     voiceMuted: typeof obj.voiceMuted === 'boolean' ? obj.voiceMuted : fallback.voiceMuted,
     language: isLanguage(obj.language) ? obj.language : fallback.language,
     difficulty: isDifficulty(obj.difficulty) ? obj.difficulty : fallback.difficulty,
+    themeMode: isThemeMode(obj.themeMode) ? obj.themeMode : fallback.themeMode,
   };
 }
 
@@ -273,7 +277,8 @@ export function createStorageService(
       if (
         next.crtEnabled !== state.settings.crtEnabled || next.sfxMuted !== state.settings.sfxMuted ||
         next.bgmMuted !== state.settings.bgmMuted || next.voiceMuted !== state.settings.voiceMuted ||
-        next.language !== state.settings.language || next.difficulty !== state.settings.difficulty
+        next.language !== state.settings.language || next.difficulty !== state.settings.difficulty ||
+        next.themeMode !== state.settings.themeMode
       ) { state = { ...state, settings: next }; enqueuePersist(state); }
       return state.settings;
     },

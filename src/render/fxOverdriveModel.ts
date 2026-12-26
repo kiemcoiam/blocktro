@@ -157,18 +157,19 @@ export class FxOverdriveSimulation {
       this.spawnBeam(false, payload.cols[i]!, beamColor, duration, thickness);
     }
 
+    const light = this.theme.mode === 'light';
     if (payload.isAllClear) {
       const cx = this.boardX + this.boardSize * 0.5;
       const cy = this.boardY + this.boardSize * 0.5;
       this.spawnShockwave(cx, cy, this.cellSize * 0.6, this.boardSize * 0.88, 0.42, 0.95, this.theme.ui.accentGold);
-      this.spawnShockwave(cx, cy, this.cellSize * 0.3, this.boardSize * 0.64, 0.32, 0.85, 0xffffff);
+      this.spawnShockwave(cx, cy, this.cellSize * 0.3, this.boardSize * 0.64, 0.32, 0.85, light ? this.theme.ui.accentPrimary : 0xffffff);
       this.spawnFlare(cx, cy, this.boardSize * 0.46, 0.32, this.theme.ui.accentGold);
     } else if (n >= 2) {
       const endR = this.boardSize * (n >= 4 ? 0.72 : n === 3 ? 0.58 : 0.42);
       const dur = n >= 4 ? 0.38 : n === 3 ? 0.33 : 0.27;
       this.spawnShockwave(this.lastFocalX, this.lastFocalY, this.cellSize * 0.35, endR, dur, n >= 3 ? 0.9 : 0.72, beamColor);
       if (n >= 4) {
-        this.spawnShockwave(this.lastFocalX, this.lastFocalY, this.cellSize * 0.2, endR * 0.74, 0.28, 0.82, 0xffffff);
+        this.spawnShockwave(this.lastFocalX, this.lastFocalY, this.cellSize * 0.2, endR * 0.74, 0.28, 0.82, light ? this.theme.ui.accentGold : 0xffffff);
       }
     }
   }
@@ -179,16 +180,17 @@ export class FxOverdriveSimulation {
       this.lastFocalX, this.lastFocalY,
       this.cellSize * 0.28, this.cellSize * 3.4 * scale, 0.34, 0.92, this.theme.ui.accentGold,
     );
-    this.spawnFlare(this.lastFocalX, this.lastFocalY, this.cellSize * 2.1 * scale, 0.24, 0xfff3b0);
+    this.spawnFlare(this.lastFocalX, this.lastFocalY, this.cellSize * 2.1 * scale, 0.24, this.theme.mode === 'light' ? this.theme.ui.accentGold : 0xfff3b0);
   }
 
   onBombDetonated(payload: DomainEventMap['BOMB_DETONATED']): void {
+    const light = this.theme.mode === 'light';
     const ox = this.boardX + (payload.centerCol + 0.5) * this.cellSize;
     const oy = this.boardY + (payload.centerRow + 0.5) * this.cellSize;
     this.lastFocalX = ox; this.lastFocalY = oy;
-    this.spawnShockwave(ox, oy, this.cellSize * 0.4, this.cellSize * 4.8, 0.4, 0.98, 0xff3d8b);
+    this.spawnShockwave(ox, oy, this.cellSize * 0.4, this.cellSize * 4.8, 0.4, 0.98, light ? this.theme.ui.accentSecondary : 0xff3d8b);
     this.spawnShockwave(ox, oy, this.cellSize * 0.2, this.cellSize * 3.5, 0.29, 0.92, this.theme.ui.accentGold);
-    this.spawnFlare(ox, oy, this.cellSize * 3.1, 0.3, 0xffe4f0);
+    this.spawnFlare(ox, oy, this.cellSize * 3.1, 0.3, light ? this.theme.ui.accentSecondary : 0xffe4f0);
   }
 
   onStageCleared(): void {

@@ -36,3 +36,9 @@ body,
   height: 100%;
   touch-action: none;
 }
+
+html.theme-light,
+html.theme-light body,
+html.theme-light #app {
+  background-color: #f4efe4;
+}

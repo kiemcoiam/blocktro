@@ -31,6 +31,7 @@ describe('platform/storage', () => {
       voiceMuted: false,
       language: 'en',
       difficulty: 'NORMAL',
+      themeMode: 'dark',
     });
   });
 
@@ -54,7 +55,7 @@ describe('platform/storage', () => {
       bestScore: 3450,
       bestStage: 0,
       records: { NORMAL: { bestScore: 3450, bestStage: 0 }, HARD: { bestScore: 0, bestStage: 0 } },
-      settings: { crtEnabled: true, sfxMuted: false, bgmMuted: true, voiceMuted: false, language: 'en', difficulty: 'NORMAL' },
+      settings: { crtEnabled: true, sfxMuted: false, bgmMuted: true, voiceMuted: false, language: 'en', difficulty: 'NORMAL', themeMode: 'dark' },
     });
   });
 
@@ -76,14 +77,14 @@ describe('platform/storage', () => {
     expect(equal).toEqual({ bestScore: 1800, isNewBest: false });
 
     const updated = serviceA.updateSettings({ crtEnabled: false, sfxMuted: true });
-    expect(updated).toEqual({ crtEnabled: false, sfxMuted: true, bgmMuted: false, voiceMuted: false, language: 'en', difficulty: 'NORMAL' });
+    expect(updated).toEqual({ crtEnabled: false, sfxMuted: true, bgmMuted: false, voiceMuted: false, language: 'en', difficulty: 'NORMAL', themeMode: 'dark' });
     await serviceA.flush();
 
     // Simulate page reload with a fresh service instance over the same storage.
     const serviceB = createStorageService(adapter);
     const reloaded = await serviceB.load();
     expect(reloaded.bestScore).toBe(1800);
-    expect(reloaded.settings).toEqual({ crtEnabled: false, sfxMuted: true, bgmMuted: false, voiceMuted: false, language: 'en', difficulty: 'NORMAL' });
+    expect(reloaded.settings).toEqual({ crtEnabled: false, sfxMuted: true, bgmMuted: false, voiceMuted: false, language: 'en', difficulty: 'NORMAL', themeMode: 'dark' });
   });
 
   it('works asynchronously with Capacitor Preferences adapter contract', async () => {

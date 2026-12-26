@@ -9,7 +9,7 @@ import {
   type Language,
 } from '../shared/i18n';
 import type { BuffSnapshot, RunPhase } from '../shared/types';
-import { DEFAULT_THEME_ID, getThemeDefinition, type ThemeUiPalette } from '../themes/themeRegistry';
+import { DEFAULT_THEME_ID, getThemeDefinition, resolveAccentForMode, type ThemeMode, type ThemeUiPalette } from '../themes/themeRegistry';
 import type { PortraitLayout } from './layout';
 
 const MAX_BADGES = 6;
@@ -66,6 +66,7 @@ export class SkillBarView {
 
   private layout: PortraitLayout | null = null;
   private ui: ThemeUiPalette = DEFAULT_UI;
+  private mode: ThemeMode = 'dark';
   private language: Language = DEFAULT_LANGUAGE;
   private lastBuffs: BuffSnapshot | null = null;
   private lastPhase: RunPhase = 'PLAYING';
@@ -115,8 +116,9 @@ export class SkillBarView {
     this.redraw();
   }
 
-  setTheme(ui: ThemeUiPalette): void {
+  setTheme(ui: ThemeUiPalette, mode: ThemeMode = 'dark'): void {
     this.ui = ui;
+    this.mode = mode;
     this.redraw();
   }
 
@@ -202,6 +204,7 @@ export class SkillBarView {
       }
       const stack = buffs.stacks[i]!;
       const def = getBuffDefinition(stack.id);
+      const accent = resolveAccentForMode(def.accentColor, this.mode);
       const buffText = getBuffText(stack.id, this.language);
       const x = startX + i * (pillW + gap);
       node.root.position.set(x, y);
@@ -210,9 +213,9 @@ export class SkillBarView {
         .clear()
         .roundRect(0, 0, pillW, pillH, 5)
         .fill({ color: this.ui.hudBannerBg, alpha: 0.96 })
-        .stroke({ width: 1.4, color: def.accentColor, alpha: 0.95 });
+        .stroke({ width: 1.4, color: accent, alpha: 0.95 });
       node.label.text = `${buffText.shortTag}×${stack.level}`;
-      node.label.style.fill = def.accentColor;
+      node.label.style.fill = accent;
       node.label.position.set(pillW / 2, pillH / 2);
       fitWidth(node.label, Math.max(28, pillW - 6));
     }
@@ -279,14 +282,15 @@ export class SkillBarView {
     node.root.visible = true;
     node.root.alpha = alpha;
     node.root.hitArea = new Rectangle(-6, -6, w + 12, h + 12);
+    const light = this.mode === 'light';
     node.bg
       .clear()
       .roundRect(0, 0, w, h, 8)
-      .fill({ color: highlighted ? 0x35123a : this.ui.hudBannerBg, alpha: 0.97 })
+      .fill({ color: highlighted ? (light ? 0xffe0eb : 0x35123a) : this.ui.hudBannerBg, alpha: 0.97 })
       .stroke({ width: highlighted ? 2.4 : 1.7, color: accent, alpha: 0.98 });
     node.bg.roundRect(3, 2, Math.max(8, w - 6), Math.max(4, Math.floor(h * 0.28)), 4).fill({ color: accent, alpha: highlighted ? 0.22 : 0.12 });
     node.label.text = text;
-    node.label.style.fill = highlighted ? this.ui.accentGold : accent;
+    node.label.style.fill = highlighted ? (light ? this.ui.accentSecondary : this.ui.accentGold) : accent;
     node.label.position.set(w / 2, h / 2);
     fitWidth(node.label, Math.max(48, w - 12));
   }

@@ -67,6 +67,7 @@ export class HudView {
   private readonly callbacks: HudViewCallbacks;
 
   private ui: ThemeUiPalette = DEFAULT_UI;
+  private isLight = false;
   private layout: PortraitLayout | null = null;
   private model: HudViewModel | null = null;
   private hasBuffBadges = false;
@@ -145,8 +146,10 @@ export class HudView {
   }
 
   setTheme(theme: ThemeDefinition): void {
-    this.ui = theme.ui;
+    this.ui = theme.ui; this.isLight = theme.mode === 'light';
     this.stageBadge.style.fill = this.ui.accentGold;
+    this.totalScoreText.style.stroke = this.isLight ? { color: 0xfffdf5, width: 3.5, join: 'round' as const } : { color: 0x050814, width: 4.5, join: 'round' as const };
+    this.totalScoreText.style.dropShadow = this.isLight ? { color: 0x1a2033, alpha: 0.2, blur: 4, distance: 1.5, angle: Math.PI / 2 } : { color: 0x000000, alpha: 0.72, blur: 6, distance: 2, angle: Math.PI / 2 };
     this.redrawThemeChrome();
   }
 
@@ -168,7 +171,7 @@ export class HudView {
     } else if (model.runScore > prevTarget) {
       this.deferredCatchupTimer = deferScoreRoll ? 0.95 : 0;
     }
-    this.totalScoreText.style.fill = model.isBeatingBest ? this.ui.accentGold : 0xffffff;
+    this.totalScoreText.style.fill = model.isBeatingBest ? this.ui.accentGold : (this.isLight ? this.ui.textPrimary : 0xffffff);
     this.renderTotalScoreText();
 
     const bannerColor = hudToneToColor(model.bannerTone, this.ui);
@@ -237,7 +240,7 @@ export class HudView {
     const plateW = Math.min(208, this.scoreMaxW + 14);
     this.scoreHalo.clear()
       .ellipse(this.scoreAnchorX, this.scoreAnchorY, Math.min(96, this.scoreMaxW * 0.48), this.scorePlateH * 0.58)
-      .fill({ color: this.scoreGlowColor, alpha: 0.36 })
+      .fill({ color: this.scoreGlowColor, alpha: this.isLight ? 0.22 : 0.36 })
       .roundRect(this.scoreAnchorX - plateW / 2 - 1, this.scoreAnchorY - this.scorePlateH / 2 - 1, plateW + 2, this.scorePlateH + 2, 10)
       .stroke({ width: 2.2, color: this.scoreGlowColor, alpha: 0.92 });
     this.scoreHalo.alpha = this.scoreGlowAlpha;
@@ -248,11 +251,11 @@ export class HudView {
     if (!this.layout) return;
     const { hudRect } = this.layout;
     this.panelBg.clear().roundRect(hudRect.x, hudRect.y, hudRect.width, hudRect.height, 12)
-      .fill({ color: this.ui.hudPanelBg, alpha: 0.92 }).stroke({ width: 1.5, color: this.ui.hudPanelBorder, alpha: 0.48 });
+      .fill({ color: this.ui.hudPanelBg, alpha: this.isLight ? 0.96 : 0.92 }).stroke({ width: 1.5, color: this.ui.hudPanelBorder, alpha: this.isLight ? 0.66 : 0.48 });
     const plateW = Math.min(208, this.scoreMaxW + 14);
     this.scorePlate.clear()
       .roundRect(this.scoreAnchorX - plateW / 2, this.scoreAnchorY - this.scorePlateH / 2, plateW, this.scorePlateH, 9)
-      .fill({ color: this.ui.hudBannerBg, alpha: 0.88 }).stroke({ width: 1.2, color: this.ui.accentPrimary, alpha: 0.35 });
+      .fill({ color: this.ui.hudBannerBg, alpha: this.isLight ? 0.96 : 0.88 }).stroke({ width: 1.2, color: this.ui.accentPrimary, alpha: this.isLight ? 0.52 : 0.35 });
     this.pauseBtn.root.position.set(this.pauseX, this.pauseY);
     this.pauseBtn.root.hitArea = new Rectangle(-8, -8, PAUSE_W + 16, PAUSE_H + 16);
     this.pauseBtn.bg.clear().roundRect(0, 0, PAUSE_W, PAUSE_H, 6)

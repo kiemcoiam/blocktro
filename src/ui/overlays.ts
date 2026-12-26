@@ -4,6 +4,7 @@ import {
   getNextLanguage, getUiStrings, type Language,
 } from '../shared/i18n';
 import type { DifficultyMode } from '../shared/types';
+import { getNextThemeMode, type ThemeMode } from '../themes/themeRegistry';
 import type { RunOverModel, StageIntroModel } from './hudModel';
 import { createStageIntroOverlay } from './stageIntroOverlay';
 import './overlays.css';
@@ -29,6 +30,7 @@ export interface GameOverlaysCallbacks {
   readonly onNewRun: () => void;
   readonly onToggleSetting: (key: BooleanSettingKey, nextValue: boolean) => void;
   readonly onChangeLanguage: (nextLanguage: Language) => void;
+  readonly onChangeThemeMode?: (nextMode: ThemeMode) => void;
   readonly onStageIntroDone: () => void;
 }
 export interface GameOverlaysController {
@@ -144,12 +146,19 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
   const langViSeg = el('span', 'crt-lang-seg', 'VI');
   langPill.append(langEnSeg, el('span', 'crt-lang-sep', '/'), langViSeg);
   langBtn.append(langLabelSpan, langPill);
+  const themeBtn = makeBtn('crt-toggle-row', '', () => callbacks.onChangeThemeMode?.(getNextThemeMode(curSettings.themeMode)), signal);
+  const themeLabelSpan = el('span');
+  const themePill = el('span', 'crt-lang-pill');
+  const themeDarkSeg = el('span', 'crt-lang-seg', 'DARK');
+  const themeLightSeg = el('span', 'crt-lang-seg', 'LIGHT');
+  themePill.append(themeDarkSeg, el('span', 'crt-lang-sep', '/'), themeLightSeg);
+  themeBtn.append(themeLabelSpan, themePill);
   const crtToggle = createToggle(() => callbacks.onToggleSetting('crtEnabled', !curSettings.crtEnabled), signal);
   const sfxToggle = createToggle(() => callbacks.onToggleSetting('sfxMuted', !curSettings.sfxMuted), signal);
   const bgmToggle = createToggle(() => callbacks.onToggleSetting('bgmMuted', !curSettings.bgmMuted), signal);
   const voiceToggle = createToggle(() => callbacks.onToggleSetting('voiceMuted', !curSettings.voiceMuted), signal);
   const settingsBox = el('div', 'crt-settings');
-  settingsBox.append(langBtn, crtToggle.button, sfxToggle.button, bgmToggle.button, voiceToggle.button);
+  settingsBox.append(langBtn, themeBtn, crtToggle.button, sfxToggle.button, bgmToggle.button, voiceToggle.button);
   const resumeBtn = makeBtn('crt-btn crt-btn--primary', '', callbacks.onResume, signal);
   const restartBtn = makeBtn('crt-btn crt-btn--secondary', '', callbacks.onRestartRun, signal);
   const pauseTitleBtn = makeBtn('crt-btn crt-btn--ghost', '', callbacks.onReturnTitle, signal);
@@ -190,6 +199,8 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
     const ui = getUiStrings(currentLang);
     langEnSeg.className = curSettings.language === 'en' ? 'crt-lang-seg crt-lang-seg--active' : 'crt-lang-seg';
     langViSeg.className = curSettings.language === 'vi' ? 'crt-lang-seg crt-lang-seg--active' : 'crt-lang-seg';
+    themeDarkSeg.className = curSettings.themeMode === 'dark' ? 'crt-lang-seg crt-lang-seg--active' : 'crt-lang-seg';
+    themeLightSeg.className = curSettings.themeMode === 'light' ? 'crt-lang-seg crt-lang-seg--active' : 'crt-lang-seg';
     crtToggle.setChecked(curSettings.crtEnabled, ui.toggleOn, ui.toggleOff);
     sfxToggle.setChecked(!curSettings.sfxMuted, ui.toggleOn, ui.toggleOff);
     bgmToggle.setChecked(!curSettings.bgmMuted, ui.toggleOn, ui.toggleOff);
@@ -205,6 +216,8 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
     seedLabelEl.textContent = ui.seedLabel; seedInput.placeholder = ui.seedPlaceholder;
     playBtn.textContent = ui.btnPlay; settingsBtn.textContent = ui.btnSettings;
     langLabelSpan.textContent = ui.settingLanguage;
+    themeLabelSpan.textContent = ui.settingThemeMode;
+    themeDarkSeg.textContent = ui.themeDark; themeLightSeg.textContent = ui.themeLight;
     crtToggle.setLabel(ui.settingCrt); sfxToggle.setLabel(ui.settingSfx); bgmToggle.setLabel(ui.settingBgm); voiceToggle.setLabel(ui.settingVoice);
     restartBtn.textContent = ui.btnRestartRun; pauseTitleBtn.textContent = ui.btnTitleScreen;
     if (lastPausePayload) {

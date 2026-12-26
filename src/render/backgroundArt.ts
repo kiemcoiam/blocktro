@@ -37,15 +37,16 @@ function drawSkyBands(g: Graphics, rect: Rect, top: number, mid: number, bottom:
 
 function drawNebulaScene(g: Graphics, rect: Rect, theme: ThemeDefinition): void {
   const { background: bg } = theme;
+  const light = theme.mode === 'light';
   const cx1 = rect.x + rect.width * 0.24;
   const cy1 = rect.y + rect.height * 0.26;
   const cx2 = rect.x + rect.width * 0.78;
   const cy2 = rect.y + rect.height * 0.64;
 
-  g.ellipse(cx1, cy1, rect.width * 0.44, rect.height * 0.16).fill({ color: bg.primaryGlow, alpha: 0.08 });
-  g.ellipse(cx1 + 14, cy1 - 8, rect.width * 0.24, rect.height * 0.09).fill({ color: bg.primaryGlow, alpha: 0.09 });
-  g.ellipse(cx2, cy2, rect.width * 0.46, rect.height * 0.18).fill({ color: bg.secondaryGlow, alpha: 0.09 });
-  g.ellipse(cx2 - 16, cy2 + 10, rect.width * 0.24, rect.height * 0.09).fill({ color: bg.secondaryGlow, alpha: 0.08 });
+  g.ellipse(cx1, cy1, rect.width * 0.44, rect.height * 0.16).fill({ color: bg.primaryGlow, alpha: light ? 0.13 : 0.08 });
+  g.ellipse(cx1 + 14, cy1 - 8, rect.width * 0.24, rect.height * 0.09).fill({ color: bg.primaryGlow, alpha: light ? 0.12 : 0.09 });
+  g.ellipse(cx2, cy2, rect.width * 0.46, rect.height * 0.18).fill({ color: bg.secondaryGlow, alpha: light ? 0.12 : 0.09 });
+  g.ellipse(cx2 - 16, cy2 + 10, rect.width * 0.24, rect.height * 0.09).fill({ color: bg.secondaryGlow, alpha: light ? 0.1 : 0.08 });
 
   // Diagonal cosmic dust band
   g.poly([
@@ -53,7 +54,7 @@ function drawNebulaScene(g: Graphics, rect: Rect, theme: ThemeDefinition): void 
     rect.x + rect.width, rect.y + rect.height * 0.34,
     rect.x + rect.width, rect.y + rect.height * 0.46,
     rect.x, rect.y + rect.height * 0.84,
-  ]).fill({ color: bg.horizonColor, alpha: 0.28 });
+  ]).fill({ color: bg.horizonColor, alpha: light ? 0.42 : 0.28 });
 }
 
 function drawRetroSunScene(g: Graphics, rect: Rect, theme: ThemeDefinition): void {
@@ -101,6 +102,8 @@ function drawRetroSunScene(g: Graphics, rect: Rect, theme: ThemeDefinition): voi
 
 function drawAbyssRaysScene(g: Graphics, rect: Rect, theme: ThemeDefinition): void {
   const { background: bg } = theme;
+  const light = theme.mode === 'light';
+  const rayMul = light ? 1.45 : 1;
   const rays = [
     { topX: 0.14, topW: 0.12, botX: 0.02, botW: 0.26, alpha: 0.09 },
     { topX: 0.42, topW: 0.15, botX: 0.28, botW: 0.3, alpha: 0.11 },
@@ -113,7 +116,7 @@ function drawAbyssRaysScene(g: Graphics, rect: Rect, theme: ThemeDefinition): vo
       rect.x + rect.width * (r.topX + r.topW), rect.y,
       rect.x + rect.width * (r.botX + r.botW), rect.y + rect.height * 0.78,
       rect.x + rect.width * r.botX, rect.y + rect.height * 0.78,
-    ]).fill({ color: i === 1 ? bg.primaryGlow : bg.secondaryGlow, alpha: r.alpha });
+    ]).fill({ color: i === 1 ? bg.primaryGlow : bg.secondaryGlow, alpha: r.alpha * rayMul });
   }
 
   // Abyssal reef ridge silhouettes
@@ -123,18 +126,19 @@ function drawAbyssRaysScene(g: Graphics, rect: Rect, theme: ThemeDefinition): vo
     .quadraticCurveTo(rect.x + rect.width * 0.2, floorY - 22, rect.x + rect.width * 0.44, floorY + 10)
     .quadraticCurveTo(rect.x + rect.width * 0.75, floorY + 28, rect.x + rect.width, floorY - 12)
     .lineTo(rect.x + rect.width, baseY).closePath()
-    .fill({ color: bg.horizonColor, alpha: 0.72 })
-    .stroke({ width: 1.5, color: bg.primaryGlow, alpha: 0.22 });
+    .fill({ color: bg.horizonColor, alpha: light ? 0.64 : 0.72 })
+    .stroke({ width: 1.5, color: bg.primaryGlow, alpha: light ? 0.36 : 0.22 });
 }
 
 function drawCrescentMoonScene(g: Graphics, rect: Rect, theme: ThemeDefinition): void {
   const { background: bg } = theme;
+  const light = theme.mode === 'light';
   const mx = rect.x + rect.width * 0.76;
   const my = rect.y + rect.height * 0.2;
   const mr = Math.min(rect.width * 0.11, 36);
 
-  g.circle(mx, my, mr * 2.1).fill({ color: bg.primaryGlow, alpha: 0.08 });
-  g.circle(mx, my, mr * 1.45).fill({ color: bg.primaryGlow, alpha: 0.14 });
+  g.circle(mx, my, mr * 2.1).fill({ color: bg.primaryGlow, alpha: light ? 0.14 : 0.08 });
+  g.circle(mx, my, mr * 1.45).fill({ color: bg.primaryGlow, alpha: light ? 0.22 : 0.14 });
   g.circle(mx, my, mr).fill({ color: bg.primaryGlow, alpha: 0.94 });
   g.circle(mx - mr * 0.36, my - mr * 0.14, mr * 0.86).fill({ color: lerpColor(bg.skyTop, bg.skyMid, 0.35), alpha: 1 });
 
@@ -150,7 +154,7 @@ function drawCrescentMoonScene(g: Graphics, rect: Rect, theme: ThemeDefinition):
     .moveTo(rect.x + rect.width * pts[4][0], rect.y + rect.height * pts[4][1])
     .lineTo(rect.x + rect.width * pts[5][0], rect.y + rect.height * pts[5][1])
     .lineTo(rect.x + rect.width * pts[6][0], rect.y + rect.height * pts[6][1])
-    .stroke({ width: 1, color: bg.secondaryGlow, alpha: 0.22 });
+    .stroke({ width: light ? 1.3 : 1, color: bg.secondaryGlow, alpha: light ? 0.38 : 0.22 });
 
   // Midnight mountain horizon
   const baseY = rect.y + rect.height;
@@ -168,34 +172,35 @@ function drawCrescentMoonScene(g: Graphics, rect: Rect, theme: ThemeDefinition):
 
 function drawRingedPlanetScene(g: Graphics, rect: Rect, theme: ThemeDefinition): void {
   const { background: bg } = theme;
+  const light = theme.mode === 'light';
   const px = rect.x + rect.width * 0.68;
   const py = rect.y + rect.height * 0.24;
   const pr = Math.min(rect.width * 0.16, 54);
 
-  // Back ring aura + planet body + acid shadow + front ring band
-  g.circle(px, py, pr * 1.65).fill({ color: bg.primaryGlow, alpha: 0.08 });
-  g.ellipse(px, py, pr * 1.95, pr * 0.42).stroke({ width: 4, color: bg.secondaryGlow, alpha: 0.35 });
-  g.circle(px, py, pr).fill({ color: bg.horizonColor, alpha: 0.96 }).stroke({ width: 2, color: bg.primaryGlow, alpha: 0.65 });
-  g.circle(px + pr * 0.26, py + pr * 0.18, pr * 0.84).fill({ color: bg.skyTop, alpha: 0.55 });
-  g.ellipse(px, py + pr * 0.06, pr * 1.85, pr * 0.32).stroke({ width: 2.2, color: bg.primaryGlow, alpha: 0.62 });
+  // Back ring aura + planet body + shadow + front ring band
+  g.circle(px, py, pr * 1.65).fill({ color: bg.primaryGlow, alpha: light ? 0.12 : 0.08 });
+  g.ellipse(px, py, pr * 1.95, pr * 0.42).stroke({ width: 4, color: bg.secondaryGlow, alpha: light ? 0.48 : 0.35 });
+  g.circle(px, py, pr).fill({ color: bg.horizonColor, alpha: 0.96 }).stroke({ width: 2, color: bg.primaryGlow, alpha: light ? 0.78 : 0.65 });
+  g.circle(px + pr * 0.26, py + pr * 0.18, pr * 0.84).fill({ color: light ? 0x563f78 : bg.skyTop, alpha: light ? 0.28 : 0.55 });
+  g.ellipse(px, py + pr * 0.06, pr * 1.85, pr * 0.32).stroke({ width: 2.2, color: bg.primaryGlow, alpha: light ? 0.78 : 0.62 });
   g.circle(px - pr * 1.45, py - pr * 0.65, Math.max(5, pr * 0.18)).fill({ color: bg.secondaryGlow, alpha: 0.82 });
 
   // 80s Sci-Fi perspective horizon grid at bottom
   const horizonY = rect.y + rect.height * 0.76;
   const bottomY = rect.y + rect.height;
   g.rect(rect.x, horizonY, rect.width, bottomY - horizonY).fill({ color: bg.skyBottom, alpha: 0.78 });
-  g.moveTo(rect.x, horizonY).lineTo(rect.x + rect.width, horizonY).stroke({ width: 1.5, color: bg.primaryGlow, alpha: 0.45 });
+  g.moveTo(rect.x, horizonY).lineTo(rect.x + rect.width, horizonY).stroke({ width: 1.5, color: bg.primaryGlow, alpha: light ? 0.58 : 0.45 });
 
   for (let i = 1; i <= 5; i += 1) {
     const t = (i / 5) * (i / 5);
     const y = horizonY + t * (bottomY - horizonY);
-    g.moveTo(rect.x, y).lineTo(rect.x + rect.width, y).stroke({ width: 1, color: bg.primaryGlow, alpha: 0.16 + t * 0.14 });
+    g.moveTo(rect.x, y).lineTo(rect.x + rect.width, y).stroke({ width: 1, color: bg.primaryGlow, alpha: (light ? 0.26 : 0.16) + t * 0.16 });
   }
   const vanishX = rect.x + rect.width * 0.5;
   for (let i = -4; i <= 4; i += 1) {
     const topX = vanishX + i * (rect.width * 0.08);
     const botX = vanishX + i * (rect.width * 0.24);
-    g.moveTo(topX, horizonY).lineTo(botX, bottomY).stroke({ width: 1, color: bg.secondaryGlow, alpha: 0.18 });
+    g.moveTo(topX, horizonY).lineTo(botX, bottomY).stroke({ width: 1, color: bg.secondaryGlow, alpha: light ? 0.28 : 0.18 });
   }
 }
 

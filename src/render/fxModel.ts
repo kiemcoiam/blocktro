@@ -82,61 +82,60 @@ export class FxSimulation {
 
   onPiecePlaced(payload: DomainEventMap['PIECE_PLACED']): number {
     this.framePopupStack = 0; this.clearPlacedOverlay();
-    const swatch = this.theme.palette.colors[payload.colorId];
+    const light = this.theme.mode === 'light';
+    const sw = this.theme.palette.colors[payload.colorId]; const col = light ? sw.base : sw.light;
     for (let i = 0; i < payload.placedCells.length; i += 1) {
       const c = payload.placedCells[i]!; const idx = c.row * BOARD_SIZE + c.col;
       if (idx >= 0 && idx < BOARD_CELL_COUNT) { this.placedOverlay[idx] = payload.colorId; this.placedIndices[this.placedOverlayCount++] = idx; }
-      this.spawnCellFlash(c.row, c.col, swatch.light, PLACE_FLASH_SECONDS, 0.42);
+      this.spawnCellFlash(c.row, c.col, col, PLACE_FLASH_SECONDS, light ? 0.32 : 0.42);
       const cx = this.cellCenterX(c.col); const cy = this.cellCenterY(c.row);
       for (let k = 0; k < 2; k += 1) {
         const ang = this.nextUnit() * Math.PI * 2; const spd = 28 + this.nextUnit() * 58;
-        this.spawnParticle(cx, cy, Math.cos(ang) * spd, Math.sin(ang) * spd - 16, 95, 0.48 + this.nextUnit() * 0.36, 0.24 + this.nextUnit() * 0.14, swatch.light, k === 0 ? SHAPE_SPARK : SHAPE_STREAK);
+        this.spawnParticle(cx, cy, Math.cos(ang) * spd, Math.sin(ang) * spd - 16, 95, 0.48 + this.nextUnit() * 0.36, 0.24 + this.nextUnit() * 0.14, col, k === 0 ? SHAPE_SPARK : SHAPE_STREAK);
       }
     }
-    this.updateFocalFromCells(payload.placedCells);
-    return 0;
+    this.updateFocalFromCells(payload.placedCells); return 0;
   }
 
   onLinesCleared(payload: DomainEventMap['LINES_CLEARED']): number {
-    const cells = payload.clearedCells;
+    const light = this.theme.mode === 'light'; const cells = payload.clearedCells;
     const perCell = cells.length <= 8 ? 6 : cells.length <= 16 ? 5 : 4;
     const speedBoost = payload.isAllClear ? 1.25 : payload.linesCleared >= 3 ? 1.14 : 1.0;
     const flashAlpha = payload.isAllClear ? 0.86 : payload.linesCleared >= 3 ? 0.76 : payload.linesCleared === 2 ? 0.6 : 0.42;
     for (let i = 0; i < cells.length; i += 1) {
       const c = cells[i]!; const sw = this.resolveCellSwatch(c.row, c.col);
-      this.spawnCellFlash(c.row, c.col, 0xffffff, WHITE_CLEAR_FLASH_SECONDS, flashAlpha);
+      this.spawnCellFlash(c.row, c.col, light ? sw.core : 0xffffff, WHITE_CLEAR_FLASH_SECONDS, flashAlpha);
       const cx = this.cellCenterX(c.col); const cy = this.cellCenterY(c.row);
       for (let k = 0; k < perCell; k += 1) {
         const ang = this.nextUnit() * Math.PI * 2; const isStreak = k === 1;
         const spd = (isStreak ? 135 + this.nextUnit() * 205 : 75 + this.nextUnit() * 180) * speedBoost;
-        const tint = k === 0 ? sw.light : k === 1 ? sw.core : k === perCell - 1 ? sw.light : sw.base;
+        const tint = light ? (k === 0 ? sw.dark : k === 1 ? sw.base : sw.core) : (k === 0 ? sw.light : k === 1 ? sw.core : k === perCell - 1 ? sw.light : sw.base);
         const shape = k === 0 ? SHAPE_SPARK : isStreak ? SHAPE_STREAK : SHAPE_SHARD;
         this.spawnParticle(cx + (this.nextUnit() - 0.5) * this.cellSize * 0.46, cy + (this.nextUnit() - 0.5) * this.cellSize * 0.46, Math.cos(ang) * spd, Math.sin(ang) * spd - (isStreak ? 32 : 58), isStreak ? 210 : 370, (isStreak ? 0.85 : 0.78) + this.nextUnit() * 0.65, (isStreak ? 0.34 : 0.44) + this.nextUnit() * 0.28, tint, shape);
       }
     }
-    this.updateFocalFromCells(cells);
-    const n = payload.linesCleared;
+    this.updateFocalFromCells(cells); const n = payload.linesCleared;
     this.addShake(payload.isAllClear ? 11.5 : n >= 4 ? 10.0 : n === 3 ? 7.2 : n === 2 ? 4.6 : 2.6);
     if (payload.isAllClear) {
-      this.triggerBoardFlash(this.theme.ui.accentGold, 0.16, 0.48);
+      this.triggerBoardFlash(this.theme.ui.accentGold, 0.16, light ? 0.3 : 0.48);
       this.spawnPopup(this.language === 'vi' ? 'DỌN SẠCH BÀN!' : 'ALL CLEAR!', this.lastFocalX, this.lastFocalY, this.theme.ui.accentGold, 1.28);
     } else if (n >= 2) {
       const label = n >= 4 ? (this.language === 'vi' ? `SIÊU NỔ x${n}!` : `MEGA x${n}!`) : n === 3 ? (this.language === 'vi' ? 'ĂN BA!' : 'TRIPLE!') : (this.language === 'vi' ? 'ĂN ĐÔI!' : 'DOUBLE!');
       const tone = n >= 3 ? this.theme.ui.accentSecondary : this.theme.ui.accentPrimary;
-      if (n >= 3) this.triggerBoardFlash(tone, 0.1, 0.26);
+      if (n >= 3) this.triggerBoardFlash(tone, 0.1, light ? 0.18 : 0.26);
       this.spawnPopup(label, this.lastFocalX, this.lastFocalY, tone, n >= 4 ? 1.24 : n === 3 ? 1.14 : 1.02);
     }
     return payload.isAllClear ? 1.0 : n >= 4 ? 0.85 : n === 3 ? 0.55 : n === 2 ? 0.28 : 0;
   }
 
   onComboHit(payload: DomainEventMap['COMBO_HIT']): number {
-    const c = payload.comboCount;
+    const c = payload.comboCount; const altColor = this.theme.mode === 'light' ? this.theme.ui.accentGold : 0xffffff;
     const color = c >= 4 ? this.theme.ui.accentGold : c >= 3 ? this.theme.ui.accentSecondary : this.theme.ui.accentPrimary;
     this.spawnPopup(`COMBO x${c}!  +${payload.pointsAwarded}`, this.lastFocalX, this.lastFocalY, color, Math.min(1.42, 0.98 + c * 0.08));
     const rays = Math.min(16, 8 + c * 2);
     for (let i = 0; i < rays; i += 1) {
       const ang = (i / rays) * Math.PI * 2 + this.nextUnit() * 0.25; const spd = 110 + this.nextUnit() * 145;
-      this.spawnParticle(this.lastFocalX, this.lastFocalY, Math.cos(ang) * spd, Math.sin(ang) * spd - 35, 180, 0.68 + this.nextUnit() * 0.5, 0.4 + this.nextUnit() * 0.2, i % 2 === 0 ? color : 0xffffff, i % 2 === 0 ? SHAPE_STREAK : SHAPE_SPARK);
+      this.spawnParticle(this.lastFocalX, this.lastFocalY, Math.cos(ang) * spd, Math.sin(ang) * spd - 35, 180, 0.68 + this.nextUnit() * 0.5, 0.4 + this.nextUnit() * 0.2, i % 2 === 0 ? color : altColor, i % 2 === 0 ? SHAPE_STREAK : SHAPE_SPARK);
     }
     if (c >= 3) this.addShake(Math.min(8.5, 2.5 + c * 0.9));
     return c >= 5 ? 0.72 : c >= 3 ? 0.45 : c >= 2 ? 0.25 : 0;
@@ -145,33 +144,33 @@ export class FxSimulation {
   onCoreBroken(payload: DomainEventMap['CORE_BROKEN']): number {
     const label = payload.clearedCount > 1 ? (this.language === 'vi' ? `PHÁ LÕI x${payload.clearedCount}!` : `CORE x${payload.clearedCount}!`) : (this.language === 'vi' ? 'PHÁ LÕI!' : 'CORE SHATTERED!');
     this.spawnPopup(label, this.lastFocalX, this.lastFocalY, this.theme.ui.accentGold, 1.12); this.addShake(4.2);
-    const burst = Math.min(24, payload.clearedCount * 12);
+    const burst = Math.min(24, payload.clearedCount * 12); const coreSpark = this.theme.mode === 'light' ? this.theme.ui.accentGold : 0xfff7cf;
     for (let i = 0; i < burst; i += 1) {
       const ang = this.nextUnit() * Math.PI * 2; const spd = 115 + this.nextUnit() * 175;
       const shape = i % 3 === 0 ? SHAPE_STREAK : i % 3 === 1 ? SHAPE_SPARK : SHAPE_SHARD;
-      this.spawnParticle(this.lastFocalX, this.lastFocalY, Math.cos(ang) * spd, Math.sin(ang) * spd - 52, 260, 0.8 + this.nextUnit() * 0.55, 0.44 + this.nextUnit() * 0.24, i % 2 === 0 ? 0xfff7cf : this.theme.palette.core.base, shape);
+      this.spawnParticle(this.lastFocalX, this.lastFocalY, Math.cos(ang) * spd, Math.sin(ang) * spd - 52, 260, 0.8 + this.nextUnit() * 0.55, 0.44 + this.nextUnit() * 0.24, i % 2 === 0 ? coreSpark : this.theme.palette.core.base, shape);
     }
     return 0.46;
   }
 
   onBombDetonated(payload: DomainEventMap['BOMB_DETONATED']): number {
-    this.framePopupStack = 0;
+    this.framePopupStack = 0; const light = this.theme.mode === 'light';
     const ox = this.cellCenterX(payload.centerCol); const oy = this.cellCenterY(payload.centerRow);
     this.lastFocalX = ox; this.lastFocalY = oy;
     for (let i = 0; i < payload.destroyedCells.length; i += 1) {
       const c = payload.destroyedCells[i]!; const sw = this.resolveCellSwatch(c.row, c.col);
-      this.spawnCellFlash(c.row, c.col, 0xffd1e6, WHITE_CLEAR_FLASH_SECONDS, 0.98);
+      this.spawnCellFlash(c.row, c.col, light ? this.theme.ui.accentSecondary : 0xffd1e6, WHITE_CLEAR_FLASH_SECONDS, light ? 0.72 : 0.98);
       const cx = this.cellCenterX(c.col); const cy = this.cellCenterY(c.row);
       const baseAng = cx === ox && cy === oy ? this.nextUnit() * Math.PI * 2 : Math.atan2(cy - oy, cx - ox);
       for (let k = 0; k < 7; k += 1) {
         const ang = baseAng + (this.nextUnit() - 0.5) * 1.05; const isStreak = k < 2;
         const spd = (isStreak ? 185 : 120) + this.nextUnit() * 215;
-        const tint = k === 0 ? 0xffffff : k === 1 ? 0xff3d8b : k === 2 ? sw.light : sw.base;
+        const tint = light ? (k === 0 ? this.theme.ui.accentGold : k === 1 ? this.theme.ui.accentSecondary : k === 2 ? sw.dark : sw.base) : (k === 0 ? 0xffffff : k === 1 ? 0xff3d8b : k === 2 ? sw.light : sw.base);
         const shape = isStreak ? SHAPE_STREAK : k === 2 ? SHAPE_SPARK : SHAPE_SHARD;
         this.spawnParticle(cx, cy, Math.cos(ang) * spd, Math.sin(ang) * spd - 45, isStreak ? 200 : 350, 0.85 + this.nextUnit() * 0.72, 0.42 + this.nextUnit() * 0.28, tint, shape);
       }
     }
-    this.triggerBoardFlash(this.theme.ui.accentSecondary, 0.13, 0.4); this.addShake(10.0);
+    this.triggerBoardFlash(this.theme.ui.accentSecondary, 0.13, light ? 0.26 : 0.4); this.addShake(10.0);
     const base = this.language === 'vi' ? 'BOM 3×3!' : 'NOVA BLAST!';
     this.spawnPopup(payload.bonusPoints > 0 ? `${base}  +${payload.bonusPoints}` : base, ox, oy, this.theme.ui.accentSecondary, 1.24);
     return 0.88;
@@ -179,9 +178,9 @@ export class FxSimulation {
 
   onScoreGained(payload: DomainEventMap['SCORE_GAINED']): number {
     if (payload.points <= 0) return 0;
-    const tier = classifyScoreTier(payload);
+    const tier = classifyScoreTier(payload); const light = this.theme.mode === 'light';
     if (payload.originCells.length > 0) this.updateFocalFromCells(payload.originCells);
-    if (payload.source === 'PLACE') this.spawnPopup(`+${payload.points}`, this.lastFocalX, this.lastFocalY - 6, 0xdcf8ff, 0.78);
+    if (payload.source === 'PLACE') this.spawnPopup(`+${payload.points}`, this.lastFocalX, this.lastFocalY - 6, light ? this.theme.ui.accentPrimary : 0xdcf8ff, 0.78);
     else if (payload.source === 'CLEAR' && payload.linesCleared === 1 && payload.comboCount < 2) this.spawnPopup(`+${payload.points}`, this.lastFocalX, this.lastFocalY, this.theme.ui.accentPrimary, 0.98);
     else if (payload.source === 'REWARD') this.spawnPopup(`+${payload.points}`, this.boardX + this.boardSize * 0.5, this.boardY + this.boardSize * 0.42, this.theme.ui.accentGold, 1.15);
     const praise = evaluateSmartMovePraise(payload, this.language);
@@ -192,11 +191,11 @@ export class FxSimulation {
     return tier >= 4 ? 0.35 : 0;
   }
   spawnHudImpactSparks(x: number, y: number, tier: ScoreTier): void {
-    const count = tier >= 4 ? 4 : tier >= 2 ? 2 : 1;
+    const count = tier >= 4 ? 4 : tier >= 2 ? 2 : 1; const light = this.theme.mode === 'light';
     const col = tier >= 4 ? this.theme.ui.accentGold : tier >= 3 ? this.theme.ui.accentSecondary : this.theme.ui.accentPrimary;
     for (let i = 0; i < count; i += 1) {
       const ang = this.nextUnit() * Math.PI * 2; const spd = 45 + this.nextUnit() * (55 + tier * 18);
-      this.spawnParticle(x, y, Math.cos(ang) * spd, Math.sin(ang) * spd - 10, 60, 0.45 + tier * 0.1, 0.22 + this.nextUnit() * 0.12, i === 0 ? 0xffffff : col, i % 2 === 0 ? SHAPE_SPARK : SHAPE_STREAK);
+      this.spawnParticle(x, y, Math.cos(ang) * spd, Math.sin(ang) * spd - 10, 60, 0.45 + tier * 0.1, 0.22 + this.nextUnit() * 0.12, i === 0 ? (light ? this.theme.ui.accentGold : 0xffffff) : col, i % 2 === 0 ? SHAPE_SPARK : SHAPE_STREAK);
     }
   }
   onStageCleared(payload: DomainEventMap['STAGE_CLEARED']): number {

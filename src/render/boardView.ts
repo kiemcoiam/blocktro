@@ -11,7 +11,7 @@ import { BoardPhysics } from './brickPhysics';
 import { boardCellToPoint, type PortraitLayout } from './layout';
 
 const OVERLAY_NONE = 0; const OVERLAY_GHOST = 1; const OVERLAY_CLEAR = 2; const OVERLAY_CLEAR_CROSS = 3; const OVERLAY_BOMB = 4;
-const BOMB_PREVIEW_TINT = 0xff3d8b;
+const BOMB_PREVIEW_TINT = 0xff3d8b; const BOMB_PREVIEW_TINT_LIGHT = 0xd91e6b;
 
 /**
  * Zero-GC PixiJS v8 view for the 8x8 BLOCKTRO board.
@@ -163,6 +163,7 @@ export class BoardView {
     this.clearPreview();
     if (!preview.valid) return;
 
+    const isLight = this.atlas.palette.mode === 'light';
     const pieceTexture = this.atlas.colors[colorId];
     for (let i = 0; i < piece.cells.length; i += 1) {
       const cell = piece.cells[i]!;
@@ -170,14 +171,16 @@ export class BoardView {
       if (r < 0 || r >= BOARD_SIZE || c < 0 || c >= BOARD_SIZE) continue;
       const idx = r * BOARD_SIZE + c;
       const sprite = this.overlaySprites[idx]!;
-      sprite.texture = pieceTexture; sprite.tint = 0xffffff; sprite.alpha = 0.48; sprite.blendMode = 'normal'; sprite.visible = true;
+      sprite.texture = pieceTexture; sprite.tint = 0xffffff; sprite.alpha = isLight ? 0.56 : 0.48; sprite.blendMode = 'normal'; sprite.visible = true;
       this.overlayMode[idx] = OVERLAY_GHOST;
     }
 
     if (preview.fullRows.length === 0 && preview.fullCols.length === 0) return;
 
     const totalLines = preview.fullRows.length + preview.fullCols.length;
-    const highlightTint = totalLines >= 3 ? this.atlas.palette.gold.light : this.atlas.palette.colors[colorId].light;
+    const highlightTint = isLight
+      ? (totalLines >= 3 ? this.atlas.palette.gold.base : this.atlas.palette.colors[colorId].base)
+      : (totalLines >= 3 ? this.atlas.palette.gold.light : this.atlas.palette.colors[colorId].light);
     for (let i = 0; i < preview.fullRows.length; i += 1) {
       const r = preview.fullRows[i]!;
       for (let c = 0; c < BOARD_SIZE; c += 1) this.markClearCell(r * BOARD_SIZE + c, highlightTint);
@@ -194,15 +197,16 @@ export class BoardView {
   setBombPreview(centerRow: number, centerCol: number): void {
     this.clearPreview();
     if (centerRow < 0 || centerRow >= BOARD_SIZE || centerCol < 0 || centerCol >= BOARD_SIZE) return;
+    const isLight = this.atlas.palette.mode === 'light';
     const minR = Math.max(0, centerRow - 1); const maxR = Math.min(BOARD_SIZE - 1, centerRow + 1);
     const minC = Math.max(0, centerCol - 1); const maxC = Math.min(BOARD_SIZE - 1, centerCol + 1);
     for (let r = minR; r <= maxR; r += 1) {
       for (let c = minC; c <= maxC; c += 1) {
-        const idx = r * BOARD_SIZE + c;
-        const sprite = this.overlaySprites[idx]!;
-        sprite.texture = this.atlas.highlight; sprite.tint = BOMB_PREVIEW_TINT; sprite.blendMode = 'add';
-        sprite.alpha = r === centerRow && c === centerCol ? 0.78 : 0.48; sprite.visible = true;
-        this.overlayMode[idx] = OVERLAY_BOMB;
+        const idx = r * BOARD_SIZE + c; const sprite = this.overlaySprites[idx]!;
+        sprite.texture = this.atlas.highlight; sprite.tint = isLight ? BOMB_PREVIEW_TINT_LIGHT : BOMB_PREVIEW_TINT;
+        sprite.blendMode = isLight ? 'normal' : 'add';
+        sprite.alpha = r === centerRow && c === centerCol ? (isLight ? 0.62 : 0.78) : (isLight ? 0.36 : 0.48);
+        sprite.visible = true; this.overlayMode[idx] = OVERLAY_BOMB;
       }
     }
     this.hasClearOverlay = true;
@@ -212,9 +216,7 @@ export class BoardView {
     for (let i = 0; i < BOARD_CELL_COUNT; i += 1) {
       if (this.overlayMode[i] !== OVERLAY_NONE) {
         this.overlayMode[i] = OVERLAY_NONE;
-        const sp = this.overlaySprites[i]!;
-        sp.visible = false;
-        sp.blendMode = 'normal';
+        const sp = this.overlaySprites[i]!; sp.visible = false; sp.blendMode = 'normal';
       }
     }
     this.glowView.clearPreviewStrips();
@@ -234,9 +236,10 @@ export class BoardView {
     }
 
     if (this.hasClearOverlay) {
+      const isLight = this.atlas.palette.mode === 'light';
       const wave = 0.5 + 0.5 * Math.sin(this.elapsedSeconds * 9.5);
-      const clearAlpha = 0.16 + 0.14 * wave;
-      const crossAlpha = 0.28 + 0.16 * wave;
+      const clearAlpha = isLight ? 0.24 + 0.16 * wave : 0.16 + 0.14 * wave;
+      const crossAlpha = isLight ? 0.38 + 0.18 * wave : 0.28 + 0.16 * wave;
       for (let i = 0; i < BOARD_CELL_COUNT; i += 1) {
         const mode = this.overlayMode[i];
         if (mode === OVERLAY_CLEAR || mode === OVERLAY_BOMB) this.overlaySprites[i]!.alpha = clearAlpha;
@@ -277,19 +280,20 @@ export class BoardView {
 
   private markClearCell(index: number, tint: number): void {
     const sprite = this.overlaySprites[index]!;
+    const isLight = this.atlas.palette.mode === 'light';
     const isCross = this.overlayMode[index] === OVERLAY_CLEAR;
-    sprite.texture = this.atlas.highlight;
-    sprite.blendMode = 'add';
-    sprite.tint = isCross ? 0xffffff : tint;
-    sprite.alpha = isCross ? 0.36 : 0.22;
-    sprite.visible = true;
-    this.overlayMode[index] = isCross ? OVERLAY_CLEAR_CROSS : OVERLAY_CLEAR;
+    sprite.texture = this.atlas.highlight; sprite.blendMode = isLight ? 'normal' : 'add';
+    sprite.tint = isCross ? (isLight ? this.atlas.palette.boardPulse : 0xffffff) : tint;
+    sprite.alpha = isCross ? (isLight ? 0.44 : 0.36) : (isLight ? 0.28 : 0.22);
+    sprite.visible = true; this.overlayMode[index] = isCross ? OVERLAY_CLEAR_CROSS : OVERLAY_CLEAR;
   }
 
   private redrawFrame(layout: PortraitLayout): void {
     const { boardFrameRect: f } = layout;
     const { palette } = this.atlas;
+    const isLight = palette.mode === 'light';
     this.frameGraphics.clear().roundRect(f.x, f.y, f.width, f.height, 10)
-      .fill({ color: palette.boardBg, alpha: 0.93 }).stroke({ width: 2, color: palette.boardBorder, alpha: 0.62 });
+      .fill({ color: palette.boardBg, alpha: isLight ? 0.98 : 0.93 })
+      .stroke({ width: isLight ? 2.2 : 2, color: palette.boardBorder, alpha: isLight ? 0.78 : 0.62 });
   }
 }

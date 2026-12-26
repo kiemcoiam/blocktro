@@ -59,26 +59,23 @@ export class BoardGlowView {
 
   constructor(palette: TilePalette, eventBus?: EventBus<DomainEventMap>) {
     this.palette = palette;
-    this.auraInnerBorder.blendMode = 'add';
-    this.auraOuterHalo.blendMode = 'add';
     this.auraInnerBorder.visible = false;
     this.auraOuterHalo.visible = false;
     this.auraContainer.addChild(this.auraOuterHalo, this.basePulseBorder, this.auraInnerBorder);
 
     for (let i = 0; i < BOARD_SIZE; i += 1) {
       const rowG = new Graphics();
-      rowG.blendMode = 'add';
       rowG.visible = false;
       this.rowStrips[i] = rowG;
 
       const colG = new Graphics();
-      colG.blendMode = 'add';
       colG.visible = false;
       this.colStrips[i] = colG;
 
       this.previewStripContainer.addChild(rowG, colG);
     }
 
+    this.syncBlendModes();
     if (eventBus) this.unbindCombo = this.comboState.bindEvents(eventBus);
   }
 
@@ -125,6 +122,17 @@ export class BoardGlowView {
   setPalette(palette: TilePalette): void {
     this.palette = palette;
     this.basePulseBorder.tint = palette.boardPulse;
+    this.syncBlendModes();
+  }
+
+  private syncBlendModes(): void {
+    const blend = this.palette.mode === 'light' ? 'normal' : 'add';
+    this.auraInnerBorder.blendMode = blend;
+    this.auraOuterHalo.blendMode = blend;
+    for (let i = 0; i < BOARD_SIZE; i += 1) {
+      this.rowStrips[i]!.blendMode = blend;
+      this.colStrips[i]!.blendMode = blend;
+    }
   }
 
   setClearLines(fullRows: readonly number[], fullCols: readonly number[], tint: number): void {
@@ -175,11 +183,12 @@ export class BoardGlowView {
     this.basePulseBorder.alpha = visual.baseBorderAlpha;
 
     if (visual.innerAlpha > 0.005 || visual.outerAlpha > 0.005) {
+      const light = this.palette.mode === 'light';
       this.auraInnerBorder.tint = visual.auraTint;
-      this.auraInnerBorder.alpha = visual.innerAlpha;
+      this.auraInnerBorder.alpha = light ? visual.innerAlpha * 0.92 : visual.innerAlpha;
       this.auraInnerBorder.visible = true;
       this.auraOuterHalo.tint = visual.auraTint;
-      this.auraOuterHalo.alpha = visual.outerAlpha;
+      this.auraOuterHalo.alpha = light ? visual.outerAlpha * 0.6 : visual.outerAlpha;
       this.auraOuterHalo.visible = true;
     } else if (this.auraInnerBorder.visible) {
       this.auraInnerBorder.visible = false;
@@ -188,7 +197,8 @@ export class BoardGlowView {
 
     if (this.hasPreviewStrips) {
       this.previewWaveTime += dtSeconds;
-      const stripAlpha = 0.26 + 0.2 * (0.5 + 0.5 * Math.sin(this.previewWaveTime * 9.5));
+      const light = this.palette.mode === 'light';
+      const stripAlpha = (light ? 0.42 : 0.26) + (light ? 0.24 : 0.2) * (0.5 + 0.5 * Math.sin(this.previewWaveTime * 9.5));
       for (let i = 0; i < BOARD_SIZE; i += 1) {
         const r = this.rowStrips[i]!;
         if (r.visible) r.alpha = stripAlpha;

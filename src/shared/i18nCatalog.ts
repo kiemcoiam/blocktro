@@ -15,7 +15,8 @@ export interface UiStrings {
   readonly seedLabel: string; readonly seedPlaceholder: string;
   readonly btnPlay: string; readonly btnSettings: string;
   readonly pauseHeading: string; readonly settingsHeading: string;
-  readonly settingLanguage: string; readonly settingCrt: string;
+  readonly settingLanguage: string; readonly settingThemeMode: string; readonly themeDark: string; readonly themeLight: string;
+  readonly settingCrt: string;
   readonly settingSfx: string; readonly settingBgm: string; readonly settingVoice: string;
   readonly toggleOn: string; readonly toggleOff: string;
   readonly btnResume: string; readonly btnBack: string;
@@ -47,7 +48,8 @@ export const UI_STRINGS: Readonly<Record<Language, UiStrings>> = Object.freeze({
     seedLabel: 'SEED', seedPlaceholder: 'RANDOM SEED',
     btnPlay: 'PLAY', btnSettings: 'SETTINGS',
     pauseHeading: 'PAUSED', settingsHeading: 'SETTINGS',
-    settingLanguage: 'LANGUAGE', settingCrt: 'CRT SHADER',
+    settingLanguage: 'LANGUAGE', settingThemeMode: 'THEME MODE', themeDark: 'DARK', themeLight: 'LIGHT',
+    settingCrt: 'CRT SHADER',
     settingSfx: 'SFX AUDIO', settingBgm: 'BGM MUSIC', settingVoice: 'AI VOICE PRAISE',
     toggleOn: 'ON', toggleOff: 'OFF',
     btnResume: 'RESUME', btnBack: 'BACK',
@@ -71,7 +73,8 @@ export const UI_STRINGS: Readonly<Record<Language, UiStrings>> = Object.freeze({
     seedLabel: 'MÃ SEED', seedPlaceholder: 'NGẪU NHIÊN',
     btnPlay: 'CHƠI NGAY', btnSettings: 'CÀI ĐẶT',
     pauseHeading: 'TẠM DỪNG', settingsHeading: 'CÀI ĐẶT',
-    settingLanguage: 'NGÔN NGỮ', settingCrt: 'HIỆU ỨNG CRT',
+    settingLanguage: 'NGÔN NGỮ', settingThemeMode: 'GIAO DIỆN', themeDark: 'TỐI', themeLight: 'SÁNG',
+    settingCrt: 'HIỆU ỨNG CRT',
     settingSfx: 'ÂM THANH SFX', settingBgm: 'NHẠC NỀN BGM', settingVoice: 'GIỌNG KHEN AI',
     toggleOn: 'BẬT', toggleOff: 'TẮT',
     btnResume: 'TIẾP TỤC', btnBack: 'QUAY LẠI',
