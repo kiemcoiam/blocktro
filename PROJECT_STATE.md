@@ -37,6 +37,6 @@
 - Chưa có.
 
 ## Bước Tiếp Theo (Phiên Chat Kế Tiếp)
-- **Mục tiêu**: `M4.2 — CRT GLSL Shader & Balatro Juice FX Pool (Particles, Shake, Popups)`
-- **Nhánh dự kiến**: `feat/m4-2-crt-juice-fx` (tự động merge PR `M4.1` vào `main` trước nếu đang mở, rồi tách từ `main`)
-- **Xem chi tiết tại**: `docs/ROADMAP.md` (Mục `M4.2`) & `docs/GAME_DESIGN.md` (Mục 6)
+- **Mục tiêu**: `M4.1b — Tùy Chỉnh Ngôn Ngữ Tiếng Việt / English (i18n Toggle trong Settings)` *(trước `M4.2 — CRT GLSL Shader & Balatro Juice FX Pool`)*
+- **Nhánh dự kiến**: `feat/i18n-en-vi` (tự động merge PR #10 `M4.1` vào `main` trước nếu đang mở, rồi tách từ `main`)
+- **Sau đó**: `M4.2 — CRT GLSL Shader & Balatro Juice FX Pool` (`docs/ROADMAP.md` Mục `M4.2` & `docs/GAME_DESIGN.md` Mục 6)

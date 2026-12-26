@@ -54,7 +54,7 @@ flowchart LR
 | `render/skillBarView.ts` | PixiJS v8 Zero-GC: hiển thị huy hiệu tối đa 6 Thẻ Buff đang giữ căn trái ở dải đáy HUD (chừa chỗ cho nút Audio/Pause) + nút kỹ năng chủ động `REROLL` & `BOMB` ở `skillBarRect`, đồng bộ màu theo `ThemeUiPalette` | `pixi.js`, `core/buffs.ts`, `themeRegistry.ts`, `layout.ts` |
 | `render/bombController.ts` | Điều khiển ngắm & kích nổ `NOVA BLAST` 3×3 trực tiếp trên lưới 8×8 (hover/click PC + tap/drag iPhone) với preview nhấp nháy Zero-GC | `boardView.ts`, `layout.ts` |
 | `render/trayView.ts` | Vẽ khay 3 mảnh bằng Sprite Pool Zero-GC (`3×9` sprites), đổi texture động sạch qua `setTextures`, căn giữa mảnh, `clearSlot`, pop-in spring & idle float | `pixi.js`, `tileTextures.ts`, `layout.ts` |
-| `render/dragMath.ts` | Toán kéo-thả thuần: **Touch Offset +115px**, căn tâm mảnh, biên & snap từ tính (`findSnapOrigin`), hit-test mở rộng khay | Pure math (`layout.ts`, `shared/types.ts`) |
+| `render/dragMath.ts` | Toán kéo-thả thuần: **Touch Offset +150px**, căn tâm mảnh, biên & snap từ tính (`findSnapOrigin`), hit-test mở rộng khay | Pure math (`layout.ts`, `shared/types.ts`) |
 | `render/dragController.ts` | Xử lý cảm ứng iOS Touch Zero-GC (`9` tile + `9` shadow sprites), đổi texture động sạch qua `setTextures`, dirty-checked Ghost/Clear Preview, snap đặt & bật về mượt | `pixi.js`, `dragMath.ts`, `boardView.ts`, `trayView.ts` |
 | `render/backgroundArt.ts` | Vẽ tĩnh 5 cảnh nền Retro CRT (`nebula`, `retro_sun`, `abyss_rays`, `crescent_moon`, `ringed_planet`) + sinh 1 `RenderTexture` siêu nhẹ (dot/ring/streak) dùng chung cho hạt nền | `pixi.js`, `themeRegistry.ts`, `layout.ts` |
 | `render/backgroundView.ts` | PixiJS v8 Zero-GC: quản lý cảnh nền tĩnh (chỉ vẽ lại khi đổi màn/resize), khung CRT cabinet, hiệu ứng chuyển màn nhẹ & pool 32 hạt động (`Float32Array`, sao/cát/bọt/sao băng/bào tử) | `pixi.js`, `backgroundArt.ts`, `themeRegistry.ts`, `layout.ts` |
@@ -88,7 +88,7 @@ flowchart LR
 | `src/vite-env.d.ts` | Khai báo type cho Vite client (`*.css`, `import.meta.hot`, `VITE_ENABLE_DEBUG`) | `vite/client` |
 | `src/styles/main.css` | Reset full-viewport `100dvh`, chặn bounce/select iOS Safari, biến Safe Area | CSS |
 | `tests/layout.test.ts` | Unit tests thuần Node (11 tests) cho DPR cap, Safe Area mọi đời iPhone/Safari, 3 slot khay & quy đổi tọa độ | `vitest`, `render/layout.ts` |
-| `tests/dragMath.test.ts` | Unit tests thuần Node (11 tests) cho Touch Offset `+115px`, snap 4 góc, edge/magnetic forgiveness, Line-Clear Preview & pickup khay | `vitest`, `render/dragMath.ts`, `core/board.ts` |
+| `tests/dragMath.test.ts` | Unit tests thuần Node (11 tests) cho Touch Offset `+150px`, snap 4 góc, edge/magnetic forgiveness, Line-Clear Preview & pickup khay | `vitest`, `render/dragMath.ts`, `core/board.ts` |
 | `tests/rng.test.ts` | Unit tests cho Mulberry32 PRNG, seed normalization, save/restore state & weighted pick | `vitest`, `core/rng.ts` |
 | `tests/eventBus.test.ts` | Unit tests cho typed `EventBus` (`on`, `once`, `off`, `emit`, `clear`, `DomainEventMap`) | `vitest`, `shared/eventBus.ts` |
 | `tests/pieces.test.ts` | Unit tests cho 37 mảnh gạch chuẩn hóa, trọng số và rút ngẫu nhiên xác định | `vitest`, `core/pieces.ts`, `core/rng.ts` |
