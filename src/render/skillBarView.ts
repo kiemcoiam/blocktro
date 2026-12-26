@@ -5,6 +5,7 @@ import type { PortraitLayout } from './layout';
 
 const MONO_FONT = '"Courier New", ui-monospace, SFMono-Regular, Menlo, monospace';
 const MAX_BADGES = 6;
+const HUD_RIGHT_CONTROLS_RESERVE = 86;
 const CYAN = 0x3bf0ff;
 const MAGENTA = 0xff3d8b;
 const GOLD = 0xffc857;
@@ -51,6 +52,7 @@ export class SkillBarView {
   private readonly badges: PillNode[] = [];
   private readonly rerollBtn: PillNode;
   private readonly bombBtn: PillNode;
+  private readonly hintText: Text;
   private readonly callbacks: SkillBarCallbacks;
 
   private layout: PortraitLayout | null = null;
@@ -77,8 +79,10 @@ export class SkillBarView {
     this.bombBtn.root.eventMode = 'static';
     this.bombBtn.root.cursor = 'pointer';
     this.bombBtn.root.on('pointertap', this.handleBombTap);
+    this.hintText = createMonoLabel(9, MUTED);
+    this.hintText.visible = false;
 
-    this.container.addChild(this.rerollBtn.root, this.bombBtn.root);
+    this.container.addChild(this.hintText, this.rerollBtn.root, this.bombBtn.root);
   }
 
   hasAnyBadge(): boolean {
@@ -100,6 +104,19 @@ export class SkillBarView {
     this.lastPhase = phase;
     this.bombArmed = bombArmed;
     this.redraw();
+  }
+
+  syncHint(text: string, color: number, visible: boolean): void {
+    this.hintText.visible = visible;
+    if (!visible) return;
+    if (this.hintText.text !== text) this.hintText.text = text;
+    this.hintText.style.fill = color;
+    if (!this.layout) return;
+    const { skillBarRect } = this.layout;
+    this.hintText.position.set(skillBarRect.x + skillBarRect.width / 2, skillBarRect.y + skillBarRect.height / 2);
+    this.hintText.scale.set(1);
+    const maxW = this.hasAnySkillButton() ? Math.max(56, skillBarRect.width - 216) : Math.max(80, skillBarRect.width - 12);
+    if (this.hintText.width > maxW) this.hintText.scale.set(maxW / this.hintText.width);
   }
 
   update(dtSeconds: number): void {
@@ -142,12 +159,11 @@ export class SkillBarView {
   private redrawBadges(layout: PortraitLayout, buffs: BuffSnapshot): void {
     const count = Math.min(buffs.stacks.length, MAX_BADGES);
     const { hudRect } = layout;
-    const availW = hudRect.width - 20;
-    const gap = 5;
-    const pillW = count > 0 ? Math.min(54, Math.floor((availW - gap * (count - 1)) / count)) : 50;
-    const pillH = 15;
-    const totalW = count > 0 ? count * pillW + (count - 1) * gap : 0;
-    const startX = hudRect.x + Math.floor((hudRect.width - totalW) / 2);
+    const availW = Math.max(40, hudRect.width - 14 - HUD_RIGHT_CONTROLS_RESERVE);
+    const gap = 4;
+    const pillW = count > 0 ? Math.min(48, Math.floor((availW - gap * (count - 1)) / count)) : 46;
+    const pillH = 16;
+    const startX = hudRect.x + 10;
     const y = hudRect.y + hudRect.height - pillH - 4;
 
     for (let i = 0; i < MAX_BADGES; i += 1) {

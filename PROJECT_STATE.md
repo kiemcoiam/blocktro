@@ -3,11 +3,11 @@
 > File này là "bộ nhớ dài hạn" giúp mọi phiên chat mới nắm toàn cảnh trong 15 giây mà không cần đọc lại lịch sử chat cũ.
 
 - **Cập nhật lần cuối**: 2026-12-26
-- **Giai đoạn hiện tại**: `M3.2 — Hệ Thống 6 Thẻ Buff / Relic & Màn Hình Chọn Thẻ Kiểu Balatro` (Hoàn thành trên nhánh `feat/m3-2-buffs-relics`, chờ test trực tiếp 6 thẻ Buff + Card Picker + nút REROLL/BOMB trên PC/iPhone & merge PR vào `main`)
-- **Nhánh Git hiện tại**: `feat/m3-2-buffs-relics`
+- **Giai đoạn hiện tại**: `M3.3 — Full Portrait HUD, Persistence (Best Score) & Game Over / Stage Flow` (Hoàn thành trên nhánh `feat/m3-3-hud-flow`, chờ test trực tiếp Title / Stage Intro / Portrait HUD / Pause & Settings / Run Over + lưu Best Score bền vững trên PC/iPhone & merge PR vào `main`)
+- **Nhánh Git hiện tại**: `feat/m3-3-hud-flow`
 - **Quy ước nhánh đã chốt với User**: Khi bắt đầu Milestone mới mà PR trước đang `OPEN`, **luôn tự động merge PR cũ vào `main` trước rồi tách nhánh mới sạch từ `main`** (không cần hỏi lại).
 - **GitHub Repo**: `https://github.com/kiemcoiam/blocktro` (**Public** — không giới hạn phút GitHub Actions cho build `macos-latest` iOS; **TUYỆT ĐỐI KHÔNG** commit secret/key/`.p12`/`.p8`/`.mobileprovision`/`.env`, chỉ lưu trong GitHub Encrypted Secrets)
-- **Trạng thái Build / Test**: `npm run typecheck` (0 lỗi), `npm run test` (106/106 pass — 12 files), `npm run build` (pass — xác nhận strip 100% mã debug khỏi bản Production)
+- **Trạng thái Build / Test**: `npm run typecheck` (0 lỗi), `npm run test` (119/119 pass — 14 files), `npm run build` (pass — xác nhận strip 100% mã debug khỏi bản Production)
 
 ---
 
@@ -20,20 +20,22 @@
 - [x] `M2.2` *(đã merge PR #5 vào `main`)*: `src/render/dragMath.ts` (`TOUCH_OFFSET_Y = 115`, snap từ tính) & `src/render/dragController.ts` + `tests/dragMath.test.ts`.
 - [x] `M2.3` *(đã merge PR #6 vào `main`)*: `src/debug/replayRecorder.ts`, `src/debug/debugOverlay.ts`, `src/debug/debugOverlay.css` + `tests/replayRecorder.test.ts`.
 - [x] `M3.1` *(đã merge PR #7 vào `main`)*: `src/core/objectives.ts` (6 mục tiêu màn), `src/core/runController.ts`, `src/core/runSnapshot.ts`, HUD tiến độ/đồng hồ & 4 nút cheat M3.1 + 22 unit tests.
-- [x] `M3.2` *(nhánh `feat/m3-2-buffs-relics`)*:
-  - Xây `src/core/buffs.ts` (100% Pure TS, 249 dòng): đủ 6 Thẻ Buff / Relic kiểu Balatro (`COMBO_AMPLIFIER` / Overdrive, `REROLL_TRAY` / Fresh Hand, `TIME_WARP` / Chrono Chip, `LINE_SHARPER` / Prism Edge, `SAFETY_BOMB` / Nova Blast, `GOLDEN_TOUCH` / Midas Circuit), `BuffManager` cộng dồn Lv.1–5, giới hạn 5 slot (Debug Cheat bypass), bốc 1/3 xác định theo `Rng`, nổ 3×3 `detonateBoardArea` & hóa vàng `gildRandomBoardCells`.
-  - Tích hợp sạch vào `src/core/runController.ts`, `src/core/objectives.ts`, `src/core/scoring.ts`, `src/core/runSnapshot.ts`, `src/shared/types.ts`: thêm `pickBuff`, `useReroll`, `useBomb`, `debugGrantBuff`, Rescue Guard giữ ván khi còn Reroll/Bomb, 5 Domain Events (`BUFF_OFFERED`, `BUFF_ACQUIRED`, `REROLL_USED`, `BOMB_DETONATED`, `GOLD_TILES_SPAWNED`), và lưu/khôi phục `BuffSnapshot` bit-for-bit.
-  - Xây `src/ui/buffPickerOverlay.ts` + `src/ui/buffPickerOverlay.css` (màn chọn 1 trong 3 thẻ kiểu Balatro giữa các màn với animation 3D lật thẻ + lắc nhẹ thuần GPU, phím `1/2/3`, nút `SKIP`), `src/render/skillBarView.ts` (huy hiệu Buff đang giữ + nút `REROLL` / `BOMB` Zero-GC), `src/render/bombController.ts` + `BoardView.setBombPreview()` (ngắm & nổ 3×3 trực tiếp trên lưới 8×8).
-  - Tách `src/debug/debugBridge.ts` (dynamic import dev-only, strip 100% ở Production) và nối nút Debug Cheat `BUFF` (`onGrantBuff`) trong `src/debug/debugOverlay.ts`.
-  - Thêm 15 unit tests mới (`tests/buffs.test.ts` 9 tests + mở rộng `tests/runController.test.ts` lên 16 tests) — tổng **106/106 tests pass**.
+- [x] `M3.2` *(đã merge PR #8 vào `main`)*: `src/core/buffs.ts` (6 Thẻ Buff / Relic kiểu Balatro), `src/ui/buffPickerOverlay.ts`, `src/render/skillBarView.ts`, `src/render/bombController.ts`, `src/debug/debugBridge.ts` + 15 unit tests mới (`tests/buffs.test.ts` + `tests/runController.test.ts`).
+- [x] `M3.3` *(nhánh `feat/m3-3-hud-flow`)*:
+  - Xây `src/platform/storage.ts` (281 dòng): lưu bền vững `bestScore` & settings (`crtEnabled`/`sfxMuted`/`bgmMuted`), tầng `StorageAdapter` chuẩn cho `@capacitor/preferences` với tự động dò native plugin -> fallback an toàn `localStorage` (chống lỗi Safari Private Mode/quota) -> fallback memory, kèm cache RAM Zero-GC cho gameplay.
+  - Xây `src/ui/hudModel.ts` (222 dòng, 100% Pure TS): tính tỉ lệ thanh tiến độ/đếm ngược 6 mục tiêu, cảnh báo khẩn cấp, `NEW BEST!`, guard kéo-thả & timer theo màn hình UI, `formatMoveHint`, `resolveRunSeed`, `buildStageIntroModel`, `buildRunOverModel`.
+  - Xây `src/ui/hudView.ts` (PixiJS v8 Zero-GC): Portrait HUD hoàn chỉnh trong `hudRect` gồm huy hiệu `STAGE N` (5× tap Debug), `SCR`/`TOT`/`BEST` (sáng vàng khi phá kỷ lục), Objective Progress Bar + Countdown Timer Bar nhấp nháy khi `< 10s`, nút `[VOL/MUTE]` & `[II]` Pause/Settings; căn chỉnh `src/render/skillBarView.ts` xếp huy hiệu Buff căn trái không chồng nút.
+  - Xây `src/ui/overlays.ts` & `src/ui/overlays.css` (English only, ẩn hoàn toàn khi đang chơi): Title / Start Run (`PLAY`, `BEST SCORE`, ô `SEED` tùy chọn, `SETTINGS`), Stage Intro Banner (~1.35s / chạm bỏ qua ngay), Pause/Settings modal (`CRT SCANLINES` tác động ngay lớp scanlines + `SFX AUDIO` / `BGM MUSIC` lưu bền vững, `RESUME`, `RESTART RUN`, `TITLE SCREEN`) & Run Over summary modal (`FINAL`, `STAGE`, `BEST`, huy hiệu `NEW BEST!`, nút `NEW RUN` 1 chạm).
+  - Tinh gọn `src/render/app.ts` xuống <= 290 dòng, quản lý sạch luồng `TITLE -> Stage Intro -> PLAYING -> PAUSED / BUFF_PICKER / RUN_OVER` và tương thích hoàn toàn với Debug Overlay.
+  - Thêm 13 unit tests mới (`tests/storage.test.ts` 6 tests + `tests/hudFlow.test.ts` 7 tests) — tổng **119/119 tests pass** (14 files), tất cả file M3.3 đều <= 300 dòng.
 
 ## Đang Làm / Chờ Duyệt
-- [ ] Test trực tiếp màn hình chọn 1 trong 3 thẻ Buff, huy hiệu Buff, nút kỹ năng `REROLL` / `BOMB` 3×3 và nút Debug Cheat `BUFF` trên PC & iPhone Safari qua `npm run dev:lan`, sau đó duyệt merge PR `feat/m3-2-buffs-relics` vào `main`.
+- [ ] Test trực tiếp luồng Title -> Stage Intro -> Portrait HUD (Progress Bar & Countdown Timer) -> Pause/Settings (`CRT`/`SFX`/`BGM`) -> Buff Picker -> Run Over (`NEW BEST!`, `NEW RUN`) và reload giữ `BEST` Score trên PC & iPhone Safari qua `npm run dev:lan`, sau đó duyệt merge PR `feat/m3-3-hud-flow` vào `main`.
 
 ## Lỗi Đã Biết / Nợ Kỹ Thuật
 - Chưa có.
 
 ## Bước Tiếp Theo (Phiên Chat Kế Tiếp)
-- **Mục tiêu**: `M3.3 — Full Portrait HUD, Persistence (Best Score) & Game Over / Stage Flow`
-- **Nhánh dự kiến**: `feat/m3-3-hud-flow` (tự động merge PR `M3.2` vào `main` trước nếu đang mở, rồi tách từ `main`)
-- **Xem chi tiết tại**: `docs/ROADMAP.md` (Mục `M3.3`)
+- **Mục tiêu**: `M4.1 — 5 Chủ Đề Hình Ảnh (Background + Palette + Tile Textures Đổi Mỗi Màn)`
+- **Nhánh dự kiến**: `feat/m4-1-themes-backgrounds` (tự động merge PR `M3.3` vào `main` trước nếu đang mở, rồi tách từ `main`)
+- **Xem chi tiết tại**: `docs/ROADMAP.md` (Mục `M4.1`) & `docs/GAME_DESIGN.md` (Mục 6)
