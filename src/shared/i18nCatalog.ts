@@ -1,0 +1,187 @@
+import type { BuffId, DifficultyMode, ObjectiveType, RunFailReason, ThemeId } from './types';
+
+export type Language = 'en' | 'vi';
+
+export const SUPPORTED_LANGUAGES: readonly Language[] = Object.freeze(['en', 'vi']);
+export const DEFAULT_LANGUAGE: Language = 'en';
+
+/** Monospace stack prioritizing Apple SF Mono / Menlo & Windows Consolas for crisp Vietnamese diacritics. */
+export const UI_MONO_FONT =
+  'ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", "Courier New", monospace';
+
+export interface UiStrings {
+  readonly titleTagline: string; readonly titleBestLabel: string; readonly titleBestStageLabel: string;
+  readonly difficultyLabel: string;
+  readonly seedLabel: string; readonly seedPlaceholder: string;
+  readonly btnPlay: string; readonly btnSettings: string;
+  readonly pauseHeading: string; readonly settingsHeading: string;
+  readonly settingLanguage: string; readonly settingCrt: string;
+  readonly settingSfx: string; readonly settingBgm: string;
+  readonly toggleOn: string; readonly toggleOff: string;
+  readonly btnResume: string; readonly btnBack: string;
+  readonly btnRestartRun: string; readonly btnTitleScreen: string;
+  readonly introTapToPlay: string; readonly runOverHeading: string;
+  readonly badgeNewBest: string; readonly badgeNewBestStage: string;
+  readonly statFinal: string; readonly statStage: string; readonly statBest: string;
+  readonly btnNewRun: string; readonly buffAriaLabel: string;
+  readonly buffNewRelic: string; readonly buffSkip: string;
+  readonly hudAudioOn: string; readonly hudAudioMuted: string;
+  readonly hintDrag: string; readonly hintDebug: string;
+  readonly hintChooseRelic: string; readonly hintTapBomb: string;
+  readonly hintUseRescue: string; readonly hintTrayRerolled: string;
+  readonly hintEmptyBombZone: string; readonly hintHazardDrop: string;
+}
+
+export interface BuffLocalizedText {
+  readonly name: string; readonly shortTag: string;
+  readonly description: string; readonly stackHint: string;
+}
+
+export const UI_STRINGS: Readonly<Record<Language, UiStrings>> = Object.freeze({
+  en: Object.freeze({
+    titleTagline: '8×8 ROGUELITE BLOCK PUZZLE', titleBestLabel: 'BEST SCORE', titleBestStageLabel: 'BEST STAGE',
+    difficultyLabel: 'DIFFICULTY',
+    seedLabel: 'SEED', seedPlaceholder: 'RANDOM SEED',
+    btnPlay: 'PLAY', btnSettings: 'SETTINGS',
+    pauseHeading: 'PAUSED', settingsHeading: 'SETTINGS',
+    settingLanguage: 'LANGUAGE', settingCrt: 'CRT SHADER',
+    settingSfx: 'SFX AUDIO', settingBgm: 'BGM MUSIC',
+    toggleOn: 'ON', toggleOff: 'OFF',
+    btnResume: 'RESUME', btnBack: 'BACK',
+    btnRestartRun: 'RESTART RUN', btnTitleScreen: 'TITLE SCREEN',
+    introTapToPlay: 'TAP TO PLAY', runOverHeading: 'RUN OVER',
+    badgeNewBest: 'NEW BEST!', badgeNewBestStage: 'NEW BEST STAGE!',
+    statFinal: 'FINAL', statStage: 'STAGE', statBest: 'BEST',
+    btnNewRun: 'NEW RUN', buffAriaLabel: 'Choose a Relic Buff',
+    buffNewRelic: 'NEW RELIC', buffSkip: 'SKIP  →  NEXT STAGE',
+    hudAudioOn: 'VOL', hudAudioMuted: 'MUTE',
+    hintDrag: 'DRAG PIECES TO GRID', hintDebug: 'DEBUG [D] / 5×STAGE',
+    hintChooseRelic: 'CHOOSE 1 RELIC TO ADVANCE', hintTapBomb: 'TAP BOARD 3×3',
+    hintUseRescue: 'USE REROLL / BOMB!', hintTrayRerolled: 'TRAY REROLLED!',
+    hintEmptyBombZone: 'EMPTY 3×3 ZONE', hintHazardDrop: 'HAZARD DROP!',
+  }),
+  vi: Object.freeze({
+    titleTagline: 'XẾP HÌNH 8×8 ROGUELITE CRT', titleBestLabel: 'ĐIỂM KỶ LỤC', titleBestStageLabel: 'MÀN CAO NHẤT',
+    difficultyLabel: 'ĐỘ KHÓ',
+    seedLabel: 'MÃ SEED', seedPlaceholder: 'NGẪU NHIÊN',
+    btnPlay: 'CHƠI NGAY', btnSettings: 'CÀI ĐẶT',
+    pauseHeading: 'TẠM DỪNG', settingsHeading: 'CÀI ĐẶT',
+    settingLanguage: 'NGÔN NGỮ', settingCrt: 'HIỆU ỨNG CRT',
+    settingSfx: 'ÂM THANH SFX', settingBgm: 'NHẠC NỀN BGM',
+    toggleOn: 'BẬT', toggleOff: 'TẮT',
+    btnResume: 'TIẾP TỤC', btnBack: 'QUAY LẠI',
+    btnRestartRun: 'CHƠI LẠI LƯỢT', btnTitleScreen: 'MÀN HÌNH CHÍNH',
+    introTapToPlay: 'CHẠM ĐỂ CHƠI', runOverHeading: 'KẾT THÚC LƯỢT',
+    badgeNewBest: 'KỶ LỤC ĐIỂM MỚI!', badgeNewBestStage: 'KỶ LỤC MÀN MỚI!',
+    statFinal: 'ĐIỂM CUỐI', statStage: 'MÀN ĐẠT', statBest: 'KỶ LỤC',
+    btnNewRun: 'LƯỢT MỚI', buffAriaLabel: 'Chọn Thẻ Buff',
+    buffNewRelic: 'THẺ MỚI', buffSkip: 'BỎ QUA  →  MÀN TIẾP',
+    hudAudioOn: 'LOA', hudAudioMuted: 'TẮT',
+    hintDrag: 'KÉO GẠCH VÀO LƯỚI', hintDebug: 'DEBUG [D] / 5×MÀN',
+    hintChooseRelic: 'CHỌN 1 THẺ ĐỂ QUA MÀN', hintTapBomb: 'CHẠM LƯỚI NỔ 3×3',
+    hintUseRescue: 'DÙNG ĐỔI KHAY / BOM!', hintTrayRerolled: 'ĐÃ ĐỔI KHAY MỚI!',
+    hintEmptyBombZone: 'VÙNG 3×3 TRỐNG', hintHazardDrop: 'GẠCH CẢN RƠI!',
+  }),
+});
+
+export const DIFFICULTY_LABELS_I18N: Readonly<Record<Language, Readonly<Record<DifficultyMode, string>>>> = Object.freeze({
+  en: Object.freeze({ NORMAL: 'NORMAL', HARD: 'HARD' }),
+  vi: Object.freeze({ NORMAL: 'THƯỜNG', HARD: 'KHÓ' }),
+});
+
+export const DIFFICULTY_HINTS_I18N: Readonly<Record<Language, Readonly<Record<DifficultyMode, string>>>> = Object.freeze({
+  en: Object.freeze({
+    NORMAL: 'BALANCED RAMP  •  BOSS EVERY 3 STAGES',
+    HARD: '+25% GOALS • EARLY OBSTACLES • ×1.5 STAGE BONUS',
+  }),
+  vi: Object.freeze({
+    NORMAL: 'TĂNG ĐỘ KHÓ ĐỀU  •  BOSS MỖI 3 MÀN',
+    HARD: '+25% CHỈ TIÊU • GẠCH CẢN SỚM • ×1.5 THƯỞNG MÀN',
+  }),
+});
+
+export const OBJECTIVE_TITLES_I18N: Readonly<Record<Language, Readonly<Record<ObjectiveType, string>>>> = Object.freeze({
+  en: Object.freeze({
+    SCORE_TARGET: 'SCORE RUSH', TIME_ATTACK: 'BEAT THE CLOCK', COMBO_STREAK: 'COMBO FEVER',
+    BIG_BLAST: 'ONE BIG SHOT', LINE_HUNTER: 'LINE HUNTER', CORE_BREAKER: 'CORE BREAKER',
+    DOUBLE_TROUBLE: 'DOUBLE TROUBLE', GOLD_RUSH: 'GOLD RUSH', CROSS_BLITZ: 'CROSS BLITZ',
+    SURVIVAL_WAVE: 'SURVIVAL WAVE',
+  }),
+  vi: Object.freeze({
+    SCORE_TARGET: 'ĐUA ĐIỂM', TIME_ATTACK: 'CHẠY ĐUA THỜI GIAN', COMBO_STREAK: 'CHUỖI COMBO',
+    BIG_BLAST: 'MỘT PHÁT BÙNG NỔ', LINE_HUNTER: 'THỢ SĂN HÀNG', CORE_BREAKER: 'PHÁ LÕI VÀNG',
+    DOUBLE_TROUBLE: 'ĐÒN KÉP', GOLD_RUSH: 'SĂN GẠCH VÀNG', CROSS_BLITZ: 'CHỮ THẬP',
+    SURVIVAL_WAVE: 'ÁP LỰC SINH TỒN',
+  }),
+});
+
+export const BUFF_TEXTS_I18N: Readonly<Record<Language, Readonly<Record<BuffId, BuffLocalizedText>>>> = Object.freeze({
+  en: Object.freeze({
+    COMBO_AMPLIFIER: Object.freeze({
+      name: 'OVERDRIVE', shortTag: 'OVR',
+      description: '+0.5x added to every Combo Multiplier step.', stackHint: '+0.5x per level',
+    }),
+    REROLL_TRAY: Object.freeze({
+      name: 'FRESH HAND', shortTag: 'RRL',
+      description: 'Unlocks REROLL (1 free tray swap per stage).', stackHint: '+1 charge / stage',
+    }),
+    TIME_WARP: Object.freeze({
+      name: 'CHRONO CHIP', shortTag: 'TIM',
+      description: '+15s on timed stages & +3 moves on move-limited stages.', stackHint: '+15s / +3 moves per level',
+    }),
+    LINE_SHARPER: Object.freeze({
+      name: 'PRISM EDGE', shortTag: 'PRS',
+      description: '+40% bonus points on 2+ simultaneous line clears.', stackHint: '+40% per level',
+    }),
+    SAFETY_BOMB: Object.freeze({
+      name: 'NOVA BLAST', shortTag: 'BMB',
+      description: 'Unlocks 3x3 BOMB (1 free blast per stage when stuck).', stackHint: '+1 charge / stage',
+    }),
+    GOLDEN_TOUCH: Object.freeze({
+      name: 'MIDAS CIRCUIT', shortTag: 'MDS',
+      description: 'Every 5 moves, turns a tile Gold (+150 pts when cleared).', stackHint: '+1 Gold tile per trigger',
+    }),
+  }),
+  vi: Object.freeze({
+    COMBO_AMPLIFIER: Object.freeze({
+      name: 'TĂNG ÁP COMBO', shortTag: 'CBO',
+      description: 'Cộng thêm +0.5x vào mỗi bậc nhân Combo.', stackHint: '+0.5x mỗi cấp',
+    }),
+    REROLL_TRAY: Object.freeze({
+      name: 'ĐỔI BÀI MỚI', shortTag: 'ĐỔI',
+      description: 'Mở nút ĐỔI KHAY (1 lần đổi 3 mảnh miễn phí/màn).', stackHint: '+1 lượt / màn',
+    }),
+    TIME_WARP: Object.freeze({
+      name: 'CHIP THỜI GIAN', shortTag: 'GIỜ',
+      description: '+15s màn Thời Gian & +3 lượt màn giới hạn lượt.', stackHint: '+15s / +3 lượt mỗi cấp',
+    }),
+    LINE_SHARPER: Object.freeze({
+      name: 'LĂNG KÍNH SẮC', shortTag: 'SẮC',
+      description: '+40% điểm thưởng khi ăn từ 2 hàng/cột cùng lúc.', stackHint: '+40% mỗi cấp',
+    }),
+    SAFETY_BOMB: Object.freeze({
+      name: 'BOM HẠT NHÂN', shortTag: 'BOM',
+      description: 'Mở nút BOM 3×3 (1 lần phá gạch mỗi màn khi bí).', stackHint: '+1 lượt / màn',
+    }),
+    GOLDEN_TOUCH: Object.freeze({
+      name: 'MẠCH VÀNG MIDAS', shortTag: 'VÀNG',
+      description: 'Mỗi 5 lượt đặt, hóa vàng 1 ô (+150 điểm khi xóa).', stackHint: '+1 ô vàng mỗi lần',
+    }),
+  }),
+});
+
+export const THEME_NAMES_I18N: Readonly<Record<Language, Readonly<Record<ThemeId, string>>>> = Object.freeze({
+  en: Object.freeze({
+    DEEP_SPACE: 'DEEP SPACE', SOLAR_DESERT: 'SOLAR DESERT', ABYSSAL_SEA: 'ABYSSAL SEA',
+    MIDNIGHT_SKY: 'MIDNIGHT SKY', ALIEN_PLANET: 'ALIEN PLANET',
+  }),
+  vi: Object.freeze({
+    DEEP_SPACE: 'VŨ TRỤ SÂU', SOLAR_DESERT: 'SA MẠC MẶT TRỜI', ABYSSAL_SEA: 'ĐÁY BIỂN SÂU',
+    MIDNIGHT_SKY: 'BẦU TRỜI ĐÊM', ALIEN_PLANET: 'HÀNH TINH LẠ',
+  }),
+});
+
+export const FAIL_REASON_LABELS_I18N: Readonly<Record<Language, Readonly<Record<RunFailReason, string>>>> = Object.freeze({
+  en: Object.freeze({ TIME_UP: 'TIME UP', OUT_OF_MOVES: 'OUT OF MOVES', NO_VALID_MOVES: 'NO VALID MOVES' }),
+  vi: Object.freeze({ TIME_UP: 'HẾT GIỜ', OUT_OF_MOVES: 'HẾT LƯỢT ĐẶT', NO_VALID_MOVES: 'HẾT NƯỚC ĐI' }),
+});

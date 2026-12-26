@@ -1,0 +1,225 @@
+import {
+  BOARD_SIZE,
+  CELL_EMPTY,
+  CELL_GOLD,
+  TILE_COLORS,
+  type CellCoord,
+  type DifficultyMode,
+  type ObjectiveType,
+  type TileColorId,
+} from '../shared/types';
+import type { Board } from './board';
+import type { Rng } from './rng';
+import { DEFAULT_SPAWNER_CONFIG, type SpawnerConfig } from './spawner';
+
+export const DEFAULT_DIFFICULTY: DifficultyMode = 'NORMAL';
+export const ALL_DIFFICULTY_MODES: readonly DifficultyMode[] = Object.freeze(['NORMAL', 'HARD']);
+export const BOSS_STAGE_INTERVAL = 3;
+
+export interface DifficultyProfile {
+  readonly mode: DifficultyMode;
+  readonly scoreMultiplier: number;
+  readonly timeDeltaSeconds: number;
+  readonly moveDelta: number;
+  readonly obstacleStartStage: number;
+  readonly stageBonusMultiplier: number;
+  readonly spawnerTensionShift: number;
+}
+
+export const DIFFICULTY_PROFILES: Readonly<Record<DifficultyMode, DifficultyProfile>> = Object.freeze({
+  NORMAL: Object.freeze({
+    mode: 'NORMAL',
+    scoreMultiplier: 1.0,
+    timeDeltaSeconds: 0,
+    moveDelta: 0,
+    obstacleStartStage: 4,
+    stageBonusMultiplier: 1.0,
+    spawnerTensionShift: 0,
+  }),
+  HARD: Object.freeze({
+    mode: 'HARD',
+    scoreMultiplier: 1.25,
+    timeDeltaSeconds: -8,
+    moveDelta: -2,
+    obstacleStartStage: 2,
+    stageBonusMultiplier: 1.5,
+    spawnerTensionShift: 0.08,
+  }),
+});
+
+export function isDifficultyMode(value: unknown): value is DifficultyMode {
+  return value === 'NORMAL' || value === 'HARD';
+}
+
+export function getDifficultyProfile(mode: DifficultyMode): DifficultyProfile {
+  return DIFFICULTY_PROFILES[mode];
+}
+
+export function isBossStage(stageNumber: number): boolean {
+  return Number.isInteger(stageNumber) && stageNumber >= BOSS_STAGE_INTERVAL && stageNumber % BOSS_STAGE_INTERVAL === 0;
+}
+
+export function getStageClearBonusMultiplier(mode: DifficultyMode): number {
+  return DIFFICULTY_PROFILES[mode].stageBonusMultiplier;
+}
+
+/**
+ * Dynamically tightens Smart Spawner generosity as stages climb and in HARD mode.
+ * Keeps Stage 1 NORMAL identical to DEFAULT_SPAWNER_CONFIG while adding genuine late-game pressure.
+ */
+export function getStageSpawnerConfig(stageNumber: number, difficulty: DifficultyMode): SpawnerConfig {
+  const safeStage = Math.max(1, Math.floor(stageNumber));
+  const profile = DIFFICULTY_PROFILES[difficulty];
+  const rampSteps = Math.max(0, safeStage - 2);
+  const shift = profile.spawnerTensionShift + rampSteps * 0.022;
+
+  return {
+    earlyOccupancyMax: Math.max(0.26, Number((DEFAULT_SPAWNER_CONFIG.earlyOccupancyMax - shift).toFixed(3))),
+    midOccupancyMax: Math.max(0.54, Number((DEFAULT_SPAWNER_CONFIG.midOccupancyMax - shift).toFixed(3))),
+    highPressureOccupancyMax: Math.max(0.66, Number((DEFAULT_SPAWNER_CONFIG.highPressureOccupancyMax - shift).toFixed(3))),
+    heavyPieceCellThreshold: DEFAULT_SPAWNER_CONFIG.heavyPieceCellThreshold,
+    maxHeavyEarly: difficulty === 'HARD' && safeStage >= 5 ? 3 : DEFAULT_SPAWNER_CONFIG.maxHeavyEarly,
+    maxHeavyMid: safeStage >= (difficulty === 'HARD' ? 4 : 6) ? 2 : DEFAULT_SPAWNER_CONFIG.maxHeavyMid,
+    lineClearAssistMultiplier: Math.max(
+      1.15,
+      Number((DEFAULT_SPAWNER_CONFIG.lineClearAssistMultiplier - rampSteps * 0.07 - (difficulty === 'HARD' ? 0.18 : 0)).toFixed(3)),
+    ),
+    duplicateDefPenalty: DEFAULT_SPAWNER_CONFIG.duplicateDefPenalty,
+  };
+}
+
+export function getInitialObstacleCount(
+  stageNumber: number,
+  difficulty: DifficultyMode,
+  objectiveType: ObjectiveType,
+): number {
+  const safeStage = Math.max(1, Math.floor(stageNumber));
+  const profile = DIFFICULTY_PROFILES[difficulty];
+  if (safeStage < profile.obstacleStartStage) return 0;
+
+  const over = safeStage - profile.obstacleStartStage;
+  let count = 3 + Math.floor(over * 1.15);
+  if (difficulty === 'HARD') count += 1;
+  if (objectiveType === 'CORE_BREAKER') {
+    count = Math.min(count, difficulty === 'HARD' ? 7 : 5);
+  } else if (objectiveType === 'GOLD_RUSH' || objectiveType === 'SURVIVAL_WAVE') {
+    count = Math.min(count, difficulty === 'HARD' ? 5 : 4);
+  }
+  return Math.min(difficulty === 'HARD' ? 12 : 10, count);
+}
+
+function computeLineCounts(board: Board): { readonly rowCounts: Uint8Array; readonly colCounts: Uint8Array } {
+  const rowCounts = new Uint8Array(BOARD_SIZE);
+  const colCounts = new Uint8Array(BOARD_SIZE);
+  for (let r = 0; r < BOARD_SIZE; r += 1) {
+    for (let c = 0; c < BOARD_SIZE; c += 1) {
+      if (board.getCell(r, c) !== CELL_EMPTY) {
+        rowCounts[r] = (rowCounts[r] ?? 0) + 1;
+        colCounts[c] = (colCounts[c] ?? 0) + 1;
+      }
+    }
+  }
+  return { rowCounts, colCounts };
+}
+
+function collectSafeEmptyCells(
+  board: Board,
+  maxPerLine: number,
+  avoidCenter2x2: boolean,
+): CellCoord[] {
+  const { rowCounts, colCounts } = computeLineCounts(board);
+  const cells: CellCoord[] = [];
+  for (let r = 0; r < BOARD_SIZE; r += 1) {
+    if ((rowCounts[r] ?? 0) >= maxPerLine) continue;
+    for (let c = 0; c < BOARD_SIZE; c += 1) {
+      if ((colCounts[c] ?? 0) >= maxPerLine) continue;
+      if (avoidCenter2x2 && (r === 3 || r === 4) && (c === 3 || c === 4)) continue;
+      if (board.getCell(r, c) === CELL_EMPTY) cells.push({ row: r, col: c });
+    }
+  }
+  return cells;
+}
+
+/**
+ * Spawns deterministic pre-placed obstacle tiles in small fair clusters on higher stages.
+ * Guarantees no row/column reaches >= 7 cells and preserves center breathing room.
+ */
+export function spawnStageObstacles(board: Board, count: number, rng: Rng): CellCoord[] {
+  if (!Number.isInteger(count) || count <= 0) return [];
+  const { rowCounts, colCounts } = computeLineCounts(board);
+  const maxPerLine = 5;
+  const placed: CellCoord[] = [];
+
+  for (let i = 0; i < count; i += 1) {
+    let candidates: CellCoord[] = [];
+    if (placed.length > 0 && i % 2 === 1) {
+      const anchor = placed[placed.length - 1]!;
+      const neighbors: readonly CellCoord[] = [
+        { row: anchor.row - 1, col: anchor.col },
+        { row: anchor.row + 1, col: anchor.col },
+        { row: anchor.row, col: anchor.col - 1 },
+        { row: anchor.row, col: anchor.col + 1 },
+      ];
+      candidates = neighbors.filter(
+        (n) =>
+          n.row >= 0 && n.row < BOARD_SIZE && n.col >= 0 && n.col < BOARD_SIZE &&
+          !((n.row === 3 || n.row === 4) && (n.col === 3 || n.col === 4)) &&
+          board.getCell(n.row, n.col) === CELL_EMPTY &&
+          (rowCounts[n.row] ?? 0) < maxPerLine &&
+          (colCounts[n.col] ?? 0) < maxPerLine,
+      );
+    }
+    if (candidates.length === 0) {
+      candidates = collectSafeEmptyCells(board, maxPerLine, true);
+    }
+    if (candidates.length === 0) break;
+
+    const chosen = rng.pick(candidates);
+    const color = rng.pick(TILE_COLORS) as TileColorId;
+    board.setCell(chosen.row, chosen.col, color);
+    rowCounts[chosen.row] = (rowCounts[chosen.row] ?? 0) + 1;
+    colCounts[chosen.col] = (colCounts[chosen.col] ?? 0) + 1;
+    placed.push(chosen);
+  }
+  return placed;
+}
+
+/** Deterministically seeds Gold tiles onto empty board cells for GOLD_RUSH stages. */
+export function spawnStageGoldTiles(board: Board, count: number, rng: Rng): CellCoord[] {
+  if (!Number.isInteger(count) || count <= 0) return [];
+  const { rowCounts, colCounts } = computeLineCounts(board);
+  const candidates = rng.shuffle(collectSafeEmptyCells(board, 6, false));
+  const placed: CellCoord[] = [];
+
+  for (let i = 0; i < candidates.length && placed.length < count; i += 1) {
+    const cell = candidates[i]!;
+    if ((rowCounts[cell.row] ?? 0) >= 6 || (colCounts[cell.col] ?? 0) >= 6) continue;
+    board.setCell(cell.row, cell.col, CELL_GOLD);
+    rowCounts[cell.row] = (rowCounts[cell.row] ?? 0) + 1;
+    colCounts[cell.col] = (colCounts[cell.col] ?? 0) + 1;
+    placed.push(cell);
+  }
+  return placed;
+}
+
+/**
+ * Drops hazard bricks during SURVIVAL_WAVE stages.
+ * Never fills a row/column to 8/8 so hazard drops create genuine tension instead of free auto-clears.
+ */
+export function spawnHazardDropTiles(board: Board, count: number, rng: Rng): CellCoord[] {
+  if (!Number.isInteger(count) || count <= 0) return [];
+  const { rowCounts, colCounts } = computeLineCounts(board);
+  const candidates = rng.shuffle(collectSafeEmptyCells(board, BOARD_SIZE - 1, false));
+  const placed: CellCoord[] = [];
+
+  for (let i = 0; i < candidates.length && placed.length < count; i += 1) {
+    const cell = candidates[i]!;
+    if ((rowCounts[cell.row] ?? 0) >= BOARD_SIZE - 1 || (colCounts[cell.col] ?? 0) >= BOARD_SIZE - 1) continue;
+    const color = rng.pick(TILE_COLORS) as TileColorId;
+    board.setCell(cell.row, cell.col, color);
+    rowCounts[cell.row] = (rowCounts[cell.row] ?? 0) + 1;
+    colCounts[cell.col] = (colCounts[cell.col] ?? 0) + 1;
+    placed.push(cell);
+  }
+  return placed;
+}

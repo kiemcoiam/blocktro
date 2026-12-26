@@ -1,20 +1,28 @@
 import { DEFAULT_SETTINGS, type AppSettings } from '../platform/storage';
 import {
-  DEFAULT_LANGUAGE, formatPauseMeta, formatSeedMeta, getNextLanguage, getUiStrings, type Language,
+  DEFAULT_LANGUAGE, formatPauseMeta, formatSeedMeta, getDifficultyHint, getDifficultyLabel,
+  getNextLanguage, getUiStrings, type Language,
 } from '../shared/i18n';
+import type { DifficultyMode } from '../shared/types';
 import type { RunOverModel, StageIntroModel } from './hudModel';
 import './overlays.css';
 
 const STAGE_INTRO_DURATION_MS = 1350;
 
 export type BooleanSettingKey = 'crtEnabled' | 'sfxMuted' | 'bgmMuted';
-export interface TitleOverlayPayload { readonly bestScore: number; readonly seedValue?: string; }
+export interface TitleOverlayPayload {
+  readonly bestScore: number;
+  readonly bestStage?: number;
+  readonly difficulty?: DifficultyMode;
+  readonly seedValue?: string;
+}
 export interface PauseOverlayPayload {
   readonly stageNumber: number; readonly runScore: number; readonly seed: number;
-  readonly settings: AppSettings; readonly fromTitle: boolean;
+  readonly difficulty?: DifficultyMode; readonly settings: AppSettings; readonly fromTitle: boolean;
 }
 export interface GameOverlaysCallbacks {
   readonly onPlay: (rawSeed: string) => void;
+  readonly onSelectDifficulty?: (difficulty: DifficultyMode) => void;
   readonly onOpenSettingsFromTitle: () => void;
   readonly onResume: () => void;
   readonly onRestartRun: () => void;
@@ -69,7 +77,7 @@ function createToggle(onClick: () => void, signal: AbortSignal): ToggleRowHandle
     setChecked(checked: boolean, onText: string, offText: string): void {
       button.setAttribute('aria-checked', String(checked));
       pill.textContent = checked ? onText : offText;
-      pill.className = checked ? 'crt-toggle-pill crt-toggle-pill--on' : 'crt-toggle-pill crt-toggle-pill--off';
+      pill.className = checked ? 'crt-toggle-pill crt-toggle-pill--on' : 'crt-toggle-pill--off crt-toggle-pill';
     },
   };
 }
@@ -87,9 +95,11 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
   const abort = new AbortController();
   const { signal } = abort;
   let currentLang: Language = DEFAULT_LANGUAGE;
+  let currentDiff: DifficultyMode = 'NORMAL';
   let curSettings: AppSettings = { ...DEFAULT_SETTINGS };
   let lastPausePayload: PauseOverlayPayload | null = null;
   let lastRunOverSeed: number | null = null;
+  let lastRunOverDiff: DifficultyMode = 'NORMAL';
 
   const modalBackdrop = el('div', 'crt-overlay');
   modalBackdrop.hidden = true;
@@ -100,9 +110,17 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
   // 1. Title View
   const titleView = el('div', 'crt-view'); titleView.hidden = true;
   const titleTagline = el('p', 'crt-tagline');
-  const titleBestLabel = el('div', 'crt-stat-label');
-  const titleBestVal = el('div', 'crt-stat-value crt-stat-value--gold', '0');
-  const titleBestCard = el('div', 'crt-stat-card'); titleBestCard.append(titleBestLabel, titleBestVal);
+  const titleBestScoreStat = createStatBox(true);
+  const titleBestStageStat = createStatBox(false);
+  const titleStatGrid = el('div', 'crt-stat-grid crt-stat-grid--two');
+  titleStatGrid.append(titleBestScoreStat.box, titleBestStageStat.box);
+  const diffBox = el('div', 'crt-diff-box');
+  const diffRow = el('div', 'crt-diff-row');
+  const diffNormalBtn = makeBtn('crt-diff-btn', 'NORMAL', () => { currentDiff = 'NORMAL'; syncDiffUI(); callbacks.onSelectDifficulty?.('NORMAL'); }, signal);
+  const diffHardBtn = makeBtn('crt-diff-btn', 'HARD', () => { currentDiff = 'HARD'; syncDiffUI(); callbacks.onSelectDifficulty?.('HARD'); }, signal);
+  const diffHintEl = el('p', 'crt-diff-hint');
+  diffRow.append(diffNormalBtn, diffHardBtn);
+  diffBox.append(diffRow, diffHintEl);
   const seedRow = el('label', 'crt-seed-row');
   const seedLabelEl = el('span', 'crt-seed-label');
   const seedInput = el('input', 'crt-seed-input');
@@ -112,7 +130,7 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
   const playBtn = makeBtn('crt-btn crt-btn--primary', '', () => callbacks.onPlay(seedInput.value), signal);
   const settingsBtn = makeBtn('crt-btn crt-btn--secondary', '', callbacks.onOpenSettingsFromTitle, signal);
   const titleActions = el('div', 'crt-actions'); titleActions.append(playBtn, settingsBtn);
-  titleView.append(el('h1', 'crt-logo', 'BLOCKTRO'), titleTagline, titleBestCard, seedRow, titleActions);
+  titleView.append(el('h1', 'crt-logo', 'BLOCKTRO'), titleTagline, titleStatGrid, diffBox, seedRow, titleActions);
 
   // 2. Pause / Settings View
   const pauseView = el('div', 'crt-view'); pauseView.hidden = true;
@@ -141,6 +159,7 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
   const runOverHeading = el('h2', 'crt-heading crt-heading--danger');
   const failBadge = el('span', 'crt-badge crt-badge--reason');
   const newBestBadge = el('span', 'crt-badge crt-badge--best'); newBestBadge.hidden = true;
+  const newBestStageBadge = el('span', 'crt-badge crt-badge--stage'); newBestStageBadge.hidden = true;
   const finalScoreStat = createStatBox(true);
   const stageReachedStat = createStatBox();
   const bestScoreStat = createStatBox(true);
@@ -149,7 +168,7 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
   const newRunBtn = makeBtn('crt-btn crt-btn--primary', '', callbacks.onNewRun, signal);
   const overTitleBtn = makeBtn('crt-btn crt-btn--ghost', '', callbacks.onReturnTitle, signal);
   const overActions = el('div', 'crt-actions'); overActions.append(newRunBtn, overTitleBtn);
-  runOverView.append(runOverHeading, failBadge, newBestBadge, overGrid, overSeedMeta, overActions);
+  runOverView.append(runOverHeading, failBadge, newBestBadge, newBestStageBadge, overGrid, overSeedMeta, overActions);
   panel.append(titleView, pauseView, runOverView);
 
   // 4. Stage Intro Banner
@@ -177,6 +196,14 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
     titleView.hidden = true; pauseView.hidden = true; runOverView.hidden = true;
     panel.classList.remove('crt-panel--danger');
   };
+  const syncDiffUI = (): void => {
+    diffNormalBtn.textContent = getDifficultyLabel('NORMAL', currentLang);
+    diffHardBtn.textContent = getDifficultyLabel('HARD', currentLang);
+    diffNormalBtn.className = currentDiff === 'NORMAL' ? 'crt-diff-btn crt-diff-btn--normal-active' : 'crt-diff-btn';
+    diffHardBtn.className = currentDiff === 'HARD' ? 'crt-diff-btn crt-diff-btn--hard-active' : 'crt-diff-btn';
+    diffHintEl.textContent = getDifficultyHint(currentDiff, currentLang);
+    diffHintEl.className = currentDiff === 'HARD' ? 'crt-diff-hint crt-diff-hint--hard' : 'crt-diff-hint';
+  };
   const syncSettingsPills = (): void => {
     const ui = getUiStrings(currentLang);
     langEnSeg.className = curSettings.language === 'en' ? 'crt-lang-seg crt-lang-seg--active' : 'crt-lang-seg';
@@ -188,7 +215,9 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
   const applyLanguage = (lang: Language): void => {
     currentLang = lang;
     const ui = getUiStrings(lang);
-    titleTagline.textContent = ui.titleTagline; titleBestLabel.textContent = ui.titleBestLabel;
+    titleTagline.textContent = ui.titleTagline;
+    titleBestScoreStat.labelEl.textContent = ui.titleBestLabel;
+    titleBestStageStat.labelEl.textContent = ui.titleBestStageLabel;
     seedLabelEl.textContent = ui.seedLabel; seedInput.placeholder = ui.seedPlaceholder;
     playBtn.textContent = ui.btnPlay; settingsBtn.textContent = ui.btnSettings;
     langLabelSpan.textContent = ui.settingLanguage;
@@ -196,17 +225,18 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
     restartBtn.textContent = ui.btnRestartRun; pauseTitleBtn.textContent = ui.btnTitleScreen;
     if (lastPausePayload) {
       pauseHeading.textContent = lastPausePayload.fromTitle ? ui.settingsHeading : ui.pauseHeading;
-      pauseMeta.textContent = formatPauseMeta(lastPausePayload.stageNumber, lastPausePayload.runScore, lastPausePayload.seed, lang);
+      pauseMeta.textContent = formatPauseMeta(lastPausePayload.stageNumber, lastPausePayload.runScore, lastPausePayload.seed, lang, lastPausePayload.difficulty);
       resumeBtn.textContent = lastPausePayload.fromTitle ? ui.btnBack : ui.btnResume;
     } else {
       pauseHeading.textContent = ui.pauseHeading; resumeBtn.textContent = ui.btnResume;
     }
     runOverHeading.textContent = ui.runOverHeading; newBestBadge.textContent = ui.badgeNewBest;
+    newBestStageBadge.textContent = ui.badgeNewBestStage;
     finalScoreStat.labelEl.textContent = ui.statFinal; stageReachedStat.labelEl.textContent = ui.statStage;
     bestScoreStat.labelEl.textContent = ui.statBest; newRunBtn.textContent = ui.btnNewRun;
     overTitleBtn.textContent = ui.btnTitleScreen; introSkipEl.textContent = ui.introTapToPlay;
-    if (lastRunOverSeed !== null) overSeedMeta.textContent = formatSeedMeta(lastRunOverSeed, lang);
-    syncSettingsPills();
+    if (lastRunOverSeed !== null) overSeedMeta.textContent = formatSeedMeta(lastRunOverSeed, lang, lastRunOverDiff);
+    syncDiffUI(); syncSettingsPills();
   };
   const applySettings = (s: AppSettings): void => {
     curSettings = s;
@@ -221,9 +251,11 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
     setLanguage: applyLanguage,
     showTitle(payload: TitleOverlayPayload): void {
       dismissIntro(false); hideAllViews();
-      titleBestVal.textContent = String(payload.bestScore);
+      if (payload.difficulty) currentDiff = payload.difficulty;
+      titleBestScoreStat.value.textContent = String(payload.bestScore);
+      titleBestStageStat.value.textContent = payload.bestStage && payload.bestStage > 0 ? String(payload.bestStage) : '-';
       if (payload.seedValue !== undefined) seedInput.value = payload.seedValue;
-      titleView.hidden = false; modalBackdrop.hidden = false;
+      syncDiffUI(); titleView.hidden = false; modalBackdrop.hidden = false;
     },
     showStageIntro(model: StageIntroModel): void {
       clearIntroTimer();
@@ -250,13 +282,14 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
     },
     updatePauseSettings: applySettings,
     showRunOver(model: RunOverModel): void {
-      dismissIntro(false); hideAllViews(); lastRunOverSeed = model.seed;
+      dismissIntro(false); hideAllViews(); lastRunOverSeed = model.seed; lastRunOverDiff = model.difficulty;
       panel.classList.add('crt-panel--danger');
       failBadge.textContent = model.failReasonLabel; newBestBadge.hidden = !model.isNewBest;
+      newBestStageBadge.hidden = !model.isNewBestStage;
       finalScoreStat.value.textContent = String(model.finalScore);
-      stageReachedStat.value.textContent = String(model.stageReached);
+      stageReachedStat.value.textContent = `${model.stageReached} / ${model.bestStage}`;
       bestScoreStat.value.textContent = String(model.bestScore);
-      overSeedMeta.textContent = formatSeedMeta(model.seed, currentLang);
+      overSeedMeta.textContent = formatSeedMeta(model.seed, currentLang, model.difficulty);
       runOverView.hidden = false; modalBackdrop.hidden = false;
     },
     hideModal(): void { modalBackdrop.hidden = true; hideAllViews(); },

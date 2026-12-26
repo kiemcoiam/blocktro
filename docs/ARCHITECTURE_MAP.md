@@ -40,7 +40,9 @@ flowchart LR
 | `core/pieces.ts` | Định nghĩa hình dạng các mảnh gạch & bảng trọng số xuất hiện | Pure TS |
 | `core/spawner.ts` | Thuật toán **Smart Piece Spawner** (chia 3 mảnh hợp lý với 1-step lookahead, tránh chết oan) | `board.ts`, `pieces.ts`, `rng.ts` |
 | `core/scoring.ts` | Tính điểm đặt, điểm ăn 1–4+ hàng, Combo Multiplier, All Clear, Stage Bonus | `shared/types.ts` (nhận `ScoringModifiers` thuần dữ liệu) |
-| `core/objectives.ts` | 6 loại Mục Tiêu màn (`SCORE_TARGET`, `TIME_ATTACK`, `COMBO_STREAK`, `BIG_BLAST`, `LINE_HUNTER`, `CORE_BREAKER`), chọn không trùng màn trước, Boss Stage mỗi 4 màn, scaling độ khó & format HUD | `shared/types.ts`, `rng.ts` |
+| `core/difficulty.ts` | Cấu hình độ khó `NORMAL`/`HARD`, Boss mỗi 3 màn, đường cong thắt chặt `PieceSpawner` theo màn, sinh cụm gạch cản đầu màn, hạt giống Gạch Vàng (`GOLD_RUSH`) & gạch rơi áp lực (`SURVIVAL_WAVE`) xác định theo `seed` | `board.ts`, `rng.ts`, `spawner.ts`, `shared/types.ts` |
+| `core/objectiveCatalog.ts` | Danh mục & scaling 10 loại Mục Tiêu màn (`SCORE_TARGET`, `TIME_ATTACK`, `COMBO_STREAK`, `BIG_BLAST`, `LINE_HUNTER`, `CORE_BREAKER`, `DOUBLE_TROUBLE`, `GOLD_RUSH`, `CROSS_BLITZ`, `SURVIVAL_WAVE`) xoay vòng không trùng màn trước, Boss mỗi 3 màn | `difficulty.ts`, `rng.ts`, `shared/types.ts` |
+| `core/objectives.ts` | Đánh giá tiến độ, đếm ngược, Chrono Chip bonus, điều kiện thắng/thua & tóm tắt HUD cho cả 10 loại Mục Tiêu | `objectiveCatalog.ts`, `shared/types.ts` |
 | `core/buffs.ts` | 6 Thẻ Buff / Relic kiểu Balatro (`OVERDRIVE`, `FRESH HAND`, `CHRONO CHIP`, `PRISM EDGE`, `NOVA BLAST`, `MIDAS CIRCUIT`), `BuffManager` cộng dồn Lv.1–5, bốc 1/3 xác định theo `Rng`, nổ Bomb 3×3 & hóa vàng Midas mỗi 5 nước | `board.ts`, `rng.ts`, `scoring.ts`, `shared/types.ts` |
 | `core/runSnapshot.ts` | Parse, validate & clone `RunSnapshot` + `BuffSnapshot` JSON xác định theo `seed` (chống dữ liệu hỏng) | `board.ts`, `buffs.ts`, `objectives.ts`, `pieces.ts`, `rng.ts`, `shared/types.ts` |
 | `core/runController.ts` | Điều phối trọn vòng đời `Run -> Stage -> Buff Pick -> Next Stage / Run Over`, xử lý `RunCommand` (gồm `PICK_BUFF`, `USE_REROLL`, `USE_BOMB`, `DEBUG_GRANT_BUFF`), Rescue Guard, phát Domain Events qua `EventBus`, timer Zero-GC, Snapshot | Chỉ trong `core/` + `shared/` |
@@ -79,16 +81,18 @@ flowchart LR
 | `ui/overlays.css` | Style Retro CRT cho Title, Stage Intro Banner, Pause/Settings (gồm pill `EN / VI`) & Run Over (GPU-only `transform/opacity`, chuẩn Safe Area & dấu tiếng Việt iPhone) | CSS |
 | **`src/platform/`** | **Cầu nối Native iOS (Capacitor)** | Fallback an toàn trên Web |
 | `platform/haptics.ts` | Cầu nối rung iOS Taptic Engine sẵn sàng cho `@capacitor/haptics` (`impact`/`notification`/`selectionStart`/`selectionChanged`) với priority cooldown chống rung dội, nối `EventBus` & tự no-op an toàn trên Windows/Web browser | Pure TS (`shared/`), runtime Capacitor |
-| `platform/storage.ts` | Lưu bền vững `bestScore` & settings (`crtEnabled`/`sfxMuted`/`bgmMuted`/`language: 'en' \| 'vi'`) qua `StorageAdapter` sẵn sàng cho `@capacitor/preferences`, fallback an toàn dữ liệu cũ & Safari Private Mode, cache RAM Zero-GC | Pure TS (`shared/i18n.ts`) |
+| `platform/storage.ts` | Lưu bền vững kỷ lục `bestScore` & `bestStage` riêng theo từng chế độ (`NORMAL` / `HARD`) + settings (`crtEnabled`/`sfxMuted`/`bgmMuted`/`language`/`difficulty`) qua `StorageAdapter` sẵn sàng cho `@capacitor/preferences`, tương thích ngược save cũ & Safari Private Mode | Pure TS (`shared/i18n.ts`, `shared/types.ts`) |
 | **`src/debug/`** | **Bộ Công Cụ Debug Tích Hợp (Dev-Only / Hidden Trigger)** | Đọc/Can thiệp có kiểm soát |
 | `debug/debugBridge.ts` | Cầu nối dev-only (dynamic import, strip 100% ở Production) nối `DebugOverlay` + `ReplayRecorder` vào `RunController`, gồm cheat `BUFF`, `THEME` cycle/select, bật/tắt `CRT` đồng bộ Settings & telemetry `themeId`/`FX` | `core/`, `debug/`, `themes/`, `shared/` |
 | `debug/debugOverlay.ts` | Panel ẩn Zero-GC (phím `D` trên PC hoặc chạm nhanh 5 lần nhãn `STAGE` trên iPhone): FPS/FX/MEM meter, Seed, Copy/Load Replay/Snapshot JSON, Board/Tray/Stage/Objective/Theme/Buff Cheats | `shared/types.ts`, `debugOverlay.css` |
 | `debug/debugOverlay.css` | Style tối giản cho Debug Overlay (Safe Area iPhone, cho phép chọn/dán JSON, tự strip hoàn toàn khỏi Production bundle) | CSS |
 | `debug/replayRecorder.ts` | Pure TS: ghi `seed` + danh sách `ReplayCommand` (`PLACE_PIECE`, `REDEAL_TRAY`, `CLEAR_BOARD`, `SPAWN_CORE`), parse/validate Replay JSON & chạy lại 100% xác định (`executeReplay`) | `core/`, `shared/` |
 | **`src/shared/`** | **Định nghĩa dùng chung** | Không chứa business logic |
-| `shared/types.ts` | Interface cho Grid, Piece, Objective, Buff, Theme, RunState, Command | Pure TS |
+| `shared/types.ts` | Interface lõi lưới/mảnh gạch/đặt gạch & re-export `shared/runTypes.ts` | Pure TS |
+| `shared/runTypes.ts` | Interface Run, `DifficultyMode`, 10 `ObjectiveType`, Buff, Snapshot, Command & `DomainEventMap` (gồm `HAZARD_TILES_SPAWNED`) | Pure TS (`shared/types.ts`) |
 | `shared/eventBus.ts` | Typed EventBus nhẹ (zero-dependency) | Pure TS |
-| `shared/i18n.ts` | 100% Pure TS Zero-GC: Từ điển & formatter song ngữ `EN / VI` (Title, Pause/Settings, Stage Intro, Run Over, Portrait HUD, 6 Mục Tiêu, 6 Thẻ Buff, 5 Chủ Đề, Skill Bar, `moveHint`) + `UI_MONO_FONT` chuẩn dấu tiếng Việt | Pure TS (`shared/types.ts`) |
+| `shared/i18nCatalog.ts` | Từ điển song ngữ `EN / VI` (UI, 10 Mục Tiêu, 6 Thẻ Buff, 5 Chủ Đề, `NORMAL/HARD`, 3 lý do thua) + `UI_MONO_FONT` | Pure TS (`shared/types.ts`) |
+| `shared/i18n.ts` | Formatter song ngữ `EN / VI` Zero-GC cho Portrait HUD, Stage Intro, 10 Mục Tiêu, Buff, Skill, Hazard Drop & re-export `i18nCatalog.ts` | Pure TS (`shared/i18nCatalog.ts`, `shared/types.ts`) |
 | **`Entry, Styles, Tests & CI`** | **Điểm khởi chạy, CSS Safe Area, Kiểm thử & CI** | Không chứa game logic |
 | `index.html` | Viewport khóa zoom + `viewport-fit=cover` + meta iOS WebApp | HTML |
 | `src/main.ts` | Entry point khởi chạy `mountApp` & dọn dẹp Vite HMR | `render/app.ts`, `styles/main.css` |
@@ -115,6 +119,7 @@ flowchart LR
 | `tests/audio.test.ts` | Unit tests thuần Node (7 tests) xác định cho `audio/synthEngine.ts`, `audio/sfxRecipes.ts`, `audio/sfx.ts` & `audio/bgm.ts`: mở khóa Safari, chống clip compressor, fade/suspend khi tab ẩn, tắt/mở riêng SFX & BGM + ducking + polyphony cap (24), đặt gạch đầm tay/sub-thump/snap, sub-punch/hợp âm/shimmer theo cấp nổ & Combo, Bom/Lõi lách tách, 5 chủ đề BGM có Kick/Hi-Hat & hòa âm ấm & tích hợp `RunController`/`EventBus` | `vitest`, `audio/`, `core/runController.ts`, `themes/themeRegistry.ts`, `shared/eventBus.ts` |
 | `tests/vfxOverdrive.test.ts` | Unit tests thuần Node (5 tests) xác định cho `render/fxOverdriveModel.ts`, `render/boardGlowView.ts` & `render/fxModel.ts`: dải sáng neon quét hàng/cột, vòng sóng xung kích & tâm lóe Bom 3×3/All Clear/Phá Lõi/Qua Màn, giới hạn pool Zero-GC, hào quang `Combo Hype Aura` 3 cấp + 1 nước ân hạn, tia lửa dài `SHAPE_STREAK` & tích hợp `RunController`/`EventBus` | `vitest`, `render/fxOverdriveModel.ts`, `render/boardGlowView.ts`, `render/fxModel.ts`, `core/runController.ts`, `shared/eventBus.ts` |
 | `tests/haptics.test.ts` | Unit tests thuần Node (4 tests) xác định cho `platform/haptics.ts`: no-op an toàn trên Web/Windows, nhận diện Capacitor Native, ánh xạ độ mạnh theo trọng lượng mảnh/ăn hàng/thông báo, priority cooldown chống rung dội & tích hợp `EventBus` | `vitest`, `platform/haptics.ts`, `shared/eventBus.ts` |
+| `tests/difficulty.test.ts` | Unit tests thuần Node (7 tests) xác định cho `M4.5`: độ khó `NORMAL`/`HARD`, Boss mỗi 3 màn, scaling Màn 3+, thắt chặt `PieceSpawner`, gạch cản đầu màn & gạch rơi không auto-clear, cả 4 mục tiêu mới (`DOUBLE_TROUBLE`, `GOLD_RUSH`, `CROSS_BLITZ`, `SURVIVAL_WAVE`), lưu riêng `bestScore`/`bestStage` theo chế độ & song ngữ `EN/VI` | `vitest`, `core/difficulty.ts`, `core/objectives.ts`, `core/runController.ts`, `platform/storage.ts`, `shared/i18n.ts`, `ui/hudModel.ts` |
 | `.github/workflows/ci.yml` | GitHub Actions CI (`npm ci` -> `typecheck` -> `test` -> `build`, Node 22) | GitHub Actions |
 
 ---

@@ -55,17 +55,21 @@ flowchart TD
 
 ---
 
-## 4. Bộ 6 Mục Tiêu Màn Đa Dạng (MVP)
-Mỗi màn chọn một loại mục tiêu **khác với màn liền trước** (tránh cảm giác lặp nhàm chán). Độ khó tăng mượt theo số màn (Stage 1, 2, 3...) nhưng luôn giữ sự đa dạng thể loại:
+## 4. Bộ 10 Mục Tiêu Màn Đa Dạng & Độ Khó (`NORMAL` / `HARD`)
+Game là **Endless Roguelite** (chơi vô tận, phá kỷ lục `BEST SCORE` & `BEST STAGE` riêng cho `NORMAL` và `HARD`). Mỗi màn chọn một loại mục tiêu **khác với màn liền trước**, **Boss Stage mỗi 3 màn** (`Màn 3, 6, 9, 12...`), tăng dốc mạnh từ Màn 3+ kèm cụm gạch cản trên bàn cờ ở màn cao (`Màn 4+` Normal / `Màn 2+` Hard; `HARD` thưởng **×1.5 Stage Bonus**):
 
-| ID | Tên Hiển Thị (EN) | Luật Hoàn Thành | Điều Kiện Thua Riêng | Nhịp Cảm Xúc |
+| ID | Tên Hiển Thị (`EN` / `VI`) | Luật Hoàn Thành | Điều Kiện Thua Riêng | Nhịp Cảm Xúc |
 |---|---|---|---|---|
-| `SCORE_TARGET` | **SCORE RUSH** | Đạt đủ `X` điểm trong màn này | Hết chỗ đặt gạch | Khởi động, tự do sáng tạo |
-| `TIME_ATTACK` | **BEAT THE CLOCK** | Đạt `X` điểm trong `Y` giây (vd: 45–60s) | Hết giờ hoặc hết chỗ | Gấp gáp, adrenaline cao |
-| `COMBO_STREAK` | **COMBO FEVER** | Đạt chuỗi Combo `X` lần liên tiếp (vd: x3, x4, x5) | Hết chỗ đặt gạch | Đều tay, giữ nhịp ăn |
-| `BIG_BLAST` | **ONE BIG SHOT** | Ghi ít nhất `X` điểm (hoặc ăn `>= 3` hàng/cột) trong **1 lần đặt duy nhất** | Hết chỗ đặt gạch | Xếp mồi, nổ 1 phát cực đã |
-| `LINE_HUNTER` | **LINE HUNTER** | Xóa đủ `X` hàng/cột trong tối đa `Y` lần đặt gạch | Hết lượt đặt hoặc hết chỗ | Chiến thuật, tính từng nước |
-| `CORE_BREAKER` | **CORE BREAKER** | Phá hủy toàn bộ `X` viên **Gạch Lõi Vàng** đặt sẵn trên bàn (mỗi 4–5 màn xuất hiện như Boss Stage) | Hết chỗ đặt gạch | Giải đố, cảm giác hạ Boss |
+| `SCORE_TARGET` | **SCORE RUSH** / **ĐUA ĐIỂM** | Đạt đủ `X` điểm trong màn này | Hết chỗ đặt gạch | Khởi động, tự do sáng tạo |
+| `TIME_ATTACK` | **BEAT THE CLOCK** / **CHẠY ĐUA THỜI GIAN** | Đạt `X` điểm trong `Y` giây | Hết giờ hoặc hết chỗ | Gấp gáp, adrenaline cao |
+| `COMBO_STREAK` | **COMBO FEVER** / **CHUỖI COMBO** | Đạt chuỗi Combo `xX` liên tiếp | Hết chỗ đặt gạch | Đều tay, giữ nhịp ăn |
+| `BIG_BLAST` | **ONE BIG SHOT** / **MỘT PHÁT BÙNG NỔ** | Ghi `X+` điểm (hoặc ăn `3–4+` hàng) trong **1 nước duy nhất** | Hết chỗ đặt gạch | Xếp mồi, nổ 1 phát cực đã |
+| `LINE_HUNTER` | **LINE HUNTER** / **THỢ SĂN HÀNG** | Xóa đủ `X` hàng/cột trong tối đa `Y` lượt | Hết lượt hoặc hết chỗ | Chiến thuật, tính từng nước |
+| `CORE_BREAKER` | **CORE BREAKER** / **PHÁ LÕI VÀNG** *(Boss mỗi 3 màn)* | Phá sạch toàn bộ `X` **Gạch Lõi Vàng** trên bàn | Hết chỗ đặt gạch | Giải đố, cảm giác hạ Boss |
+| `DOUBLE_TROUBLE` | **DOUBLE TROUBLE** / **ĐÒN KÉP** | Thực hiện `X` pha ăn **≥ 2 hàng/cột cùng lúc** trong `Y` lượt | Hết lượt hoặc hết chỗ | Dàn trận lớn, ăn đôi/ăn ba |
+| `GOLD_RUSH` | **GOLD RUSH** / **SĂN GẠCH VÀNG** | Xóa đủ `X` ô **Gạch Vàng** rải sẵn trong `Y` lượt | Hết lượt hoặc hết chỗ | Nhắm mục tiêu, phối hợp Bom/Midas |
+| `CROSS_BLITZ` | **CROSS BLITZ** / **CHỮ THẬP** | Xóa đủ **cả `X` hàng ngang VÀ `X` cột dọc** trong cùng màn | Hết chỗ đặt gạch | Cân bằng cả 2 trục lưới |
+| `SURVIVAL_WAVE` | **SURVIVAL WAVE** / **ÁP LỰC SINH TỒN** | Xóa đủ `X` hàng khi cứ mỗi `2–3` lượt tự **rơi thêm gạch cản** | Hết chỗ đặt gạch | Sinh tồn áp lực cao |
 
 ---
 

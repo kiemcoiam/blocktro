@@ -29,8 +29,9 @@ function makeMove(overrides: Partial<ObjectiveMoveInput> = {}): ObjectiveMoveInp
 }
 
 describe('objectives.ts — Selection, Non-Repeating & Difficulty Scaling', () => {
-  it('defaults Stage 1 to SCORE_TARGET and triggers CORE_BREAKER on every 4th Boss Stage', () => {
+  it('defaults Stage 1 to SCORE_TARGET and triggers CORE_BREAKER on every 3rd Boss Stage', () => {
     const rng = createRng(20261225);
+    expect(BOSS_STAGE_INTERVAL).toBe(3);
     expect(selectObjectiveType(1, null, rng)).toBe('SCORE_TARGET');
     expect(selectObjectiveType(BOSS_STAGE_INTERVAL, 'LINE_HUNTER', rng)).toBe('CORE_BREAKER');
     expect(selectObjectiveType(BOSS_STAGE_INTERVAL * 2, 'BIG_BLAST', rng)).toBe('CORE_BREAKER');
@@ -171,7 +172,7 @@ describe('objectives.ts — Win & Fail Conditions for All 6 Objectives', () => {
     expect(getObjectiveFailReason(state, false)).toBe('NO_VALID_MOVES');
 
     // Win via single-move score
-    const scoreWin = evaluateObjectiveMove(state, makeMove({ stageScore: 1300, moveScore: 600, linesCleared: 2 }));
+    const scoreWin = evaluateObjectiveMove(state, makeMove({ stageScore: 1350, moveScore: cfg.target, linesCleared: 2 }));
     expect(scoreWin.completed).toBe(true);
     expect(scoreWin.current).toBe(cfg.target);
 
@@ -228,13 +229,17 @@ describe('objectives.ts — Win & Fail Conditions for All 6 Objectives', () => {
     expect(getObjectiveFailReason(state, false)).toBeNull();
   });
 
-  it('formats concise English HUD summaries for all 6 objective types', () => {
+  it('formats concise English HUD summaries for all 10 objective types', () => {
     expect(formatObjectiveSummary(createObjectiveState(createObjectiveConfig('SCORE_TARGET', 1)))).toContain('SCORE RUSH');
     const timeUrgent = advanceObjectiveTimer(createObjectiveState(createObjectiveConfig('TIME_ATTACK', 1)), 54.6).nextState;
     expect(formatObjectiveSummary(timeUrgent)).toContain('5.4s');
     expect(formatObjectiveSummary(createObjectiveState(createObjectiveConfig('COMBO_STREAK', 1)))).toContain('COMBO FEVER');
     expect(formatObjectiveSummary(createObjectiveState(createObjectiveConfig('BIG_BLAST', 1)))).toContain('OR 3L');
     expect(formatObjectiveSummary(createObjectiveState(createObjectiveConfig('LINE_HUNTER', 1)))).toContain('LEFT');
-    expect(formatObjectiveSummary(createObjectiveState(createObjectiveConfig('CORE_BREAKER', 4)))).toContain('CORES');
+    expect(formatObjectiveSummary(createObjectiveState(createObjectiveConfig('CORE_BREAKER', 3)))).toContain('CORES');
+    expect(formatObjectiveSummary(createObjectiveState(createObjectiveConfig('DOUBLE_TROUBLE', 2)))).toContain('×2L');
+    expect(formatObjectiveSummary(createObjectiveState(createObjectiveConfig('GOLD_RUSH', 2)))).toContain('★');
+    expect(formatObjectiveSummary(createObjectiveState(createObjectiveConfig('CROSS_BLITZ', 2)))).toContain('R0/');
+    expect(formatObjectiveSummary(createObjectiveState(createObjectiveConfig('SURVIVAL_WAVE', 2)))).toContain('DROP');
   });
 });

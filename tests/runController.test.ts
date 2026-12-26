@@ -108,10 +108,10 @@ describe('RunController — Full Lifecycle, Events & Multi-Stage Progression', (
       }
     }
 
-    // Stage 4 is Boss Stage CORE_BREAKER with spawned golden CORE tiles
-    expect(seenByStage[3]).toBe('CORE_BREAKER');
+    // Stage 3 is Boss Stage CORE_BREAKER with spawned golden CORE tiles (BOSS_STAGE_INTERVAL = 3)
+    expect(seenByStage[2]).toBe('CORE_BREAKER');
     const bossCtrl = new RunController({ seed: 20261225 });
-    for (let s = 1; s < 4; s += 1) {
+    for (let s = 1; s < 3; s += 1) {
       bossCtrl.debugWinStage();
       bossCtrl.advanceToNextStage();
     }

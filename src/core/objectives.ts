@@ -1,35 +1,26 @@
 import type {
   ObjectiveConfig,
-  ObjectiveModifiers,
   ObjectiveProgressState,
-  ObjectiveType,
   RunFailReason,
 } from '../shared/types';
-import type { Rng } from './rng';
 
-export const BOSS_STAGE_INTERVAL = 4;
-
-export const ALL_OBJECTIVE_TYPES: readonly ObjectiveType[] = [
-  'SCORE_TARGET', 'TIME_ATTACK', 'COMBO_STREAK', 'BIG_BLAST', 'LINE_HUNTER', 'CORE_BREAKER',
-];
-
-export const STANDARD_OBJECTIVE_TYPES: readonly ObjectiveType[] = [
-  'SCORE_TARGET', 'TIME_ATTACK', 'COMBO_STREAK', 'BIG_BLAST', 'LINE_HUNTER',
-];
-
-export const OBJECTIVE_TITLES: Readonly<Record<ObjectiveType, string>> = {
-  SCORE_TARGET: 'SCORE RUSH',
-  TIME_ATTACK: 'BEAT THE CLOCK',
-  COMBO_STREAK: 'COMBO FEVER',
-  BIG_BLAST: 'ONE BIG SHOT',
-  LINE_HUNTER: 'LINE HUNTER',
-  CORE_BREAKER: 'CORE BREAKER',
-};
+export {
+  ALL_OBJECTIVE_TYPES,
+  BOSS_STAGE_INTERVAL,
+  OBJECTIVE_TITLES,
+  STANDARD_OBJECTIVE_TYPES,
+  createObjectiveConfig,
+  isObjectiveType,
+  selectObjectiveType,
+} from './objectiveCatalog';
 
 export interface ObjectiveMoveInput {
   readonly stageScore: number;
   readonly moveScore: number;
   readonly linesCleared: number;
+  readonly clearedRowsCount?: number;
+  readonly clearedColsCount?: number;
+  readonly clearedGoldCount?: number;
   readonly comboCount: number;
   readonly maxComboInStage: number;
   readonly clearedCoreCount: number;
@@ -40,6 +31,7 @@ export interface ObjectiveExternalInput {
   readonly stageScore: number;
   readonly clearedCoreCount: number;
   readonly remainingCoreCount: number;
+  readonly clearedGoldCount?: number;
 }
 
 export interface TimerAdvanceResult {
@@ -47,97 +39,23 @@ export interface TimerAdvanceResult {
   readonly timedOut: boolean;
 }
 
-function assertStageNumber(stageNumber: number): void {
-  if (!Number.isInteger(stageNumber) || stageNumber < 1) {
-    throw new RangeError(`stageNumber must be a positive integer, got ${stageNumber}`);
-  }
-}
-
-function makeConfig(
-  type: ObjectiveType,
-  target: number,
-  extra: Partial<Pick<ObjectiveConfig, 'timeLimitSeconds' | 'moveLimit' | 'altLinesTarget' | 'coreCount'>> = {},
-): ObjectiveConfig {
-  return {
-    type,
-    title: OBJECTIVE_TITLES[type],
-    target,
-    timeLimitSeconds: extra.timeLimitSeconds ?? null,
-    moveLimit: extra.moveLimit ?? null,
-    altLinesTarget: extra.altLinesTarget ?? null,
-    coreCount: extra.coreCount ?? null,
-  };
-}
-
-export function isObjectiveType(value: unknown): value is ObjectiveType {
-  return typeof value === 'string' && (ALL_OBJECTIVE_TYPES as readonly string[]).includes(value);
-}
-
-/**
- * Deterministically selects the next stage objective.
- * - Stage 1 defaults to SCORE_TARGET unless previousType is already SCORE_TARGET.
- * - Every 4th stage (4, 8, 12, ...) is CORE_BREAKER Boss Stage unless previousType was CORE_BREAKER.
- * - Strictly guarantees selected !== previousType when forcedType is omitted.
- */
-export function selectObjectiveType(
-  stageNumber: number,
-  previousType: ObjectiveType | null,
-  rng: Rng,
-  forcedType?: ObjectiveType,
-): ObjectiveType {
-  assertStageNumber(stageNumber);
-  if (forcedType !== undefined) return forcedType;
-  if (stageNumber === 1 && previousType !== 'SCORE_TARGET') return 'SCORE_TARGET';
-  if (stageNumber % BOSS_STAGE_INTERVAL === 0 && previousType !== 'CORE_BREAKER') return 'CORE_BREAKER';
-  return rng.pick(STANDARD_OBJECTIVE_TYPES.filter((type) => type !== previousType));
-}
-
-export function createObjectiveConfig(
-  type: ObjectiveType,
-  stageNumber: number,
-  modifiers?: ObjectiveModifiers,
-): ObjectiveConfig {
-  assertStageNumber(stageNumber);
-  const s = stageNumber - 1;
-
-  switch (type) {
-    case 'SCORE_TARGET':
-      return makeConfig(type, 600 + s * 350);
-    case 'TIME_ATTACK': {
-      const baseTime = Math.max(40, 60 - Math.floor(s / 2) * 3);
-      return makeConfig(type, 500 + s * 250, {
-        timeLimitSeconds: baseTime + Math.max(0, modifiers?.extraTimeSeconds ?? 0),
-      });
-    }
-    case 'COMBO_STREAK':
-      return makeConfig(type, Math.min(7, 3 + Math.floor(s / 3)));
-    case 'BIG_BLAST':
-      return makeConfig(type, 450 + s * 150, { altLinesTarget: stageNumber >= 7 ? 4 : 3 });
-    case 'LINE_HUNTER': {
-      const target = 4 + Math.floor(s * 1.5);
-      const moveLimit = Math.max(target + 6, Math.round(target * 2.2) + 4) + Math.max(0, modifiers?.extraMoves ?? 0);
-      return makeConfig(type, target, { moveLimit });
-    }
-    case 'CORE_BREAKER': {
-      const coreCount = Math.min(8, 3 + Math.floor(s / 2));
-      return makeConfig(type, coreCount, { coreCount });
-    }
-  }
-}
-
 export function createObjectiveState(
   config: ObjectiveConfig,
-  actualCoreCount?: number,
+  actualSpecialCount?: number,
 ): ObjectiveProgressState {
-  const syncedConfig: ObjectiveConfig =
-    config.type === 'CORE_BREAKER' && actualCoreCount !== undefined
-      ? { ...config, target: actualCoreCount, coreCount: actualCoreCount }
-      : { ...config };
+  let syncedConfig: ObjectiveConfig = { ...config };
+  if (config.type === 'CORE_BREAKER' && actualSpecialCount !== undefined) {
+    syncedConfig = { ...config, target: actualSpecialCount, coreCount: actualSpecialCount };
+  } else if (config.type === 'GOLD_RUSH' && actualSpecialCount !== undefined) {
+    syncedConfig = { ...config, target: actualSpecialCount, goldSeedCount: actualSpecialCount };
+  }
 
   return {
     config: syncedConfig,
     current: 0,
-    completed: syncedConfig.type === 'CORE_BREAKER' && syncedConfig.target === 0,
+    completed:
+      (syncedConfig.type === 'CORE_BREAKER' || syncedConfig.type === 'GOLD_RUSH') &&
+      syncedConfig.target === 0,
     elapsedTimeSeconds: 0,
     remainingTimeSeconds: syncedConfig.timeLimitSeconds,
     movesUsed: 0,
@@ -145,6 +63,11 @@ export function createObjectiveState(
     bestSingleMoveScore: 0,
     linesClearedTotal: 0,
     coresBroken: 0,
+    multiClearsCount: 0,
+    goldClearedCount: 0,
+    rowsClearedCount: 0,
+    colsClearedCount: 0,
+    hazardMoveCounter: 0,
   };
 }
 
@@ -158,6 +81,10 @@ export function evaluateObjectiveMove(
   const bestSingleMoveScore = Math.max(state.bestSingleMoveScore, input.moveScore);
   const linesClearedTotal = state.linesClearedTotal + input.linesCleared;
   const coresBroken = state.coresBroken + input.clearedCoreCount;
+  const multiClearsCount = state.multiClearsCount + (input.linesCleared >= 2 ? 1 : 0);
+  const goldClearedCount = state.goldClearedCount + (input.clearedGoldCount ?? 0);
+  const rowsClearedCount = state.rowsClearedCount + (input.clearedRowsCount ?? 0);
+  const colsClearedCount = state.colsClearedCount + (input.clearedColsCount ?? 0);
 
   let current = state.current;
   let completed = state.completed;
@@ -179,6 +106,7 @@ export function evaluateObjectiveMove(
       break;
     }
     case 'LINE_HUNTER':
+    case 'SURVIVAL_WAVE':
       current = Math.min(config.target, linesClearedTotal);
       completed = completed || linesClearedTotal >= config.target;
       break;
@@ -186,9 +114,36 @@ export function evaluateObjectiveMove(
       current = Math.min(config.target, coresBroken);
       completed = completed || (config.target > 0 ? coresBroken >= config.target : input.remainingCoreCount === 0);
       break;
+    case 'DOUBLE_TROUBLE':
+      current = Math.min(config.target, multiClearsCount);
+      completed = completed || multiClearsCount >= config.target;
+      break;
+    case 'GOLD_RUSH':
+      current = Math.min(config.target, goldClearedCount);
+      completed = completed || goldClearedCount >= config.target;
+      break;
+    case 'CROSS_BLITZ': {
+      const axis = config.crossAxisTarget ?? Math.max(1, Math.floor(config.target / 2));
+      current = Math.min(axis, rowsClearedCount) + Math.min(axis, colsClearedCount);
+      completed = completed || (rowsClearedCount >= axis && colsClearedCount >= axis);
+      break;
+    }
   }
 
-  return { ...state, current, completed, movesUsed, remainingMoves, bestSingleMoveScore, linesClearedTotal, coresBroken };
+  return {
+    ...state,
+    current,
+    completed,
+    movesUsed,
+    remainingMoves,
+    bestSingleMoveScore,
+    linesClearedTotal,
+    coresBroken,
+    multiClearsCount,
+    goldClearedCount,
+    rowsClearedCount,
+    colsClearedCount,
+  };
 }
 
 /** Evaluates non-placement progress (e.g., Nova Blast breaking CORE or GOLD tiles) without consuming a move. */
@@ -198,6 +153,7 @@ export function evaluateObjectiveExternalProgress(
 ): ObjectiveProgressState {
   const { config } = state;
   const coresBroken = state.coresBroken + input.clearedCoreCount;
+  const goldClearedCount = state.goldClearedCount + (input.clearedGoldCount ?? 0);
   let current = state.current;
   let completed = state.completed;
 
@@ -207,25 +163,28 @@ export function evaluateObjectiveExternalProgress(
   } else if (config.type === 'CORE_BREAKER') {
     current = Math.min(config.target, coresBroken);
     completed = completed || (config.target > 0 ? coresBroken >= config.target : input.remainingCoreCount === 0);
+  } else if (config.type === 'GOLD_RUSH') {
+    current = Math.min(config.target, goldClearedCount);
+    completed = completed || goldClearedCount >= config.target;
   }
 
-  return { ...state, current, completed, coresBroken };
+  return { ...state, current, completed, coresBroken, goldClearedCount };
 }
 
-/** Immediately applies Chrono Chip bonus to an active TIME_ATTACK or LINE_HUNTER stage (e.g., Debug Grant). */
+/** Immediately applies Chrono Chip bonus to any active timed or move-limited stage. */
 export function applyObjectiveTimeWarpBonus(
   state: ObjectiveProgressState,
   extraTimeSeconds: number,
   extraMoves: number,
 ): ObjectiveProgressState {
-  if (state.config.type === 'TIME_ATTACK' && extraTimeSeconds > 0 && state.config.timeLimitSeconds !== null) {
+  if (state.config.timeLimitSeconds !== null && extraTimeSeconds > 0) {
     return {
       ...state,
       config: { ...state.config, timeLimitSeconds: state.config.timeLimitSeconds + extraTimeSeconds },
       remainingTimeSeconds: (state.remainingTimeSeconds ?? 0) + extraTimeSeconds,
     };
   }
-  if (state.config.type === 'LINE_HUNTER' && extraMoves > 0 && state.config.moveLimit !== null) {
+  if (state.config.moveLimit !== null && extraMoves > 0) {
     return {
       ...state,
       config: { ...state.config, moveLimit: state.config.moveLimit + extraMoves },
@@ -250,8 +209,8 @@ export function advanceObjectiveTimer(state: ObjectiveProgressState, dtSeconds: 
 /** Evaluates stage failure. Win ALWAYS takes priority over loss. */
 export function getObjectiveFailReason(state: ObjectiveProgressState, hasAnyValidMove: boolean): RunFailReason | null {
   if (state.completed) return null;
-  if (state.config.type === 'TIME_ATTACK' && (state.remainingTimeSeconds ?? 0) <= 0) return 'TIME_UP';
-  if (state.config.type === 'LINE_HUNTER' && (state.remainingMoves ?? 1) <= 0) return 'OUT_OF_MOVES';
+  if (state.config.timeLimitSeconds !== null && (state.remainingTimeSeconds ?? 0) <= 0) return 'TIME_UP';
+  if (state.config.moveLimit !== null && (state.remainingMoves ?? 1) <= 0) return 'OUT_OF_MOVES';
   return hasAnyValidMove ? null : 'NO_VALID_MOVES';
 }
 
@@ -272,5 +231,18 @@ export function formatObjectiveSummary(state: ObjectiveProgressState): string {
       return `${config.title}  ${current}/${config.target}L  •  ${state.remainingMoves ?? 0} LEFT`;
     case 'CORE_BREAKER':
       return `${config.title}  ${current}/${config.target} CORES`;
+    case 'DOUBLE_TROUBLE':
+      return `${config.title}  ${current}/${config.target} ×2L  •  ${state.remainingMoves ?? 0} LEFT`;
+    case 'GOLD_RUSH':
+      return `${config.title}  ${current}/${config.target} ★  •  ${state.remainingMoves ?? 0} LEFT`;
+    case 'CROSS_BLITZ': {
+      const axis = config.crossAxisTarget ?? Math.max(1, Math.floor(config.target / 2));
+      return `${config.title}  R${Math.min(axis, state.rowsClearedCount)}/${axis} • C${Math.min(axis, state.colsClearedCount)}/${axis}`;
+    }
+    case 'SURVIVAL_WAVE': {
+      const interval = config.hazardIntervalMoves ?? 3;
+      const inMoves = Math.max(1, interval - state.hazardMoveCounter);
+      return `${config.title}  ${current}/${config.target}L  •  DROP ${inMoves}`;
+    }
   }
 }
