@@ -19,6 +19,7 @@ import { createGameOverlays } from '../ui/overlays';
 import { BackgroundView } from './backgroundView';
 import { BoardView } from './boardView';
 import { BombController } from './bombController';
+import { HitStopController } from './brickPhysics';
 import { createCrtFilterController } from './crtFilter';
 import { DragController, type DragHost } from './dragController';
 import { FxPool } from './fxPool';
@@ -60,8 +61,9 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   const atlasCache = createTileAtlasCache(app.renderer, { resolution: cappedResolution });
   const initialAtlas = atlasCache.getAtlas(activeThemeId);
   const backgroundView = new BackgroundView(app.renderer, activeTheme, cappedResolution);
-  const boardView = new BoardView(initialAtlas); const trayView = new TrayView(initialAtlas);
   const eventBus = createDomainEventBus(); const runController = new RunController({ seed: INITIAL_SEED, eventBus });
+  const boardView = new BoardView(initialAtlas, eventBus); const trayView = new TrayView(initialAtlas);
+  const hitStop = new HitStopController(); const unbindHitStop = hitStop.bindEvents(eventBus);
 
   let debugBridge: DebugBridgeHandle | null = null;
   let screen: UiScreen = 'TITLE'; let pauseFromTitle = false; let stageIntroActive = false;
@@ -147,7 +149,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     syncPhaseOverlays(); syncPlayability(); syncHud(hintOverride, hintColor); debugBridge?.overlay.refreshNow();
   };
   const startNewRun = (seedInput?: number | string, skipIntro = false): void => {
-    closeTransient(); overlays.hideModal(); buffPicker.hide(); fxPool.reset(); crtController.resetFlash();
+    closeTransient(); overlays.hideModal(); buffPicker.hide(); fxPool.reset(); crtController.resetFlash(); boardView.resetPhysics(); hitStop.reset();
     bestBeforeRun = storage.getBestScore();
     runController.startRun(typeof seedInput === 'string' ? resolveRunSeed(seedInput, nextAutoSeed) : (seedInput ?? nextAutoSeed()));
     lastStageThemeKey = ''; debugBridge?.onReset(runController.getState().seed);
@@ -267,11 +269,12 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   };
   const onTick = (ticker: Ticker): void => {
     const dt = Math.min(0.05, ticker.deltaMS * 0.001);
-    backgroundView.update(dt); hudView.update(dt); boardView.update(dt); trayView.update(dt);
-    dragController.update(dt); skillBarView.update(dt); fxPool.update(dt); crtController.update(dt);
+    const worldDt = hitStop.consume(dt);
+    backgroundView.update(worldDt); hudView.update(dt); boardView.update(worldDt); trayView.update(worldDt);
+    dragController.update(dt); skillBarView.update(dt); fxPool.update(worldDt); crtController.update(worldDt);
     const prevRem = runController.getRemainingTimeSeconds();
-    if (prevRem !== null && shouldTickStageTimer(screen, stageIntroActive, runController.getPhase())) {
-      if (runController.tickTimer(dt)) enterRunOver();
+    if (prevRem !== null && worldDt > 0 && shouldTickStageTimer(screen, stageIntroActive, runController.getPhase())) {
+      if (runController.tickTimer(worldDt)) enterRunOver();
       else if (timerBucket(prevRem) !== timerBucket(runController.getRemainingTimeSeconds() ?? 0)) syncHud();
     }
     debugBridge?.overlay.tick(ticker.deltaMS);
@@ -287,7 +290,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     app.ticker.remove(onTick); window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('resize', handleResize); window.removeEventListener('orientationchange', handleResize);
     window.visualViewport?.removeEventListener('resize', handleResize);
-    overlays.destroy(); buffPicker.destroy(); bombController.destroy(); skillBarView.destroy();
+    overlays.destroy(); buffPicker.destroy(); bombController.destroy(); skillBarView.destroy(); unbindHitStop();
     hudView.destroy(); debugBridge?.destroy(); safeProbe.remove(); crtController.destroy(); fxPool.destroy();
     dragController.destroy(); boardView.destroy(); trayView.destroy(); backgroundView.destroy(); atlasCache.destroy();
     app.destroy({ removeView: true }, { children: true });

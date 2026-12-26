@@ -3,6 +3,7 @@ import { getPieceById } from '../core/pieces';
 import type { ClearPreview, PieceDefinition, PieceInstance } from '../shared/types';
 import type { TileTextureAtlas } from '../themes/tileTextures';
 import type { BoardView } from './boardView';
+import { DragPhysics } from './brickPhysics';
 import { TOUCH_OFFSET_Y, easeOutCubic, findSnapOrigin, findTraySlotForPickup, getTouchOffsetY } from './dragMath';
 import type { PortraitLayout } from './layout';
 import type { TrayView } from './trayView';
@@ -10,9 +11,6 @@ import type { TrayView } from './trayView';
 const MAX_PIECE_CELLS = 9;
 const LIFT_DURATION = 0.075;
 const RETURN_DURATION = 0.16;
-const SHADOW_OFFSET_X = 4;
-const SHADOW_OFFSET_Y = 8;
-const SHADOW_ALPHA = 0.34;
 const DRAG_PIECE_ALPHA = 0.94;
 
 type DragMode = 'idle' | 'dragging' | 'returning';
@@ -36,7 +34,7 @@ export interface DragControllerOptions {
 /**
  * Zero-GC touch & pointer drag controller for BLOCKTRO.
  * Pre-allocates 9 shadow + 9 tile sprites sharing the RenderTexture Atlas,
- * applies +115px touch lift, drives dirty-checked Ghost + Clear-Line Preview, and snaps cleanly.
+ * applies touch lift, spring inertia tilt + lift-depth drop shadow, Ghost + Clear-Line Preview, and magnetic snap.
  */
 export class DragController {
   readonly container = new Container({ label: 'DragLayer', eventMode: 'none' });
@@ -47,8 +45,10 @@ export class DragController {
   private readonly host: DragHost;
   private readonly touchOffsetY: number;
   private readonly pieceRoot = new Container({ label: 'DraggedPieceRoot', visible: false });
+  private readonly shadowLayer = new Container({ label: 'DragShadowLayer' });
   private readonly shadowSprites = new Array<Sprite>(MAX_PIECE_CELLS);
   private readonly tileSprites = new Array<Sprite>(MAX_PIECE_CELLS);
+  private readonly physics = new DragPhysics();
   private readonly anchorScratch = { x: 0, y: 0 };
   private readonly eventAbort = new AbortController();
 
@@ -62,24 +62,18 @@ export class DragController {
   private animElapsed = 0; private snapRow = -1; private snapCol = -1;
 
   constructor(options: DragControllerOptions) {
-    this.canvas = options.canvas;
-    this.atlas = options.atlas;
-    this.boardView = options.boardView;
-    this.trayView = options.trayView;
-    this.host = options.host;
+    this.canvas = options.canvas; this.atlas = options.atlas; this.boardView = options.boardView;
+    this.trayView = options.trayView; this.host = options.host;
     this.touchOffsetY = options.touchOffsetY ?? TOUCH_OFFSET_Y;
 
-    const shadowLayer = new Container({ label: 'DragShadowLayer' });
     const tileLayer = new Container({ label: 'DragTileLayer' });
     for (let i = 0; i < MAX_PIECE_CELLS; i += 1) {
-      const shadow = new Sprite({ texture: this.atlas.empty, tint: 0x000000, alpha: SHADOW_ALPHA, visible: false });
+      const shadow = new Sprite({ texture: this.atlas.empty, tint: 0x000000, alpha: 1, visible: false });
       const tile = new Sprite({ texture: this.atlas.empty, alpha: DRAG_PIECE_ALPHA, visible: false });
-      this.shadowSprites[i] = shadow;
-      this.tileSprites[i] = tile;
-      shadowLayer.addChild(shadow);
-      tileLayer.addChild(tile);
+      this.shadowSprites[i] = shadow; this.tileSprites[i] = tile;
+      this.shadowLayer.addChild(shadow); tileLayer.addChild(tile);
     }
-    this.pieceRoot.addChild(shadowLayer, tileLayer);
+    this.pieceRoot.addChild(this.shadowLayer, tileLayer);
     this.container.addChild(this.pieceRoot);
 
     const signal = this.eventAbort.signal;
@@ -100,43 +94,43 @@ export class DragController {
     this.atlas = atlas;
     if (this.activePiece && this.activeDef && this.layout) {
       this.bindPieceSprites(this.activePiece, this.activeDef, this.layout);
-    } else {
-      for (let i = 0; i < MAX_PIECE_CELLS; i += 1) {
-        this.shadowSprites[i]!.texture = atlas.empty;
-        this.tileSprites[i]!.texture = atlas.empty;
-      }
+      return;
+    }
+    for (let i = 0; i < MAX_PIECE_CELLS; i += 1) {
+      this.shadowSprites[i]!.texture = atlas.empty;
+      this.tileSprites[i]!.texture = atlas.empty;
     }
   }
 
-  isDragging(): boolean {
-    return this.mode === 'dragging';
-  }
+  isDragging(): boolean { return this.mode === 'dragging'; }
 
   cancelActiveDrag(): void {
     if (this.mode === 'idle') return;
     const slotToRestore = this.activeSlotIndex;
-    this.releaseCapture();
-    this.boardView.clearPreview();
-    this.resetState();
+    this.releaseCapture(); this.boardView.clearPreview(); this.resetState();
     if (slotToRestore >= 0) this.trayView.setSlotDragged(slotToRestore, false);
   }
 
   update(dtSeconds: number): void {
     if (this.mode === 'idle' || !this.layout) return;
 
-    const duration = this.mode === 'dragging' ? LIFT_DURATION : RETURN_DURATION;
+    const isDragging = this.mode === 'dragging';
+    const duration = isDragging ? LIFT_DURATION : RETURN_DURATION;
     this.animElapsed = Math.min(duration, this.animElapsed + dtSeconds);
     const progress = this.animElapsed / duration;
     const t = easeOutCubic(progress);
-    const endScale = this.mode === 'dragging' ? 1 : this.layout.trayCellSize / this.layout.cellSize;
+    const endScale = isDragging ? 1 : this.layout.trayCellSize / this.layout.cellSize;
 
     this.currentX = this.startX + (this.targetX - this.startX) * t;
     this.currentY = this.startY + (this.targetY - this.startY) * t;
     this.currentScale = this.startScale + (endScale - this.startScale) * t;
+    this.physics.update(dtSeconds, this.currentX, this.currentY, isDragging ? t : 1 - t, !isDragging);
+
     this.pieceRoot.position.set(this.currentX, this.currentY);
     this.pieceRoot.scale.set(this.currentScale);
+    this.applyPhysicsVisuals();
 
-    if (this.mode === 'returning' && progress >= 1) {
+    if (!isDragging && progress >= 1) {
       const slotToRestore = this.activeSlotIndex;
       this.resetState();
       if (slotToRestore >= 0) this.trayView.setSlotDragged(slotToRestore, false);
@@ -144,8 +138,7 @@ export class DragController {
   }
 
   destroy(): void {
-    this.cancelActiveDrag();
-    this.eventAbort.abort();
+    this.cancelActiveDrag(); this.eventAbort.abort();
     this.container.destroy({ children: true });
   }
 
@@ -154,8 +147,7 @@ export class DragController {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
 
     const rect = this.canvas.getBoundingClientRect();
-    const x = event.clientX - rect.left;
-    const y = event.clientY - rect.top;
+    const x = event.clientX - rect.left; const y = event.clientY - rect.top;
     const slotIndex = findTraySlotForPickup(this.layout, x, y, this.hasPieceAt);
     const piece = slotIndex >= 0 ? this.host.getPiece(slotIndex) : null;
     if (!piece) return;
@@ -174,19 +166,16 @@ export class DragController {
     this.startX = this.currentX = slotCenter ? slotCenter.x : x;
     this.startY = this.currentY = slotCenter ? slotCenter.y : y;
     this.startScale = this.currentScale = this.layout.trayCellSize / this.layout.cellSize;
-    this.activePointerId = event.pointerId;
-    this.activePointerType = event.pointerType || 'mouse';
-    this.activeSlotIndex = slotIndex;
-    this.activePiece = piece;
-    this.activeDef = def;
-    this.animElapsed = 0;
-    this.snapRow = this.snapCol = -1;
-    this.mode = 'dragging';
+    this.activePointerId = event.pointerId; this.activePointerType = event.pointerType || 'mouse';
+    this.activeSlotIndex = slotIndex; this.activePiece = piece; this.activeDef = def;
+    this.animElapsed = 0; this.snapRow = this.snapCol = -1; this.mode = 'dragging';
 
+    this.physics.beginDrag(this.currentX, this.currentY, def.cellCount);
     this.updateTarget(event.clientX, event.clientY, rect);
     this.bindPieceSprites(piece, def, this.layout);
     this.pieceRoot.position.set(this.currentX, this.currentY);
     this.pieceRoot.scale.set(this.currentScale);
+    this.applyPhysicsVisuals();
     this.pieceRoot.visible = true;
     this.trayView.setSlotDragged(slotIndex, true);
     this.refreshSnapPreview();
@@ -208,9 +197,7 @@ export class DragController {
 
     if (this.snapRow >= 0 && this.snapCol >= 0) {
       if (this.host.onCommitPlacement(this.activeSlotIndex, this.snapRow, this.snapCol)) {
-        this.boardView.clearPreview();
-        this.resetState();
-        return;
+        this.boardView.clearPreview(); this.resetState(); return;
       }
     }
     this.startReturnAnimation();
@@ -218,8 +205,7 @@ export class DragController {
 
   private readonly onPointerCancel = (event: PointerEvent): void => {
     if (this.mode !== 'dragging' || event.pointerId !== this.activePointerId) return;
-    this.releaseCapture();
-    this.startReturnAnimation();
+    this.releaseCapture(); this.startReturnAnimation();
   };
 
   private readonly onWindowBlur = (): void => this.cancelActiveDrag();
@@ -234,52 +220,39 @@ export class DragController {
 
   private refreshSnapPreview(): void {
     if (!this.layout || !this.activePiece || !this.activeDef) return;
-    this.anchorScratch.x = this.targetX;
-    this.anchorScratch.y = this.targetY;
+    this.anchorScratch.x = this.targetX; this.anchorScratch.y = this.targetY;
 
     const snap = findSnapOrigin(this.anchorScratch, this.activeDef, this.layout, this.canPlaceActiveDef);
-    const nextRow = snap ? snap.row : -1;
-    const nextCol = snap ? snap.col : -1;
+    const nextRow = snap ? snap.row : -1; const nextCol = snap ? snap.col : -1;
     if (nextRow === this.snapRow && nextCol === this.snapCol) return;
 
-    this.snapRow = nextRow;
-    this.snapCol = nextCol;
+    this.snapRow = nextRow; this.snapCol = nextCol;
     if (nextRow < 0 || nextCol < 0) { this.boardView.clearPreview(); return; }
     const preview = this.host.previewPlacement(this.activeDef, nextRow, nextCol);
     this.boardView.setGhostPreview(this.activeDef, nextRow, nextCol, this.activePiece.colorId, preview);
   }
 
   private startReturnAnimation(): void {
-    this.boardView.clearPreview();
-    this.snapRow = this.snapCol = -1;
+    this.boardView.clearPreview(); this.snapRow = this.snapCol = -1;
     const slotCenter = this.trayView.getSlotCenter(this.activeSlotIndex);
     if (!slotCenter || !this.layout) { this.cancelActiveDrag(); return; }
-    this.mode = 'returning';
-    this.activePointerId = -1;
-    this.startX = this.currentX;
-    this.startY = this.currentY;
-    this.startScale = this.currentScale;
-    this.targetX = slotCenter.x;
-    this.targetY = slotCenter.y;
-    this.animElapsed = 0;
+    this.mode = 'returning'; this.activePointerId = -1;
+    this.startX = this.currentX; this.startY = this.currentY; this.startScale = this.currentScale;
+    this.targetX = slotCenter.x; this.targetY = slotCenter.y; this.animElapsed = 0;
   }
 
   private bindPieceSprites(piece: PieceInstance, def: PieceDefinition, layout: PortraitLayout): void {
     const cellSize = layout.cellSize;
-    const halfW = (def.width * cellSize) / 2;
-    const halfH = (def.height * cellSize) / 2;
+    const halfW = (def.width * cellSize) / 2; const halfH = (def.height * cellSize) / 2;
     const texture = this.atlas.colors[piece.colorId];
 
     for (let i = 0; i < MAX_PIECE_CELLS; i += 1) {
-      const shadow = this.shadowSprites[i]!;
-      const tile = this.tileSprites[i]!;
+      const shadow = this.shadowSprites[i]!; const tile = this.tileSprites[i]!;
       if (i < def.cells.length) {
         const cell = def.cells[i]!;
-        const lx = cell.col * cellSize - halfW;
-        const ly = cell.row * cellSize - halfH;
+        const lx = cell.col * cellSize - halfW; const ly = cell.row * cellSize - halfH;
         shadow.texture = tile.texture = texture;
-        shadow.position.set(lx + SHADOW_OFFSET_X, ly + SHADOW_OFFSET_Y);
-        tile.position.set(lx, ly);
+        shadow.position.set(lx, ly); tile.position.set(lx, ly);
         shadow.width = shadow.height = tile.width = tile.height = cellSize;
         shadow.visible = tile.visible = true;
       } else {
@@ -287,6 +260,13 @@ export class DragController {
         shadow.visible = tile.visible = false;
       }
     }
+  }
+
+  private applyPhysicsVisuals(): void {
+    this.pieceRoot.rotation = this.physics.tiltRad;
+    this.shadowLayer.position.set(this.physics.shadowOffsetX, this.physics.shadowOffsetY);
+    this.shadowLayer.scale.set(this.physics.shadowScale);
+    this.shadowLayer.alpha = this.physics.shadowAlpha;
   }
 
   private releaseCapture(): void {
@@ -301,5 +281,7 @@ export class DragController {
     this.activePointerId = this.activeSlotIndex = this.snapRow = this.snapCol = -1;
     this.activePiece = this.activeDef = null;
     this.pieceRoot.visible = false;
+    this.physics.reset();
+    this.applyPhysicsVisuals();
   }
 }
