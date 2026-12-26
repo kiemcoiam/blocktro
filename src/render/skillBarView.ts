@@ -76,17 +76,17 @@ export class SkillBarView {
     this.callbacks = callbacks;
 
     for (let i = 0; i < MAX_BADGES; i += 1) {
-      const badge = createPill(9);
+      const badge = createPill(10.5);
       this.badges.push(badge);
       this.container.addChild(badge.root);
     }
 
-    this.rerollBtn = createPill(10);
+    this.rerollBtn = createPill(12.5);
     this.rerollBtn.root.eventMode = 'static';
     this.rerollBtn.root.cursor = 'pointer';
     this.rerollBtn.root.on('pointertap', this.handleRerollTap);
 
-    this.bombBtn = createPill(10);
+    this.bombBtn = createPill(12.5);
     this.bombBtn.root.eventMode = 'static';
     this.bombBtn.root.cursor = 'pointer';
     this.bombBtn.root.on('pointertap', this.handleBombTap);
@@ -186,13 +186,13 @@ export class SkillBarView {
   private redrawBadges(layout: PortraitLayout, buffs: BuffSnapshot): void {
     const count = Math.min(buffs.stacks.length, MAX_BADGES);
     const { hudRect } = layout;
-    const availW = Math.max(40, hudRect.width - 20 - HUD_RIGHT_CONTROLS_RESERVE);
+    const availW = Math.max(40, hudRect.width - 18 - HUD_RIGHT_CONTROLS_RESERVE);
     const gap = 5;
-    const pillW = count > 0 ? Math.min(58, Math.floor((availW - gap * (count - 1)) / count)) : 52;
-    const pillH = 16;
+    const pillW = count > 0 ? Math.min(68, Math.floor((availW - gap * (count - 1)) / count)) : 60;
+    const pillH = hudRect.height >= 110 ? 20 : 17;
     const totalW = count > 0 ? count * pillW + (count - 1) * gap : 0;
     const startX = hudRect.x + Math.floor((hudRect.width - totalW) / 2);
-    const y = hudRect.y + hudRect.height - pillH - 4;
+    const y = hudRect.y + hudRect.height - pillH - 3;
 
     for (let i = 0; i < MAX_BADGES; i += 1) {
       const node = this.badges[i]!;
@@ -208,22 +208,22 @@ export class SkillBarView {
       node.root.visible = true;
       node.bg
         .clear()
-        .roundRect(0, 0, pillW, pillH, 4)
-        .fill({ color: this.ui.hudBannerBg, alpha: 0.94 })
-        .stroke({ width: 1.2, color: def.accentColor, alpha: 0.9 });
+        .roundRect(0, 0, pillW, pillH, 5)
+        .fill({ color: this.ui.hudBannerBg, alpha: 0.96 })
+        .stroke({ width: 1.4, color: def.accentColor, alpha: 0.95 });
       node.label.text = `${buffText.shortTag}×${stack.level}`;
       node.label.style.fill = def.accentColor;
       node.label.position.set(pillW / 2, pillH / 2);
-      fitWidth(node.label, Math.max(24, pillW - 6));
+      fitWidth(node.label, Math.max(28, pillW - 6));
     }
   }
 
   private redrawSkillButtons(layout: PortraitLayout, buffs: BuffSnapshot): void {
     const { skillBarRect } = layout;
-    const barVisible = skillBarRect.height >= 16;
+    const barVisible = skillBarRect.height >= 20;
     const playing = this.lastPhase === 'PLAYING';
-    const btnH = Math.max(18, skillBarRect.height);
-    const btnW = Math.min(104, Math.floor((skillBarRect.width - 12) / 2.6));
+    const btnH = Math.max(26, skillBarRect.height);
+    const btnW = Math.min(154, Math.floor((skillBarRect.width - 10) / 2));
 
     const hasReroll = this.getOwnedLevel('REROLL_TRAY') > 0 || buffs.rerollCharges > 0;
     if (barVisible && hasReroll) {
@@ -278,15 +278,16 @@ export class SkillBarView {
     node.root.position.set(x, y);
     node.root.visible = true;
     node.root.alpha = alpha;
-    node.root.hitArea = new Rectangle(-4, -5, w + 8, h + 10);
+    node.root.hitArea = new Rectangle(-6, -6, w + 12, h + 12);
     node.bg
       .clear()
-      .roundRect(0, 0, w, h, 6)
-      .fill({ color: highlighted ? 0x2c1130 : this.ui.hudBannerBg, alpha: 0.96 })
-      .stroke({ width: highlighted ? 2 : 1.3, color: accent, alpha: 0.95 });
+      .roundRect(0, 0, w, h, 8)
+      .fill({ color: highlighted ? 0x35123a : this.ui.hudBannerBg, alpha: 0.97 })
+      .stroke({ width: highlighted ? 2.4 : 1.7, color: accent, alpha: 0.98 });
+    node.bg.roundRect(3, 2, Math.max(8, w - 6), Math.max(4, Math.floor(h * 0.28)), 4).fill({ color: accent, alpha: highlighted ? 0.22 : 0.12 });
     node.label.text = text;
     node.label.style.fill = highlighted ? this.ui.accentGold : accent;
     node.label.position.set(w / 2, h / 2);
-    fitWidth(node.label, Math.max(36, w - 10));
+    fitWidth(node.label, Math.max(48, w - 12));
   }
 }

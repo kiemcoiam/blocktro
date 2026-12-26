@@ -1,33 +1,19 @@
 import { Application, Container, type Ticker } from 'pixi.js';
-import { BgmController } from '../audio/bgm';
-import { SfxController } from '../audio/sfx';
-import { SynthEngine } from '../audio/synthEngine';
-import { VoiceAnnouncer } from '../audio/voiceAnnouncer';
-import { getRewardCardMeta } from '../core/buffs';
-import { getPieceById } from '../core/pieces';
-import { RunController } from '../core/runController';
+import { BgmController } from '../audio/bgm'; import { SfxController } from '../audio/sfx'; import { SynthEngine } from '../audio/synthEngine'; import { VoiceAnnouncer } from '../audio/voiceAnnouncer';
+import { getRewardCardMeta } from '../core/buffs'; import { getPieceById } from '../core/pieces'; import { RunController } from '../core/runController';
 import type { DebugBridgeHandle } from '../debug/debugBridge';
-import { createHapticsController } from '../platform/haptics';
-import { createStorageService, type AppSettings } from '../platform/storage';
-import { createDomainEventBus } from '../shared/eventBus';
-import { formatBombBlastHint, formatHazardDropHint, formatRewardAcquiredHint, getUiStrings, type Language } from '../shared/i18n';
+import { createHapticsController } from '../platform/haptics'; import { createStorageService, type AppSettings } from '../platform/storage';
+import { createDomainEventBus } from '../shared/eventBus'; import { formatBombBlastHint, formatHazardDropHint, formatRewardAcquiredHint, getUiStrings, type Language } from '../shared/i18n';
 import { TRAY_SIZE, type DifficultyMode, type ThemeId } from '../shared/types';
 import { DEFAULT_THEME_ID, getNextThemeId, getThemeDefinition, selectStageTheme, type ThemeDefinition } from '../themes/themeRegistry';
 import { createTileAtlasCache } from '../themes/tileTextures';
 import { createBuffPickerOverlay } from '../ui/buffPickerOverlay';
 import { buildHudViewModel, buildRunOverModel, buildStageIntroModel, canInteractWithBoard, formatMoveHint, isNewBestScore, isNewBestStage, resolveRunSeed, shouldTickStageTimer, type HudTone, type UiScreen } from '../ui/hudModel';
-import { HudView, hudToneToColor } from '../ui/hudView';
-import { createGameOverlays } from '../ui/overlays';
-import { BackgroundView } from './backgroundView';
-import { BoardView } from './boardView';
-import { BombController } from './bombController';
-import { HitStopController } from './brickPhysics';
-import { createCrtFilterController } from './crtFilter';
-import { DragController, type DragHost } from './dragController';
-import { FxPool } from './fxPool';
-import { clampResolution, computePortraitLayout, type PortraitLayout, type SafeAreaInsets } from './layout';
-import { SkillBarView } from './skillBarView';
-import { TrayView } from './trayView';
+import { HudView, hudToneToColor } from '../ui/hudView'; import { createGameOverlays } from '../ui/overlays';
+import { BackgroundView } from './backgroundView'; import { BoardView } from './boardView'; import { BombController } from './bombController';
+import { HitStopController } from './brickPhysics'; import { createCrtFilterController } from './crtFilter'; import { DragController, type DragHost } from './dragController';
+import { FxPool } from './fxPool'; import { clampResolution, computePortraitLayout, type PortraitLayout, type SafeAreaInsets } from './layout';
+import { SkillBarView } from './skillBarView'; import { StageClearSequence } from './stageClearSequence'; import { TrayView } from './trayView';
 
 const INITIAL_SEED = 20261225;
 const DEBUG_ENABLED = import.meta.env.VITE_ENABLE_DEBUG !== 'false' && import.meta.env.VITE_ENABLE_DEBUG !== '0' && (import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEBUG === 'true' || import.meta.env.VITE_ENABLE_DEBUG === '1');
@@ -60,10 +46,11 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   const hitStop = new HitStopController(); const unbindHitStop = hitStop.bindEvents(eventBus);
   const initCfg = storage.getSettings();
   const synthEngine = new SynthEngine({ sfxMuted: initCfg.sfxMuted, bgmMuted: initCfg.bgmMuted });
-  const sfx = new SfxController(synthEngine, activeThemeId); const unbindSfx = sfx.bindEvents(eventBus);
+  const sfx = new SfxController(synthEngine, activeThemeId); const unbindSfx = sfx.bindEvents(eventBus, true);
   const bgm = new BgmController(synthEngine, activeThemeId);
-  const voiceAnnouncer = new VoiceAnnouncer({ engine: synthEngine, language: initCfg.language, muted: initCfg.voiceMuted }); const unbindVoice = voiceAnnouncer.bindEvents(eventBus);
+  const voiceAnnouncer = new VoiceAnnouncer({ engine: synthEngine, language: initCfg.language, muted: initCfg.voiceMuted, deferStageClearVoice: true }); const unbindVoice = voiceAnnouncer.bindEvents(eventBus);
   const haptics = createHapticsController(); const unbindHaptics = haptics.bindEvents(eventBus);
+  const stageClearSeq = new StageClearSequence();
 
   let debugBridge: DebugBridgeHandle | null = null;
   let screen: UiScreen = 'TITLE'; let pauseFromTitle = false; let stageIntroActive = false;
@@ -80,12 +67,12 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   const fxPool = new FxPool({
     renderer: app.renderer, eventBus, theme: activeTheme, language: activeLang, shakeTarget: root, resolution: cappedResolution,
     getCellValue: (row, col) => boardView.getRenderedCell(row, col), onChromaticFlash: (amp) => crtController.triggerFlash(amp),
-    onScoreOrbLand: (pts, tier) => { hudView.absorbScorePulse(pts, tier); sfx.playScoreTick(tier); },
+    onScoreOrbLand: (pts, tier) => { hudView.absorbScorePulse(pts, tier); sfx.playScoreTick(tier); }, deferStageClearFx: true,
   });
   const cancelInteractions = (): void => { dragController.cancelActiveDrag(); bombController.setArmed(false); };
   const canDragPlay = (): boolean => runController.getPhase() === 'PLAYING' && canInteractWithBoard(screen, stageIntroActive, bombController.isArmed());
   const showStageIntro = (): void => { stageIntroActive = true; overlays.showStageIntro(buildStageIntroModel(runController.getState(), activeTheme, activeLang, lastStageBoardStats)); };
-  const closeTransient = (): void => { cancelInteractions(); overlays.dismissStageIntro(); stageIntroActive = false; };
+  const closeTransient = (): void => { stageClearSeq.reset(); cancelInteractions(); overlays.dismissStageIntro(); stageIntroActive = false; };
 
   const applyTheme = (themeId: ThemeId, animateTransition = true): void => {
     activeThemeId = themeId; activeTheme = getThemeDefinition(themeId);
@@ -140,16 +127,15 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     overlays.showRunOver(buildRunOverModel(st, storage.getBestScore(st.difficulty), isNewBestScore(st.runScore, bestBeforeRun), activeLang, storage.getBestStage(st.difficulty), isNewBestStage(st.stageNumber, bestStageBeforeRun)));
     syncPlayability(); syncHud(); debugBridge?.overlay.refreshNow();
   };
-  const syncPhaseOverlays = (): void => {
+  const openBuffPickerNow = (): void => {
+    const st = runController.getState(); if (st.phase !== 'STAGE_CLEARED') return;
+    overlays.dismissStageIntro(); stageIntroActive = false; overlays.hideModal(); screen = 'BUFF_PICKER';
+    if (st.buffs.pendingOffers.length > 0 && !buffPicker.isVisible()) buffPicker.show({ stageNumber: st.stageNumber, stageBonus: st.lastStageBonus, offers: st.buffs.pendingOffers, ownedStacks: st.buffs.stacks, language: activeLang });
+  };
+  const syncPhaseOverlays = (hasMoveCombo = false): void => {
     const st = runController.getState();
-    if (st.phase === 'STAGE_CLEARED') {
-      storage.recordRunProgress(st.runScore, st.stageNumber, st.difficulty); overlays.dismissStageIntro(); stageIntroActive = false; overlays.hideModal(); screen = 'BUFF_PICKER';
-      if (st.buffs.pendingOffers.length > 0 && !buffPicker.isVisible()) {
-        buffPicker.show({ stageNumber: st.stageNumber, stageBonus: st.lastStageBonus, offers: st.buffs.pendingOffers, ownedStacks: st.buffs.stacks, language: activeLang });
-      }
-      return;
-    }
-    if (buffPicker.isVisible()) buffPicker.hide();
+    if (st.phase === 'STAGE_CLEARED') { storage.recordRunProgress(st.runScore, st.stageNumber, st.difficulty); if (!buffPicker.isVisible() && !stageClearSeq.isActive()) stageClearSeq.begin(hasMoveCombo); return; }
+    stageClearSeq.reset(); if (buffPicker.isVisible()) buffPicker.hide();
     if (st.phase === 'RUN_OVER') { if (screen !== 'RUN_OVER') enterRunOver(); return; }
     if (screen === 'BUFF_PICKER' || screen === 'RUN_OVER') { overlays.hideModal(); screen = 'PLAYING'; }
   };
@@ -169,6 +155,8 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
 
   let trayRefilledThisMove = false; let goldSpawnedThisMove = false; let hazardDroppedThisMove = 0; let shieldSavedThisMove = false;
   eventBus.on('STAGE_STARTED', (e) => { lastStageBoardStats = { obstacleCount: e.obstacleCount ?? 0, goldCount: e.goldCount ?? 0 }; });
+  eventBus.on('STAGE_CLEARED', (e) => stageClearSeq.captureStageCleared(e));
+  eventBus.on('SCORE_GAINED', (e) => stageClearSeq.captureStageBonus(e));
   eventBus.on('TRAY_REFILLED', () => { trayRefilledThisMove = true; });
   eventBus.on('GOLD_TILES_SPAWNED', () => { goldSpawnedThisMove = true; });
   eventBus.on('HAZARD_TILES_SPAWNED', ({ cells }) => { hazardDroppedThisMove = cells.length; });
@@ -229,7 +217,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
       debugBridge?.recordPlacement(slotIndex, originRow, originCol);
       boardView.syncBoard(runController.getBoard());
       if (trayRefilledThisMove) trayView.setTray(runController.getState().tray, true); else trayView.clearSlot(slotIndex);
-      syncPhaseOverlays(); syncPlayability();
+      syncPhaseOverlays(true); syncPlayability();
       if (hazardDroppedThisMove > 0) { sfx.playInvalid(); haptics.invalid(); }
       const hint = runController.getPhase() !== 'PLAYING' ? null : shieldSavedThisMove
         ? { text: getUiStrings(activeLang).hintShieldSaved, tone: 'gold' as HudTone }
@@ -274,6 +262,13 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   };
   const onTick = (ticker: Ticker): void => {
     const dt = Math.min(0.05, ticker.deltaMS * 0.001); const worldDt = hitStop.consume(dt);
+    stageClearSeq.update(dt, {
+      onCelebrate: (clearEv, bonusEv) => {
+        fxPool.triggerStageClearCelebration(clearEv, bonusEv); sfx.playStageClear(clearEv.stageNumber);
+        voiceAnnouncer.announceStageClear(); syncHud(undefined, undefined, true);
+      },
+      onOpenPicker: openBuffPickerNow,
+    });
     backgroundView.update(worldDt); hudView.update(dt); boardView.update(worldDt); trayView.update(worldDt); dragController.update(dt); skillBarView.update(dt); fxPool.update(worldDt); crtController.update(worldDt); bgm.update();
     const prevRem = runController.getRemainingTimeSeconds();
     if (prevRem !== null && worldDt > 0 && shouldTickStageTimer(screen, stageIntroActive, runController.getPhase())) {

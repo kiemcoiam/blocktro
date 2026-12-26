@@ -16,6 +16,7 @@ import {
   classifyScoreTier,
   evaluateSmartMovePraise,
 } from '../src/render/scoreFxModel';
+import { StageClearSequence } from '../src/render/stageClearSequence';
 import { createDomainEventBus } from '../src/shared/eventBus';
 import { formatBestLabel, getStageIntensityLabel } from '../src/shared/i18n';
 import type { DomainEventMap, StageIntensity } from '../src/shared/types';
@@ -161,19 +162,38 @@ describe('feat/ui-polish — Randomized Stage Intensity, Score FX, Flying Orbs &
     const perfectPraise = evaluateSmartMovePraise(makeScoreEvent({ linesCleared: 2, isAllClear: true, source: 'CLEAR', points: 1500 }), 'vi')!;
 
     expect(announcer.announcePraise(nicePraise)).toBe(true);
-    // Non-epic praise within 3.5s anti-spam cooldown is suppressed
+    // Strict non-overlapping anti-spam: no consecutive praises within 4.5s (even epic perfection won't double-speak!)
     now += 1800;
     expect(announcer.announcePraise(comboPraise)).toBe(false);
-    // Epic perfection/stage_clear overrides immediately
-    expect(announcer.announcePraise(perfectPraise)).toBe(true);
-    // After 3.6s cooldown, normal praise is allowed again
-    now += 3600;
+    expect(announcer.announcePraise(perfectPraise)).toBe(false);
+    // Stage clear can announce cleanly after 1.6s when not speaking
+    expect(announcer.announceStageClear()).toBe(true);
+    // After 4.6s quiet gap, normal praise is allowed again
+    now += 4600;
     expect(announcer.announcePraise(comboPraise)).toBe(true);
     // Muted blocks announcements
     announcer.setMuted(true);
-    now += 4000;
+    now += 5000;
     expect(announcer.announcePraise(perfectPraise)).toBe(false);
     announcer.destroy();
+
+    // 3-Beat Stage Clear Choreography waits for Combo FX (0.72s) then Stage Bonus (1.68s) before opening Buff Picker
+    const seq = new StageClearSequence();
+    let celebrated = 0;
+    let openedPicker = 0;
+    const cbs = { onCelebrate: () => { celebrated += 1; }, onOpenPicker: () => { openedPicker += 1; } };
+    seq.captureStageCleared({ stageNumber: 1, stageScore: 650, stageBonus: 250, runScore: 900 });
+    seq.captureStageBonus(makeScoreEvent({ points: 250, source: 'STAGE_BONUS', originCells: [] }));
+    seq.begin(true);
+    seq.update(0.5, cbs);
+    expect(celebrated).toBe(0);
+    expect(openedPicker).toBe(0);
+    seq.update(0.3, cbs); // 0.8s -> Beat 2 Stage Clear celebration fires, picker still waits
+    expect(celebrated).toBe(1);
+    expect(openedPicker).toBe(0);
+    seq.update(1.0, cbs); // 1.8s -> Beat 3 opens Reward Picker cleanly
+    expect(openedPicker).toBe(1);
+    expect(seq.isActive()).toBe(false);
 
     // Backward-compatible storage check for voiceMuted
     const legacy = parsePersistedState(JSON.stringify({ version: 1, bestScore: 500, settings: { crtEnabled: true, sfxMuted: false, bgmMuted: false } }));

@@ -43,7 +43,7 @@ export class SfxController {
   setTheme(themeId: ThemeId): void { this.scale = getThemeDefinition(themeId).audio.scale; }
   getScale(): ScaleKind { return this.scale; }
 
-  bindEvents(eventBus: EventBus<DomainEventMap>): Unsubscribe {
+  bindEvents(eventBus: EventBus<DomainEventMap>, deferStageClear = false): Unsubscribe {
     const unsubs: Unsubscribe[] = [
       eventBus.on('RUN_STARTED', () => this.resetComboTracking()),
       eventBus.on('STAGE_STARTED', () => this.resetComboTracking()),
@@ -69,7 +69,7 @@ export class SfxController {
       }),
       eventBus.on('CORE_BROKEN', (p) => this.playCoreBreak(p.clearedCount, p.remainingCount)),
       eventBus.on('BOMB_DETONATED', (p) => this.playBombDetonate(p.destroyedCells.length)),
-      eventBus.on('STAGE_CLEARED', (p) => this.playStageClear(p.stageNumber)),
+      eventBus.on('STAGE_CLEARED', (p) => { if (!deferStageClear) this.playStageClear(p.stageNumber); }),
       eventBus.on('BUFF_ACQUIRED', (p) => this.playBuffPick(p.level)),
       eventBus.on('REWARD_PICKED', (p) => { if (!p.summary.grantedBuffId) this.playBuffPick(p.summary.category === 'PACT' ? 3 : 2); }),
       eventBus.on('SHIELD_TRIGGERED', () => this.playComboAccent(4)),

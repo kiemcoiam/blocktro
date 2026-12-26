@@ -156,14 +156,14 @@ describe('shared/i18n — bilingual EN / VI completeness & storage compatibility
     expect(viHud.stageLabel).toBe('MÀN 1');
     expect(viHud.scoreLabel).toBe('ĐIỂM 0  TỔNG 0  KỶ LỤC 2000');
     expect(viHud.audioLabel).toBe('LOA');
-    expect(viHud.objectiveText).toContain('PHÁ LÕI VÀNG');
+    expect(viHud.objectiveText).toContain('PHÁ Ô LÕI');
     expect(viHud.hintText).toBe('KÉO GẠCH VÀO LƯỚI');
 
     const viIntro = buildStageIntroModel(ctrl.getState(), getThemeDefinition('SOLAR_DESERT'), 'vi');
     expect(viIntro.stageLabel).toBe('MÀN BOSS 1');
     expect(viIntro.themeName).toBe('SA MẠC MẶT TRỜI');
-    expect(viIntro.objectiveTitle).toBe('PHÁ LÕI VÀNG');
-    expect(viIntro.objectiveGoal).toContain('GẠCH LÕI VÀNG');
+    expect(viIntro.objectiveTitle).toBe('PHÁ Ô LÕI');
+    expect(viIntro.objectiveGoal).toContain('Ô LÕI PHÁT SÁNG');
 
     ctrl.debugTriggerFail('OUT_OF_MOVES');
     const viOver = buildRunOverModel(ctrl.getState(), 2000, false, 'vi');

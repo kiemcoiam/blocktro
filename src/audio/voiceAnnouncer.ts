@@ -38,15 +38,15 @@ const VOICE_FALLBACK_SPEECH: Readonly<Record<Language, Readonly<Record<VoicePrai
   }),
 });
 
-const VOICE_COOLDOWN_MS = 3500;
-const EPIC_OVERRIDE_MIN_GAP_MS = 1400;
-const EPIC_PRIORITY_THRESHOLD = 85;
+const VOICE_COOLDOWN_MS = 4500;
+const STAGE_CLEAR_MIN_GAP_MS = 1600;
 
 export interface VoiceAnnouncerOptions {
   readonly engine: SynthEngine;
   readonly language?: Language;
   readonly muted?: boolean;
   readonly baseUrl?: string;
+  readonly deferStageClearVoice?: boolean;
   readonly nowFn?: () => number;
 }
 
@@ -59,14 +59,15 @@ export interface VoiceAnnouncerOptions {
 export class VoiceAnnouncer {
   private readonly engine: SynthEngine;
   private readonly baseUrl: string;
+  private readonly deferStageClearVoice: boolean;
   private readonly nowFn: () => number;
   private readonly bufferCache = new Map<string, AudioBufferLike | null>();
   private readonly inflightLoads = new Map<string, Promise<AudioBufferLike | null>>();
 
   private language: Language;
   private muted: boolean;
+  private isSpeaking = false;
   private lastPlayedMs = -10_000;
-  private lastPriority = 0;
   private activeSource: AudioBufferSourceNodeLike | null = null;
   private duckRestoreTimer: ReturnType<typeof setTimeout> | null = null;
   private destroyed = false;
@@ -75,6 +76,7 @@ export class VoiceAnnouncer {
     this.engine = options.engine;
     this.language = options.language ?? DEFAULT_LANGUAGE;
     this.muted = Boolean(options.muted);
+    this.deferStageClearVoice = Boolean(options.deferStageClearVoice);
     const rawBase = options.baseUrl ?? (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL ? import.meta.env.BASE_URL : '/');
     this.baseUrl = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
     this.nowFn = options.nowFn ?? (() => Date.now());
@@ -102,31 +104,32 @@ export class VoiceAnnouncer {
 
   bindEvents(eventBus: EventBus<DomainEventMap>): Unsubscribe {
     return eventBus.on('SCORE_GAINED', (payload) => {
+      if (this.deferStageClearVoice && payload.source === 'STAGE_BONUS') return;
       const praise = evaluateSmartMovePraise(payload, this.language);
       if (praise) this.announcePraise(praise);
     });
   }
 
-  /** Pure-testable cooldown & priority gate, then triggers cached AI clip or speech fallback. */
+  /** Plays Stage Clear voice cleanly at Beat 2 of choreography, never cutting off an active voice. */
+  announceStageClear(): boolean {
+    return this.announcePraise({ key: 'stage_clear', text: '', tone: 'gold', scale: 1.18, priority: 95 });
+  }
+
+  /** Strict non-overlapping gate: never cuts off active speech and prevents consecutive back-to-back praises. */
   announcePraise(praise: PraiseCallout): boolean {
-    if (this.destroyed || this.muted || this.engine.isSfxMuted()) return false;
+    if (this.destroyed || this.muted || this.engine.isSfxMuted() || this.isSpeaking) return false;
     const now = this.nowFn();
     const elapsed = now - this.lastPlayedMs;
-    if (elapsed < VOICE_COOLDOWN_MS) {
-      const canEpicOverride =
-        praise.priority >= EPIC_PRIORITY_THRESHOLD &&
-        praise.priority > this.lastPriority &&
-        (elapsed >= EPIC_OVERRIDE_MIN_GAP_MS || praise.key === 'stage_clear' || praise.key === 'perfection');
-      if (!canEpicOverride) return false;
-    }
+    const minGap = praise.key === 'stage_clear' ? STAGE_CLEAR_MIN_GAP_MS : VOICE_COOLDOWN_MS;
+    if (elapsed < minGap) return false;
 
     this.lastPlayedMs = now;
-    this.lastPriority = praise.priority;
     this.playKey(praise.key, this.language);
     return true;
   }
 
   stopActive(): void {
+    this.isSpeaking = false;
     if (this.activeSource) {
       try { this.activeSource.stop(); } catch { /* noop */ }
       this.activeSource = null;
@@ -167,22 +170,25 @@ export class VoiceAnnouncer {
 
   private playDecodedBuffer(buffer: AudioBufferLike): void {
     this.stopActive();
+    this.isSpeaking = true;
     const wasDucked = this.engine.isDucked();
     if (!wasDucked) this.engine.setDucked(true);
-    const restoreDuck = (): void => {
+    const finishSpeech = (): void => {
+      this.isSpeaking = false;
+      this.lastPlayedMs = this.nowFn();
       if (this.duckRestoreTimer !== null) { clearTimeout(this.duckRestoreTimer); this.duckRestoreTimer = null; }
       if (!wasDucked) this.engine.setDucked(false);
     };
     const src = this.engine.playBuffer(buffer, 0.96, () => {
       if (this.activeSource === src) this.activeSource = null;
-      restoreDuck();
+      finishSpeech();
     });
     if (!src) {
-      restoreDuck();
+      finishSpeech();
       return;
     }
     this.activeSource = src;
-    this.duckRestoreTimer = setTimeout(restoreDuck, 1800);
+    this.duckRestoreTimer = setTimeout(finishSpeech, 1900);
   }
 
   private async loadClip(lang: Language, key: VoicePraiseKey): Promise<AudioBufferLike | null> {

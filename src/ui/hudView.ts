@@ -166,7 +166,7 @@ export class HudView {
       this.displayedScore = model.runScore;
       this.deferredCatchupTimer = 0;
     } else if (model.runScore > prevTarget) {
-      this.deferredCatchupTimer = deferScoreRoll ? 0.65 : 0;
+      this.deferredCatchupTimer = deferScoreRoll ? 0.95 : 0;
     }
     this.totalScoreText.style.fill = model.isBeatingBest ? this.ui.accentGold : 0xffffff;
     this.renderTotalScoreText();
@@ -234,7 +234,12 @@ export class HudView {
   }
 
   private redrawScoreHalo(): void {
-    this.scoreHalo.clear().ellipse(this.scoreAnchorX, this.scoreAnchorY, Math.min(92, this.scoreMaxW * 0.46), this.scorePlateH * 0.56).fill({ color: this.scoreGlowColor, alpha: 0.38 });
+    const plateW = Math.min(208, this.scoreMaxW + 14);
+    this.scoreHalo.clear()
+      .ellipse(this.scoreAnchorX, this.scoreAnchorY, Math.min(96, this.scoreMaxW * 0.48), this.scorePlateH * 0.58)
+      .fill({ color: this.scoreGlowColor, alpha: 0.36 })
+      .roundRect(this.scoreAnchorX - plateW / 2 - 1, this.scoreAnchorY - this.scorePlateH / 2 - 1, plateW + 2, this.scorePlateH + 2, 10)
+      .stroke({ width: 2.2, color: this.scoreGlowColor, alpha: 0.92 });
     this.scoreHalo.alpha = this.scoreGlowAlpha;
     this.scoreHalo.visible = this.scoreGlowAlpha > 0.01;
   }
