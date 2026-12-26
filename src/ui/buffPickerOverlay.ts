@@ -1,4 +1,13 @@
 import { getBuffDefinition } from '../core/buffs';
+import {
+  DEFAULT_LANGUAGE,
+  formatBuffLevelBadge,
+  formatBuffPickerSubtitle,
+  formatBuffPickerTitle,
+  getBuffText,
+  getUiStrings,
+  type Language,
+} from '../shared/i18n';
 import type { BuffId, BuffStack } from '../shared/types';
 import './buffPickerOverlay.css';
 
@@ -7,6 +16,7 @@ export interface BuffPickerShowPayload {
   readonly stageBonus: number;
   readonly choices: readonly BuffId[];
   readonly ownedStacks: readonly BuffStack[];
+  readonly language?: Language;
 }
 
 export interface BuffPickerCallbacks {
@@ -16,6 +26,7 @@ export interface BuffPickerCallbacks {
 
 export interface BuffPickerOverlayController {
   readonly isVisible: () => boolean;
+  setLanguage: (lang: Language) => void;
   show: (payload: BuffPickerShowPayload) => void;
   hide: () => void;
   destroy: () => void;
@@ -49,18 +60,20 @@ export function createBuffPickerOverlay(
 ): BuffPickerOverlayController {
   const abort = new AbortController();
   const { signal } = abort;
+  let currentLang: Language = DEFAULT_LANGUAGE;
+  let lastPayload: BuffPickerShowPayload | null = null;
 
   const backdrop = el('div', 'buff-overlay');
   backdrop.hidden = true;
   backdrop.setAttribute('role', 'dialog');
   backdrop.setAttribute('aria-modal', 'true');
-  backdrop.setAttribute('aria-label', 'Choose a Relic Buff');
+  backdrop.setAttribute('aria-label', getUiStrings(currentLang).buffAriaLabel);
 
   const panel = el('section', 'buff-panel');
-  const titleEl = el('h2', 'buff-title', 'STAGE 1 CLEAR!');
-  const subtitleEl = el('p', 'buff-subtitle', '+250 BONUS  •  PICK 1 OF 3 RELICS');
+  const titleEl = el('h2', 'buff-title', '');
+  const subtitleEl = el('p', 'buff-subtitle', '');
   const cardsGrid = el('div', 'buff-cards');
-  const skipBtn = el('button', 'buff-skip-btn', 'SKIP  →  NEXT STAGE');
+  const skipBtn = el('button', 'buff-skip-btn', getUiStrings(currentLang).buffSkip);
   skipBtn.type = 'button';
 
   panel.append(titleEl, subtitleEl, cardsGrid, skipBtn);
@@ -76,6 +89,7 @@ export function createBuffPickerOverlay(
     visible = false;
     pickLocked = false;
     activeChoices = [];
+    lastPayload = null;
     backdrop.hidden = true;
     cardsGrid.replaceChildren();
   };
@@ -116,18 +130,19 @@ export function createBuffPickerOverlay(
     { signal },
   );
 
-  const show = (payload: BuffPickerShowPayload): void => {
-    activeChoices = payload.choices;
-    pickLocked = false;
-    titleEl.textContent = `STAGE ${payload.stageNumber} CLEAR!`;
-    subtitleEl.textContent = `+${payload.stageBonus} PTS BONUS  •  CHOOSE 1 RELIC`;
+  const renderCards = (payload: BuffPickerShowPayload, lang: Language): void => {
+    const ui = getUiStrings(lang);
+    backdrop.setAttribute('aria-label', ui.buffAriaLabel);
+    titleEl.textContent = formatBuffPickerTitle(payload.stageNumber, lang);
+    subtitleEl.textContent = formatBuffPickerSubtitle(payload.stageBonus, lang);
+    skipBtn.textContent = ui.buffSkip;
 
     const fragment = document.createDocumentFragment();
     for (let i = 0; i < payload.choices.length; i += 1) {
       const buffId = payload.choices[i]!;
       const def = getBuffDefinition(buffId);
+      const text = getBuffText(buffId, lang);
       const currentLevel = findOwnedLevel(payload.ownedStacks, buffId);
-      const levelText = currentLevel > 0 ? `LV.${currentLevel} → LV.${currentLevel + 1}` : 'NEW RELIC';
 
       const card = el('button', 'buff-card');
       card.type = 'button';
@@ -137,15 +152,15 @@ export function createBuffPickerOverlay(
 
       const topRow = el('div', 'buff-card__top');
       topRow.append(
-        el('span', 'buff-card__tag', def.shortTag),
-        el('span', 'buff-card__level', levelText),
+        el('span', 'buff-card__tag', text.shortTag),
+        el('span', 'buff-card__level', formatBuffLevelBadge(currentLevel, lang)),
       );
 
-      const nameEl = el('div', 'buff-card__name', def.name);
-      const descEl = el('p', 'buff-card__desc', def.description);
+      const nameEl = el('div', 'buff-card__name', text.name);
+      const descEl = el('p', 'buff-card__desc', text.description);
       const footRow = el('div', 'buff-card__foot');
       footRow.append(
-        el('span', 'buff-card__stack', def.stackHint),
+        el('span', 'buff-card__stack', text.stackHint),
         el('span', 'buff-card__hotkey', `[${i + 1}]`),
       );
 
@@ -155,12 +170,29 @@ export function createBuffPickerOverlay(
     }
 
     cardsGrid.replaceChildren(fragment);
+  };
+
+  const show = (payload: BuffPickerShowPayload): void => {
+    currentLang = payload.language ?? currentLang;
+    lastPayload = payload;
+    activeChoices = payload.choices;
+    pickLocked = false;
+    renderCards(payload, currentLang);
     visible = true;
     backdrop.hidden = false;
   };
 
+  const setLanguage = (lang: Language): void => {
+    currentLang = lang;
+    const ui = getUiStrings(lang);
+    backdrop.setAttribute('aria-label', ui.buffAriaLabel);
+    skipBtn.textContent = ui.buffSkip;
+    if (visible && lastPayload) renderCards(lastPayload, lang);
+  };
+
   return {
     isVisible: () => visible,
+    setLanguage,
     show,
     hide,
     destroy: () => {

@@ -1,9 +1,9 @@
 import { Container, Graphics, Rectangle, Text, type FederatedPointerEvent } from 'pixi.js';
 import type { PortraitLayout } from '../render/layout';
+import { UI_MONO_FONT } from '../shared/i18n';
 import { DEFAULT_THEME_ID, getThemeDefinition, type ThemeDefinition, type ThemeUiPalette } from '../themes/themeRegistry';
 import type { HudTone, HudViewModel } from './hudModel';
 
-const MONO_FONT = '"Courier New", ui-monospace, SFMono-Regular, Menlo, monospace';
 const DEFAULT_UI = getThemeDefinition(DEFAULT_THEME_ID).ui;
 const BTN_H = 16;
 const PAUSE_W = 30;
@@ -29,7 +29,10 @@ export function hudToneToColor(tone: HudTone, ui: ThemeUiPalette = DEFAULT_UI): 
 }
 
 function createMonoText(text: string, fontSize: number, fill: number, anchorX = 0.5): Text {
-  const label = new Text({ text, style: { fontFamily: MONO_FONT, fontSize, fontWeight: 'bold', letterSpacing: 0.9, fill } });
+  const label = new Text({
+    text,
+    style: { fontFamily: UI_MONO_FONT, fontSize, fontWeight: 'bold', letterSpacing: 0.6, padding: 4, fill },
+  });
   label.anchor.set(anchorX, 0.5);
   return label;
 }
@@ -73,6 +76,7 @@ export class HudView {
   private pauseX = 0; private audioX = 0; private btnY = 0; private hintMaxW = 160;
   private lastBannerColor = -1; private lastProgressPx = -1; private lastProgressColor = -1;
   private lastTimerPx = -1; private lastTimerColor = -1; private lastAudioMuted: boolean | null = null;
+  private lastAudioLabel = '';
 
   constructor(callbacks: HudViewCallbacks) {
     this.callbacks = callbacks;
@@ -125,8 +129,8 @@ export class HudView {
     this.hasBuffBadges = hasBuffBadges;
 
     if (this.stageBadge.text !== model.stageLabel) this.stageBadge.text = model.stageLabel;
-    const nextScore = `SCR ${model.stageScore}  TOT ${model.runScore}  BEST ${model.bestScore}`;
-    if (this.scoreText.text !== nextScore) this.scoreText.text = nextScore;
+    fitWidth(this.stageBadge, 76);
+    if (this.scoreText.text !== model.scoreLabel) this.scoreText.text = model.scoreLabel;
     this.scoreText.style.fill = model.isBeatingBest ? this.ui.accentGold : this.ui.textPrimary;
     if (this.layout) fitWidth(this.scoreText, Math.max(80, this.layout.hudRect.width - 96));
 
@@ -151,9 +155,10 @@ export class HudView {
       fitWidth(this.hintText, this.hintMaxW);
     }
 
-    if (this.lastAudioMuted !== model.audioMuted && this.layout) {
+    if ((this.lastAudioMuted !== model.audioMuted || this.lastAudioLabel !== model.audioLabel) && this.layout) {
       this.lastAudioMuted = model.audioMuted;
-      this.audioBtn.label.text = model.audioMuted ? 'MUTE' : 'VOL';
+      this.lastAudioLabel = model.audioLabel;
+      this.audioBtn.label.text = model.audioLabel;
       this.drawMiniButton(this.audioBtn, this.audioX, this.btnY, AUDIO_W, model.audioMuted ? this.ui.accentSecondary : this.ui.accentPrimary);
     }
   }
@@ -186,7 +191,7 @@ export class HudView {
     this.drawMiniButton(this.pauseBtn, this.pauseX, this.btnY, PAUSE_W, this.ui.accentGold);
     this.drawMiniButton(this.audioBtn, this.audioX, this.btnY, AUDIO_W, this.model?.audioMuted ? this.ui.accentSecondary : this.ui.accentPrimary);
     this.lastBannerColor = -1; this.lastProgressPx = -1; this.lastProgressColor = -1;
-    this.lastTimerPx = -1; this.lastTimerColor = -1; this.lastAudioMuted = null;
+    this.lastTimerPx = -1; this.lastTimerColor = -1; this.lastAudioMuted = null; this.lastAudioLabel = '';
     if (this.model) this.sync(this.model, this.hasBuffBadges);
     else this.redrawBannerChrome(this.ui.accentPrimary);
   }
@@ -197,6 +202,7 @@ export class HudView {
     btn.bg.clear().roundRect(0, 0, w, BTN_H, 4).fill({ color: this.ui.hudBannerBg, alpha: 0.95 }).stroke({ width: 1.2, color: accent, alpha: 0.85 });
     btn.label.style.fill = accent;
     btn.label.position.set(w / 2, BTN_H / 2);
+    fitWidth(btn.label, Math.max(16, w - 6));
   }
 
   private redrawBannerChrome(borderColor: number): void {

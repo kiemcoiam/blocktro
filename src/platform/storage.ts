@@ -1,3 +1,5 @@
+import { DEFAULT_LANGUAGE, isLanguage, type Language } from '../shared/i18n';
+
 export const BLOCKTRO_STORAGE_KEY = 'blocktro:v1:state';
 export const STORAGE_SCHEMA_VERSION = 1;
 
@@ -5,6 +7,7 @@ export interface AppSettings {
   readonly crtEnabled: boolean;
   readonly sfxMuted: boolean;
   readonly bgmMuted: boolean;
+  readonly language: Language;
 }
 
 export interface PersistedState {
@@ -52,6 +55,7 @@ export const DEFAULT_SETTINGS: AppSettings = Object.freeze({
   crtEnabled: true,
   sfxMuted: false,
   bgmMuted: false,
+  language: DEFAULT_LANGUAGE,
 });
 
 export const DEFAULT_PERSISTED_STATE: PersistedState = Object.freeze({
@@ -76,6 +80,7 @@ export function sanitizeSettings(raw: unknown, fallback: AppSettings = DEFAULT_S
     crtEnabled: typeof obj.crtEnabled === 'boolean' ? obj.crtEnabled : fallback.crtEnabled,
     sfxMuted: typeof obj.sfxMuted === 'boolean' ? obj.sfxMuted : fallback.sfxMuted,
     bgmMuted: typeof obj.bgmMuted === 'boolean' ? obj.bgmMuted : fallback.bgmMuted,
+    language: isLanguage(obj.language) ? obj.language : fallback.language,
   };
 }
 
@@ -254,7 +259,8 @@ export function createStorageService(
       if (
         next.crtEnabled !== state.settings.crtEnabled ||
         next.sfxMuted !== state.settings.sfxMuted ||
-        next.bgmMuted !== state.settings.bgmMuted
+        next.bgmMuted !== state.settings.bgmMuted ||
+        next.language !== state.settings.language
       ) {
         state = { ...state, settings: next };
         enqueuePersist(state);
