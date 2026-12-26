@@ -15,6 +15,9 @@ export interface DebugBridgeContext {
   readonly getThemeId: () => ThemeId;
   readonly setThemeId: (themeId: ThemeId) => void;
   readonly cycleTheme: () => ThemeId;
+  readonly getActiveFxCount?: () => number;
+  readonly getCrtEnabled?: () => boolean;
+  readonly setCrtEnabled?: (enabled: boolean) => void;
 }
 
 export interface DebugBridgeHandle {
@@ -30,7 +33,10 @@ export interface DebugBridgeHandle {
  * Dynamically imported ONLY when DEBUG_ENABLED is true so Production builds strip 100% of debug code.
  */
 export function createDebugBridge(ctx: DebugBridgeContext): DebugBridgeHandle {
-  const { runController, cancelInteractions, syncAll, resetSession, getThemeId, setThemeId, cycleTheme } = ctx;
+  const {
+    runController, cancelInteractions, syncAll, resetSession,
+    getThemeId, setThemeId, cycleTheme, getActiveFxCount, getCrtEnabled, setCrtEnabled,
+  } = ctx;
   const replayRecorder = new ReplayRecorder(runController.getState().seed);
   let useSnapshotExport = false;
 
@@ -51,7 +57,7 @@ export function createDebugBridge(ctx: DebugBridgeContext): DebugBridgeHandle {
         coreCount: st.coreCount,
         stageScore: st.stageScore,
         comboCount: st.comboCount,
-        activeParticles: null,
+        activeParticles: getActiveFxCount ? getActiveFxCount() : null,
         stageNumber: st.stageNumber,
         objectiveType: st.objective.config.type,
         themeId: getThemeId(),
@@ -147,6 +153,13 @@ export function createDebugBridge(ctx: DebugBridgeContext): DebugBridgeHandle {
         syncAll(false, `CHEAT: +${def.name} LV.${lvl}`, def.accentColor);
       }
     },
+    getCrtEnabled,
+    onToggleCrt: setCrtEnabled
+      ? (enabled: boolean) => {
+        setCrtEnabled(enabled);
+        syncAll(false, `CRT: ${enabled ? 'ON' : 'OFF'}`, GOLD_COLOR);
+      }
+      : undefined,
   });
 
   return {
