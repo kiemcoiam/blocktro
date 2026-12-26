@@ -4,13 +4,14 @@ import {
   DIFFICULTY_LABELS_I18N,
   FAIL_REASON_LABELS_I18N,
   OBJECTIVE_TITLES_I18N,
+  STAGE_INTENSITY_LABELS_I18N,
   THEME_NAMES_I18N,
   UI_STRINGS,
   type BuffLocalizedText,
   type Language,
   type UiStrings,
 } from './i18nCatalog';
-import type { BuffId, DifficultyMode, ObjectiveProgressState, ObjectiveType, RunFailReason, ThemeId } from './types';
+import type { BuffId, DifficultyMode, ObjectiveProgressState, ObjectiveType, RunFailReason, StageIntensity, ThemeId } from './types';
 
 export * from './i18nCatalog';
 export * from './rewardI18n';
@@ -30,6 +31,11 @@ export const getObjectiveTitle = (type: ObjectiveType, lang: Language): string =
 export const getThemeDisplayName = (id: ThemeId, lang: Language): string => THEME_NAMES_I18N[lang][id];
 export const getDifficultyLabel = (mode: DifficultyMode, lang: Language): string => DIFFICULTY_LABELS_I18N[lang][mode];
 export const getDifficultyHint = (mode: DifficultyMode, lang: Language): string => DIFFICULTY_HINTS_I18N[lang][mode];
+export const getStageIntensityLabel = (intensity: StageIntensity, lang: Language): string => STAGE_INTENSITY_LABELS_I18N[lang][intensity];
+export const formatBestLabel = (bestScore: number, lang: Language): string => {
+  const num = Math.max(0, Math.round(bestScore)).toLocaleString('en-US');
+  return lang === 'vi' ? `KỶ LỤC ${num}` : `BEST ${num}`;
+};
 export const getFailReasonLabel = (reason: RunFailReason | null, lang: Language): string =>
   FAIL_REASON_LABELS_I18N[lang][reason ?? 'NO_VALID_MOVES'];
 

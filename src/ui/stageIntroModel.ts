@@ -8,10 +8,11 @@ import {
   getObjectiveTitle,
   getPactText,
   getStageBoostText,
+  getStageIntensityLabel,
   getThemeDisplayName,
   type Language,
 } from '../shared/i18n';
-import type { DifficultyMode, ObjectiveProgressState, RunStateView } from '../shared/types';
+import type { DifficultyMode, ObjectiveProgressState, RunStateView, StageIntensity } from '../shared/types';
 import { DEFAULT_THEME_ID, getThemeDefinition, toCssHex, type ThemeDefinition } from '../themes/themeRegistry';
 
 export interface StageIntroModifierChip {
@@ -30,6 +31,8 @@ export interface StageIntroModel {
   readonly stageNumber: number;
   readonly difficulty: DifficultyMode;
   readonly difficultyLabel: string;
+  readonly stageIntensity: StageIntensity;
+  readonly stageIntensityLabel: string;
   readonly stageLabel: string;
   readonly themeName: string;
   readonly themeAccentHex: string;
@@ -90,6 +93,8 @@ export function buildStageIntroModel(
     stageNumber: state.stageNumber,
     difficulty: state.difficulty,
     difficultyLabel: getDifficultyLabel(state.difficulty, language),
+    stageIntensity: state.stageIntensity,
+    stageIntensityLabel: getStageIntensityLabel(state.stageIntensity, language),
     stageLabel: formatStageLabel(state.stageNumber, language, isBossStage, state.difficulty),
     themeName: getThemeDisplayName(theme.id, language),
     themeAccentHex: toCssHex(theme.ui.accentPrimary),

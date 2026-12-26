@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Board } from '../src/core/board';
+import { getStageIntensityBonusMultiplier } from '../src/core/difficulty';
 import { getPieceById } from '../src/core/pieces';
 import {
   RUN_SNAPSHOT_KIND,
@@ -87,11 +88,13 @@ describe('RunController — Full Lifecycle, Events & Multi-Stage Progression', (
     let expectedBonusTotal = 0;
 
     for (let stage = 1; stage <= 4; stage += 1) {
+      const stageIntensity = ctrl.getState().stageIntensity;
       expect(ctrl.debugWinStage()).toBe(true);
-      expectedBonusTotal += stage * 250;
+      const expectedStageBonus = Math.round(stage * 250 * getStageIntensityBonusMultiplier(stageIntensity));
+      expectedBonusTotal += expectedStageBonus;
       const clearedState = ctrl.getState();
       expect(clearedState.phase).toBe('STAGE_CLEARED');
-      expect(clearedState.lastStageBonus).toBe(stage * 250);
+      expect(clearedState.lastStageBonus).toBe(expectedStageBonus);
       expect(clearedState.runScore).toBe(expectedBonusTotal);
       // Blocks placements while awaiting stage transition
       expect(ctrl.placePiece(0, 0, 0).ok).toBe(false);

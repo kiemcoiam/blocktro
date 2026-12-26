@@ -13,7 +13,7 @@ import { DEFAULT_THEME_ID, getThemeDefinition, type ThemeUiPalette } from '../th
 import type { PortraitLayout } from './layout';
 
 const MAX_BADGES = 6;
-const HUD_RIGHT_CONTROLS_RESERVE = 86;
+const HUD_RIGHT_CONTROLS_RESERVE = 0;
 const DEFAULT_UI = getThemeDefinition(DEFAULT_THEME_ID).ui;
 
 export interface SkillBarCallbacks {
@@ -186,11 +186,12 @@ export class SkillBarView {
   private redrawBadges(layout: PortraitLayout, buffs: BuffSnapshot): void {
     const count = Math.min(buffs.stacks.length, MAX_BADGES);
     const { hudRect } = layout;
-    const availW = Math.max(40, hudRect.width - 14 - HUD_RIGHT_CONTROLS_RESERVE);
-    const gap = 4;
-    const pillW = count > 0 ? Math.min(48, Math.floor((availW - gap * (count - 1)) / count)) : 46;
+    const availW = Math.max(40, hudRect.width - 20 - HUD_RIGHT_CONTROLS_RESERVE);
+    const gap = 5;
+    const pillW = count > 0 ? Math.min(58, Math.floor((availW - gap * (count - 1)) / count)) : 52;
     const pillH = 16;
-    const startX = hudRect.x + 10;
+    const totalW = count > 0 ? count * pillW + (count - 1) * gap : 0;
+    const startX = hudRect.x + Math.floor((hudRect.width - totalW) / 2);
     const y = hudRect.y + hudRect.height - pillH - 4;
 
     for (let i = 0; i < MAX_BADGES; i += 1) {

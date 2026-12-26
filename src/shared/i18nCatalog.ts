@@ -1,4 +1,4 @@
-import type { BuffId, DifficultyMode, ObjectiveType, RunFailReason, ThemeId } from './types';
+import type { BuffId, DifficultyMode, ObjectiveType, RunFailReason, StageIntensity, ThemeId } from './types';
 
 export type Language = 'en' | 'vi';
 
@@ -16,7 +16,7 @@ export interface UiStrings {
   readonly btnPlay: string; readonly btnSettings: string;
   readonly pauseHeading: string; readonly settingsHeading: string;
   readonly settingLanguage: string; readonly settingCrt: string;
-  readonly settingSfx: string; readonly settingBgm: string;
+  readonly settingSfx: string; readonly settingBgm: string; readonly settingVoice: string;
   readonly toggleOn: string; readonly toggleOff: string;
   readonly btnResume: string; readonly btnBack: string;
   readonly btnRestartRun: string; readonly btnTitleScreen: string;
@@ -48,7 +48,7 @@ export const UI_STRINGS: Readonly<Record<Language, UiStrings>> = Object.freeze({
     btnPlay: 'PLAY', btnSettings: 'SETTINGS',
     pauseHeading: 'PAUSED', settingsHeading: 'SETTINGS',
     settingLanguage: 'LANGUAGE', settingCrt: 'CRT SHADER',
-    settingSfx: 'SFX AUDIO', settingBgm: 'BGM MUSIC',
+    settingSfx: 'SFX AUDIO', settingBgm: 'BGM MUSIC', settingVoice: 'AI VOICE PRAISE',
     toggleOn: 'ON', toggleOff: 'OFF',
     btnResume: 'RESUME', btnBack: 'BACK',
     btnRestartRun: 'RESTART RUN', btnTitleScreen: 'TITLE SCREEN',
@@ -72,7 +72,7 @@ export const UI_STRINGS: Readonly<Record<Language, UiStrings>> = Object.freeze({
     btnPlay: 'CHƠI NGAY', btnSettings: 'CÀI ĐẶT',
     pauseHeading: 'TẠM DỪNG', settingsHeading: 'CÀI ĐẶT',
     settingLanguage: 'NGÔN NGỮ', settingCrt: 'HIỆU ỨNG CRT',
-    settingSfx: 'ÂM THANH SFX', settingBgm: 'NHẠC NỀN BGM',
+    settingSfx: 'ÂM THANH SFX', settingBgm: 'NHẠC NỀN BGM', settingVoice: 'GIỌNG KHEN AI',
     toggleOn: 'BẬT', toggleOff: 'TẮT',
     btnResume: 'TIẾP TỤC', btnBack: 'QUAY LẠI',
     btnRestartRun: 'CHƠI LẠI LƯỢT', btnTitleScreen: 'MÀN HÌNH CHÍNH',
@@ -94,6 +94,11 @@ export const UI_STRINGS: Readonly<Record<Language, UiStrings>> = Object.freeze({
 export const DIFFICULTY_LABELS_I18N: Readonly<Record<Language, Readonly<Record<DifficultyMode, string>>>> = Object.freeze({
   en: Object.freeze({ NORMAL: 'NORMAL', HARD: 'HARD' }),
   vi: Object.freeze({ NORMAL: 'THƯỜNG', HARD: 'KHÓ' }),
+});
+
+export const STAGE_INTENSITY_LABELS_I18N: Readonly<Record<Language, Readonly<Record<StageIntensity, string>>>> = Object.freeze({
+  en: Object.freeze({ CHILL: 'CHILL', STANDARD: 'BALANCED', SPICY: 'SPICY' }),
+  vi: Object.freeze({ CHILL: 'NHẸ NHÀNG', STANDARD: 'CÂN BẰNG', SPICY: 'GAY CẤN' }),
 });
 
 export const DIFFICULTY_HINTS_I18N: Readonly<Record<Language, Readonly<Record<DifficultyMode, string>>>> = Object.freeze({

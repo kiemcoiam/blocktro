@@ -1,27 +1,16 @@
 import type { Language } from '../shared/i18n';
-import {
-  BOARD_CELL_COUNT, BOARD_SIZE, CELL_CORE, CELL_EMPTY, CELL_GOLD,
-  type CellCoord, type CellValue, type DomainEventMap, type TileColorId,
-} from '../shared/types';
+import { BOARD_CELL_COUNT, BOARD_SIZE, CELL_CORE, CELL_EMPTY, CELL_GOLD, type CellCoord, type CellValue, type DomainEventMap, type TileColorId } from '../shared/types';
 import { DEFAULT_THEME_ID, getThemeDefinition, type ThemeDefinition, type TileSwatch } from '../themes/themeRegistry';
 import type { PortraitLayout } from './layout';
+import { classifyScoreTier, evaluateSmartMovePraise, type ScoreTier } from './scoreFxModel';
 
 export const MAX_PARTICLES = 220; export const MAX_CELL_FLASHES = 64; export const MAX_POPUPS = 16;
 export const WHITE_CLEAR_FLASH_SECONDS = 0.05; export const SHAPE_SHARD = 0; export const SHAPE_SPARK = 1; export const SHAPE_STREAK = 2;
 const PLACE_FLASH_SECONDS = 0.065; const POPUP_DURATION = 0.92; const POPUP_STAGGER_PX = 28; const SHAKE_DECAY_RATE = 11.5;
 
-export interface PopupSlot {
-  active: boolean; dirty: boolean; text: string;
-  x: number; y: number; vy: number; color: number;
-  baseScale: number; scale: number; alpha: number; life: number; maxLife: number;
-}
-export interface BoardFlashState {
-  active: boolean; color: number; peakAlpha: number; alpha: number; life: number; maxLife: number;
-}
-export interface FxSimulationOptions {
-  readonly theme?: ThemeDefinition; readonly language?: Language; readonly seed?: number;
-  readonly getCellValue?: (row: number, col: number) => CellValue;
-}
+export interface PopupSlot { active: boolean; dirty: boolean; text: string; x: number; y: number; vy: number; color: number; baseScale: number; scale: number; alpha: number; life: number; maxLife: number; }
+export interface BoardFlashState { active: boolean; color: number; peakAlpha: number; alpha: number; life: number; maxLife: number; }
+export interface FxSimulationOptions { readonly theme?: ThemeDefinition; readonly language?: Language; readonly seed?: number; readonly getCellValue?: (row: number, col: number) => CellValue; }
 
 /** Elastic spring-overshoot curve for Balatro floating score/combo popups. */
 export function computePopupSpringScale(progress: number): number {
@@ -188,6 +177,28 @@ export class FxSimulation {
     return 0.88;
   }
 
+  onScoreGained(payload: DomainEventMap['SCORE_GAINED']): number {
+    if (payload.points <= 0) return 0;
+    const tier = classifyScoreTier(payload);
+    if (payload.originCells.length > 0) this.updateFocalFromCells(payload.originCells);
+    if (payload.source === 'PLACE') this.spawnPopup(`+${payload.points}`, this.lastFocalX, this.lastFocalY - 6, 0xdcf8ff, 0.78);
+    else if (payload.source === 'CLEAR' && payload.linesCleared === 1 && payload.comboCount < 2) this.spawnPopup(`+${payload.points}`, this.lastFocalX, this.lastFocalY, this.theme.ui.accentPrimary, 0.98);
+    else if (payload.source === 'REWARD') this.spawnPopup(`+${payload.points}`, this.boardX + this.boardSize * 0.5, this.boardY + this.boardSize * 0.42, this.theme.ui.accentGold, 1.15);
+    const praise = evaluateSmartMovePraise(payload, this.language);
+    if (praise && payload.source !== 'STAGE_BONUS' && !payload.isAllClear) {
+      const col = praise.tone === 'gold' ? this.theme.ui.accentGold : praise.tone === 'magenta' ? this.theme.ui.accentSecondary : this.theme.ui.accentPrimary;
+      this.spawnPopup(praise.text, this.lastFocalX, this.lastFocalY - 12, col, praise.scale);
+    }
+    return tier >= 4 ? 0.35 : 0;
+  }
+  spawnHudImpactSparks(x: number, y: number, tier: ScoreTier): void {
+    const count = tier >= 4 ? 4 : tier >= 2 ? 2 : 1;
+    const col = tier >= 4 ? this.theme.ui.accentGold : tier >= 3 ? this.theme.ui.accentSecondary : this.theme.ui.accentPrimary;
+    for (let i = 0; i < count; i += 1) {
+      const ang = this.nextUnit() * Math.PI * 2; const spd = 45 + this.nextUnit() * (55 + tier * 18);
+      this.spawnParticle(x, y, Math.cos(ang) * spd, Math.sin(ang) * spd - 10, 60, 0.45 + tier * 0.1, 0.22 + this.nextUnit() * 0.12, i === 0 ? 0xffffff : col, i % 2 === 0 ? SHAPE_SPARK : SHAPE_STREAK);
+    }
+  }
   onStageCleared(payload: DomainEventMap['STAGE_CLEARED']): number {
     const cx = this.boardX + this.boardSize * 0.5; const cy = this.boardY + this.boardSize * 0.44;
     this.triggerBoardFlash(this.theme.ui.accentGold, 0.16, 0.34); this.addShake(5.5);
@@ -278,20 +289,12 @@ export class FxSimulation {
     if (this.fActive[idx] === 0) this.activeFlashCount += 1;
     this.fActive[idx] = 1; this.fLife[idx] = duration; this.fMaxLife[idx] = duration; this.fPeakAlpha[idx] = peakAlpha; this.fColor[idx] = color;
   }
-  private triggerBoardFlash(color: number, duration: number, peakAlpha: number): void {
-    this.boardFlash.active = true; this.boardFlash.color = color; this.boardFlash.life = duration;
-    this.boardFlash.maxLife = duration; this.boardFlash.peakAlpha = peakAlpha; this.boardFlash.alpha = peakAlpha;
-  }
+  private triggerBoardFlash(color: number, duration: number, peakAlpha: number): void { this.boardFlash.active = true; this.boardFlash.color = color; this.boardFlash.life = duration; this.boardFlash.maxLife = duration; this.boardFlash.peakAlpha = peakAlpha; this.boardFlash.alpha = peakAlpha; }
   private spawnPopup(text: string, x: number, y: number, color: number, baseScale: number): void {
-    const idx = this.popupCursor; this.popupCursor = (idx + 1) % MAX_POPUPS;
-    const slot = this.popups[idx]!;
+    const idx = this.popupCursor; this.popupCursor = (idx + 1) % MAX_POPUPS; const slot = this.popups[idx]!;
     if (!slot.active) this.activePopupCount += 1;
-    slot.active = true; slot.dirty = true; slot.text = text;
-    slot.x = x; slot.y = Math.max(this.boardY + 18, y - this.framePopupStack++ * POPUP_STAGGER_PX);
-    slot.vy = -52; slot.color = color; slot.baseScale = baseScale; slot.scale = baseScale * 0.35;
-    slot.alpha = 1; slot.life = POPUP_DURATION; slot.maxLife = POPUP_DURATION;
+    slot.active = true; slot.dirty = true; slot.text = text; slot.x = x; slot.y = Math.max(this.boardY + 18, y - this.framePopupStack++ * POPUP_STAGGER_PX);
+    slot.vy = -52; slot.color = color; slot.baseScale = baseScale; slot.scale = baseScale * 0.35; slot.alpha = 1; slot.life = POPUP_DURATION; slot.maxLife = POPUP_DURATION;
   }
-  private addShake(amplitude: number): void {
-    this.shakeAmp = amplitude > this.shakeAmp ? amplitude : Math.min(13, this.shakeAmp + amplitude * 0.3);
-  }
+  private addShake(amplitude: number): void { this.shakeAmp = amplitude > this.shakeAmp ? amplitude : Math.min(13, this.shakeAmp + amplitude * 0.3); }
 }

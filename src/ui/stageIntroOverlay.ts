@@ -46,8 +46,9 @@ export function createStageIntroOverlay(
   const card = el('div', 'stage-intro__card');
   const badgeRow = el('div', 'stage-intro__badges');
   const stageEl = el('div', 'stage-intro__stage');
+  const intensityEl = el('div', 'stage-intro__intensity');
   const themeEl = el('div', 'stage-intro__theme');
-  badgeRow.append(stageEl, themeEl);
+  badgeRow.append(stageEl, intensityEl, themeEl);
 
   const titleEl = el('div', 'stage-intro__title');
   const goalEl = el('div', 'stage-intro__goal');
@@ -128,6 +129,8 @@ export function createStageIntroOverlay(
       if (lang) applyStaticLabels(lang);
       const ui = getUiStrings(currentLang);
       stageEl.textContent = model.stageLabel;
+      intensityEl.textContent = model.stageIntensityLabel;
+      intensityEl.className = `stage-intro__intensity stage-intro__intensity--${model.stageIntensity.toLowerCase()}`;
       themeEl.textContent = model.themeName;
       titleEl.textContent = model.objectiveTitle;
       goalEl.textContent = model.objectiveGoal;

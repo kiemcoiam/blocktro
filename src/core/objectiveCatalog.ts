@@ -1,5 +1,5 @@
-import type { DifficultyMode, ObjectiveConfig, ObjectiveModifiers, ObjectiveType } from '../shared/types';
-import { BOSS_STAGE_INTERVAL, DEFAULT_DIFFICULTY, getDifficultyProfile } from './difficulty';
+import type { DifficultyMode, ObjectiveConfig, ObjectiveModifiers, ObjectiveType, StageIntensity } from '../shared/types';
+import { BOSS_STAGE_INTERVAL, DEFAULT_DIFFICULTY, DEFAULT_STAGE_INTENSITY, getDifficultyProfile, getStageIntensityProfile } from './difficulty';
 import type { Rng } from './rng';
 
 export { BOSS_STAGE_INTERVAL };
@@ -120,68 +120,75 @@ export function createObjectiveConfig(
   stageNumber: number,
   modifiers?: ObjectiveModifiers,
   difficulty: DifficultyMode = DEFAULT_DIFFICULTY,
+  intensity: StageIntensity = DEFAULT_STAGE_INTENSITY,
 ): ObjectiveConfig {
   assertStageNumber(stageNumber);
-  const s = stageNumber - 1;
   const hard = difficulty === 'HARD';
   const profile = getDifficultyProfile(difficulty);
-  // Smooth start on Stages 1-2, steeper ramp from Stage 3+ for escalating Roguelite tension.
-  const ramp = s + Math.max(0, stageNumber - 2) * 0.45;
+  const intProfile = getStageIntensityProfile(intensity);
+  // Gentle early stages (1-2); Stage 3+ stays in a fun playable band modulated by random StageIntensity.
+  const cappedStage = Math.min(stageNumber, 5);
+  const s = cappedStage - 1;
+  const ramp = s * 0.72;
+  const intScale = stageNumber === 1 ? 1 : intProfile.targetScale;
+  const intTime = stageNumber === 1 ? 0 : intProfile.timeDeltaSeconds;
+  const intMoves = stageNumber === 1 ? 0 : intProfile.moveDelta;
   const extraTime = Math.max(0, modifiers?.extraTimeSeconds ?? 0);
   const extraMoves = Math.max(0, modifiers?.extraMoves ?? 0);
-  const scale = modifiers?.targetScaleMultiplier && modifiers.targetScaleMultiplier > 0 ? modifiers.targetScaleMultiplier : 1;
+  const modScale = modifiers?.targetScaleMultiplier && modifiers.targetScaleMultiplier > 0 ? modifiers.targetScaleMultiplier : 1;
+  const scale = intScale * modScale;
 
   switch (type) {
     case 'SCORE_TARGET':
-      return makeConfig(type, roundTo50((600 + ramp * 380) * profile.scoreMultiplier * scale));
+      return makeConfig(type, roundTo50((600 + ramp * 340) * profile.scoreMultiplier * scale));
     case 'TIME_ATTACK': {
-      const baseTime = Math.max(32, 60 - Math.floor(s / 2) * 3 + profile.timeDeltaSeconds);
-      return makeConfig(type, roundTo50((500 + ramp * 280) * profile.scoreMultiplier * scale), {
+      const baseTime = Math.max(36, 60 - Math.floor(s / 2) * 3 + profile.timeDeltaSeconds + intTime);
+      return makeConfig(type, roundTo50((500 + ramp * 250) * profile.scoreMultiplier * scale), {
         timeLimitSeconds: baseTime + extraTime,
       });
     }
     case 'COMBO_STREAK': {
-      const base = Math.min(8, 3 + Math.floor((s + (hard ? 1 : 0)) / 3));
-      return makeConfig(type, scaleCountTarget(base, scale, 2, 10));
+      const base = Math.min(6, 3 + Math.floor((s + (hard ? 1 : 0)) / 2));
+      return makeConfig(type, scaleCountTarget(base, scale, 2, 8));
     }
     case 'BIG_BLAST':
-      return makeConfig(type, roundTo50((450 + ramp * 180) * profile.scoreMultiplier * scale), {
-        altLinesTarget: stageNumber >= 6 || hard ? 4 : 3,
+      return makeConfig(type, roundTo50((450 + ramp * 170) * profile.scoreMultiplier * scale), {
+        altLinesTarget: intensity === 'SPICY' || hard ? 4 : 3,
       });
     case 'LINE_HUNTER': {
-      const baseTarget = 4 + Math.floor(ramp * 1.4) + (hard ? 1 : 0);
-      const target = scaleCountTarget(baseTarget, scale, 2, 24);
-      const moveLimit = Math.max(target + 4, Math.round(baseTarget * 2.1) + 3 + profile.moveDelta) + extraMoves;
+      const baseTarget = 4 + Math.floor(ramp * 1.25) + (hard ? 1 : 0);
+      const target = scaleCountTarget(baseTarget, scale, 2, 16);
+      const moveLimit = Math.max(target + 4, Math.round(target * 2.1) + 4 + profile.moveDelta + intMoves) + extraMoves;
       return makeConfig(type, target, { moveLimit });
     }
     case 'CORE_BREAKER': {
-      const baseCore = Math.min(9, 3 + Math.floor(s / 2) + (hard ? 1 : 0));
-      const coreCount = scaleCountTarget(baseCore, scale, 1, 12);
+      const baseCore = Math.min(7, 3 + Math.floor(s / 2) + (hard ? 1 : 0));
+      const coreCount = scaleCountTarget(baseCore, scale, 2, 9);
       return makeConfig(type, coreCount, { coreCount });
     }
     case 'DOUBLE_TROUBLE': {
-      const baseTarget = Math.min(6, 2 + Math.floor((s + (hard ? 1 : 0)) / 3));
-      const target = scaleCountTarget(baseTarget, scale, 1, 8);
-      const moveLimit = Math.max(target * 3 + 3, baseTarget * 4 + 5 + profile.moveDelta) + extraMoves;
+      const baseTarget = Math.min(5, 2 + Math.floor((s + (hard ? 1 : 0)) / 2));
+      const target = scaleCountTarget(baseTarget, scale, 1, 6);
+      const moveLimit = Math.max(target * 3 + 3, target * 4 + 5 + profile.moveDelta + intMoves) + extraMoves;
       return makeConfig(type, target, { moveLimit });
     }
     case 'GOLD_RUSH': {
-      const baseGold = Math.min(8, 3 + Math.floor((s + (hard ? 1 : 0)) / 2));
-      const goldCount = scaleCountTarget(baseGold, scale, 1, 10);
-      const moveLimit = Math.max(goldCount + 5, baseGold * 2 + 5 + profile.moveDelta) + extraMoves;
+      const baseGold = Math.min(7, 3 + Math.floor((s + (hard ? 1 : 0)) / 2));
+      const goldCount = scaleCountTarget(baseGold, scale, 2, 8);
+      const moveLimit = Math.max(goldCount + 5, goldCount * 2 + 5 + profile.moveDelta + intMoves) + extraMoves;
       return makeConfig(type, goldCount, { moveLimit, goldSeedCount: goldCount });
     }
     case 'CROSS_BLITZ': {
-      const baseAxis = Math.min(5, 2 + Math.floor((s + (hard ? 1 : 0)) / 3));
-      const axis = scaleCountTarget(baseAxis, scale, 1, 6);
+      const baseAxis = Math.min(4, 2 + Math.floor((s + (hard ? 1 : 0)) / 2));
+      const axis = scaleCountTarget(baseAxis, scale, 1, 5);
       return makeConfig(type, axis * 2, { crossAxisTarget: axis });
     }
     case 'SURVIVAL_WAVE': {
-      const baseTarget = Math.min(12, 5 + Math.floor(ramp * 1.2) + (hard ? 1 : 0));
-      const target = scaleCountTarget(baseTarget, scale, 2, 16);
+      const baseTarget = Math.min(10, 5 + Math.floor(ramp * 1.1) + (hard ? 1 : 0));
+      const target = scaleCountTarget(baseTarget, scale, 3, 12);
       return makeConfig(type, target, {
-        hazardIntervalMoves: hard ? 2 : 3,
-        hazardDropCount: stageNumber >= 6 || hard ? 2 : 1,
+        hazardIntervalMoves: hard || intensity === 'SPICY' ? 2 : 3,
+        hazardDropCount: intensity === 'SPICY' || hard ? 2 : 1,
       });
     }
   }

@@ -8,6 +8,7 @@ export interface AppSettings {
   readonly crtEnabled: boolean;
   readonly sfxMuted: boolean;
   readonly bgmMuted: boolean;
+  readonly voiceMuted: boolean;
   readonly language: Language;
   readonly difficulty: DifficultyMode;
 }
@@ -80,6 +81,7 @@ export const DEFAULT_SETTINGS: AppSettings = Object.freeze({
   crtEnabled: true,
   sfxMuted: false,
   bgmMuted: false,
+  voiceMuted: false,
   language: DEFAULT_LANGUAGE,
   difficulty: 'NORMAL',
 });
@@ -107,6 +109,7 @@ export function sanitizeSettings(raw: unknown, fallback: AppSettings = DEFAULT_S
     crtEnabled: typeof obj.crtEnabled === 'boolean' ? obj.crtEnabled : fallback.crtEnabled,
     sfxMuted: typeof obj.sfxMuted === 'boolean' ? obj.sfxMuted : fallback.sfxMuted,
     bgmMuted: typeof obj.bgmMuted === 'boolean' ? obj.bgmMuted : fallback.bgmMuted,
+    voiceMuted: typeof obj.voiceMuted === 'boolean' ? obj.voiceMuted : fallback.voiceMuted,
     language: isLanguage(obj.language) ? obj.language : fallback.language,
     difficulty: isDifficulty(obj.difficulty) ? obj.difficulty : fallback.difficulty,
   };
@@ -269,8 +272,8 @@ export function createStorageService(
       const next = sanitizeSettings({ ...state.settings, ...patch }, state.settings);
       if (
         next.crtEnabled !== state.settings.crtEnabled || next.sfxMuted !== state.settings.sfxMuted ||
-        next.bgmMuted !== state.settings.bgmMuted || next.language !== state.settings.language ||
-        next.difficulty !== state.settings.difficulty
+        next.bgmMuted !== state.settings.bgmMuted || next.voiceMuted !== state.settings.voiceMuted ||
+        next.language !== state.settings.language || next.difficulty !== state.settings.difficulty
       ) { state = { ...state, settings: next }; enqueuePersist(state); }
       return state.settings;
     },
