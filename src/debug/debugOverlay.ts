@@ -21,6 +21,7 @@ export interface DebugTelemetrySnapshot {
   readonly stageNumber?: number;
   readonly objectiveType?: ObjectiveType;
   readonly phase?: string;
+  readonly buffCount?: number;
 }
 
 export interface DebugActionFeedback { readonly ok: boolean; readonly message: string; }
@@ -150,7 +151,8 @@ export function createDebugOverlay(host: DebugOverlayHost, mountParent: HTMLElem
     const nextPerf = `FPS ${currentFps}  |  FX ${snap.activeParticles == null ? 'N/A' : snap.activeParticles}  |  MEM ${readJsHeapMb()}`;
     if (nextPerf !== lastPerfText) { perfLine.textContent = nextPerf; lastPerfText = nextPerf; }
     const stagePrefix = snap.stageNumber !== undefined && snap.objectiveType ? `STG ${snap.stageNumber} ${snap.objectiveType}${snap.phase ? ` [${snap.phase}]` : ''}  |  ` : '';
-    const nextMeta = `${stagePrefix}SEED ${snap.seed}  |  MOVES ${snap.moveCount}  |  CELLS ${snap.occupiedCells}/64  |  CORE ${snap.coreCount}`;
+    const buffSuffix = snap.buffCount !== undefined ? `  |  BUFFS ${snap.buffCount}` : '';
+    const nextMeta = `${stagePrefix}SEED ${snap.seed}  |  MOVES ${snap.moveCount}  |  CELLS ${snap.occupiedCells}/64  |  CORE ${snap.coreCount}${buffSuffix}`;
     if (nextMeta !== lastMetaText) { metaLine.textContent = nextMeta; lastMetaText = nextMeta; }
     if (snap.objectiveType && document.activeElement !== objSelect && objSelect.value !== snap.objectiveType) objSelect.value = snap.objectiveType;
     if (snap.seed !== lastSeedShown && document.activeElement !== seedInput) { seedInput.value = String(snap.seed); lastSeedShown = snap.seed; }
@@ -217,7 +219,22 @@ export function createDebugOverlay(host: DebugOverlayHost, mountParent: HTMLElem
       ),
       mkRow(objSelect, mkBtn('SET OBJ', () => { const o = objSelect.value as ObjectiveType; host.onSelectObjective?.(o); syncTelemetry(); setStatus(`Objective set to ${o}`); }, signal, '', !host.onSelectObjective)),
       mkRow(themeSelect, mkBtn('THEME', () => host.onSelectTheme?.(themeSelect.value as ThemeId), signal, '', !host.onSelectTheme)),
-      mkRow(buffSelect, mkBtn('BUFF', () => host.onGrantBuff?.(buffSelect.value as BuffId), signal, '', !host.onGrantBuff), crtBtn),
+      mkRow(
+        buffSelect,
+        mkBtn(
+          'BUFF',
+          () => {
+            const b = buffSelect.value as BuffId;
+            host.onGrantBuff?.(b);
+            syncTelemetry();
+            setStatus(`Granted ${b}`);
+          },
+          signal,
+          'dbg-btn--accent',
+          !host.onGrantBuff,
+        ),
+        crtBtn,
+      ),
     ),
   );
   mountParent.appendChild(root);

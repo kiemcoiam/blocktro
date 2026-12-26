@@ -41,16 +41,18 @@ flowchart LR
 | `core/spawner.ts` | Thuật toán **Smart Piece Spawner** (chia 3 mảnh hợp lý với 1-step lookahead, tránh chết oan) | `board.ts`, `pieces.ts`, `rng.ts` |
 | `core/scoring.ts` | Tính điểm đặt, điểm ăn 1–4+ hàng, Combo Multiplier, All Clear, Stage Bonus | `shared/types.ts` (nhận `ScoringModifiers` thuần dữ liệu) |
 | `core/objectives.ts` | 6 loại Mục Tiêu màn (`SCORE_TARGET`, `TIME_ATTACK`, `COMBO_STREAK`, `BIG_BLAST`, `LINE_HUNTER`, `CORE_BREAKER`), chọn không trùng màn trước, Boss Stage mỗi 4 màn, scaling độ khó & format HUD | `shared/types.ts`, `rng.ts` |
-| `core/buffs.ts` | 6 Thẻ Buff kiểu Balatro + tính toán modifier & kỹ năng chủ động (Reroll, Bomb) | Pure TS |
-| `core/runSnapshot.ts` | Parse, validate & clone `RunSnapshot` JSON xác định theo `seed` (chống dữ liệu hỏng) | `board.ts`, `objectives.ts`, `pieces.ts`, `rng.ts`, `shared/types.ts` |
-| `core/runController.ts` | Điều phối trọn vòng đời `Run -> Stage -> Next Stage / Run Over`, nhận `RunCommand`, phát Domain Events qua `EventBus`, timer `TIME_ATTACK` Zero-GC, xuất/nhập Snapshot | Chỉ trong `core/` + `shared/` |
+| `core/buffs.ts` | 6 Thẻ Buff / Relic kiểu Balatro (`OVERDRIVE`, `FRESH HAND`, `CHRONO CHIP`, `PRISM EDGE`, `NOVA BLAST`, `MIDAS CIRCUIT`), `BuffManager` cộng dồn Lv.1–5, bốc 1/3 xác định theo `Rng`, nổ Bomb 3×3 & hóa vàng Midas mỗi 5 nước | `board.ts`, `rng.ts`, `scoring.ts`, `shared/types.ts` |
+| `core/runSnapshot.ts` | Parse, validate & clone `RunSnapshot` + `BuffSnapshot` JSON xác định theo `seed` (chống dữ liệu hỏng) | `board.ts`, `buffs.ts`, `objectives.ts`, `pieces.ts`, `rng.ts`, `shared/types.ts` |
+| `core/runController.ts` | Điều phối trọn vòng đời `Run -> Stage -> Buff Pick -> Next Stage / Run Over`, xử lý `RunCommand` (gồm `PICK_BUFF`, `USE_REROLL`, `USE_BOMB`, `DEBUG_GRANT_BUFF`), Rescue Guard, phát Domain Events qua `EventBus`, timer Zero-GC, Snapshot | Chỉ trong `core/` + `shared/` |
 | **`src/themes/`** | **Cấu hình 5 Chủ Đề CRT (Data-driven)** | Pure Data + Config |
 | `themes/themeRegistry.ts` | Registry 5 chủ đề (`DEEP_SPACE`, `SOLAR_DESERT`, `ABYSSAL_SEA`, `MIDNIGHT_SKY`, `ALIEN_PLANET`) | Pure TS |
 | `themes/tileTextures.ts` | Sinh 1 `RenderTexture` Atlas duy nhất (10 loại ô: `empty`, 6 màu, `CORE`, `GOLD`, `highlight`) cho 1 draw call | `pixi.js`, `shared/types.ts` |
 | **`src/render/`** | **PixiJS v8 WebGL Renderer (60fps GPU)** | Không sửa state của `core/` |
-| `render/app.ts` | Khởi tạo PixiJS Application, Safe Area + `visualViewport`, nối `RunController` với `BoardView`, `TrayView`, `DragController`, HUD Stage/Objective/Timer & các nút Debug Cheat M3.1 (tree-shaken khi Production), cap `resolution <= 2` | `pixi.js`, `themes/`, `core/`, `debug/` |
-| `render/layout.ts` | Tính toán tọa độ chuẩn xác (HUD, Board 8×8 sát 2 mép, `boardFrameRect`, 3 `traySlotRects`, `trayCellSize`, hit-test) | Pure math (`shared/types.ts`) |
-| `render/boardView.ts` | Vẽ lưới 8×8 bằng Sprite Pool Zero-GC (`3×64` sprites), viền CRT, gạch `CORE`/`GOLD`, Ghost & Clear-Line Preview | `pixi.js`, `tileTextures.ts`, `layout.ts` |
+| `render/app.ts` | Khởi tạo PixiJS Application, Safe Area + `visualViewport`, nối `RunController` với `BoardView`, `TrayView`, `DragController`, `SkillBarView`, `BombController`, `BuffPickerOverlay` & `debugBridge` động (strip 100% ở Production), cap `resolution <= 2` | `pixi.js`, `themes/`, `core/`, `ui/`, `debug/` |
+| `render/layout.ts` | Tính toán tọa độ chuẩn xác (HUD, Board 8×8 sát 2 mép, `boardFrameRect`, `skillBarRect`, 3 `traySlotRects`, `trayCellSize`, hit-test) | Pure math (`shared/types.ts`) |
+| `render/boardView.ts` | Vẽ lưới 8×8 bằng Sprite Pool Zero-GC (`3×64` sprites), viền CRT, gạch `CORE`/`GOLD`, Ghost, Clear-Line & Bomb 3×3 Preview | `pixi.js`, `tileTextures.ts`, `layout.ts` |
+| `render/skillBarView.ts` | PixiJS v8 Zero-GC: hiển thị huy hiệu tối đa 6 Thẻ Buff đang giữ ở thanh HUD + nút kỹ năng chủ động `REROLL` & `BOMB` ở `skillBarRect` | `pixi.js`, `core/buffs.ts`, `layout.ts` |
+| `render/bombController.ts` | Điều khiển ngắm & kích nổ `NOVA BLAST` 3×3 trực tiếp trên lưới 8×8 (hover/click PC + tap/drag iPhone) với preview nhấp nháy Zero-GC | `boardView.ts`, `layout.ts` |
 | `render/trayView.ts` | Vẽ khay 3 mảnh bằng Sprite Pool Zero-GC (`3×9` sprites), căn giữa mảnh, `clearSlot`, pop-in spring & idle float | `pixi.js`, `tileTextures.ts`, `layout.ts` |
 | `render/dragMath.ts` | Toán kéo-thả thuần: **Touch Offset +115px**, căn tâm mảnh, biên & snap từ tính (`findSnapOrigin`), hit-test mở rộng khay | Pure math (`layout.ts`, `shared/types.ts`) |
 | `render/dragController.ts` | Xử lý cảm ứng iOS Touch Zero-GC (`9` tile + `9` shadow sprites), dirty-checked Ghost/Clear Preview, snap đặt & bật về mượt | `pixi.js`, `dragMath.ts`, `boardView.ts`, `trayView.ts` |
@@ -62,13 +64,16 @@ flowchart LR
 | `audio/sfx.ts` | Tạo tiếng `pickup`, `place`, `invalid`, `clear(combo)` lên tông Balatro, `stageClear`, `buffPick` | `synthEngine.ts` |
 | `audio/bgm.ts` | Vòng nhạc nền retro synth nhẹ tự đổi scale/tone theo chủ đề màn | `synthEngine.ts`, `themes/` |
 | **`src/ui/`** | **HUD & Overlays gọn nhẹ (English UI)** | Đọc state, gọi Commands |
+| `ui/buffPickerOverlay.ts` | Modal chọn 1 trong 3 Thẻ Buff / Relic kiểu Balatro giữa các màn (phím `1/2/3`, tap chọn & `SKIP`, ẩn hoàn toàn khi đang chơi) | `core/buffs.ts`, `shared/types.ts`, `buffPickerOverlay.css` |
+| `ui/buffPickerOverlay.css` | Style CRT retro cho modal chọn thẻ (animation 3D lật thẻ + dao động nhẹ thuần GPU `transform/opacity`, chuẩn Safe Area iPhone) | CSS |
 | `ui/hudView.ts` | Thanh Stage, Objective + Progress/Timer, Score / Run Total / Best, Buff icons, nút Skill | Lightweight DOM/Pixi |
-| `ui/overlays.ts` | Màn hình Start, Stage Intro Banner, Pick 1 of 3 Buff Cards, Pause/Settings, Run Over | Lightweight DOM |
+| `ui/overlays.ts` | Màn hình Start, Stage Intro Banner, Pause/Settings, Run Over | Lightweight DOM |
 | **`src/platform/`** | **Cầu nối Native iOS (Capacitor)** | Fallback an toàn trên Web |
 | `platform/haptics.ts` | Gọi `@capacitor/haptics` (Taptic Engine iPhone); tự no-op êm trên Windows browser | `@capacitor/haptics` |
 | `platform/storage.ts` | Lưu High Score, Settings, Run Resume (`@capacitor/preferences` fallback `localStorage`) | `@capacitor/preferences` |
 | **`src/debug/`** | **Bộ Công Cụ Debug Tích Hợp (Dev-Only / Hidden Trigger)** | Đọc/Can thiệp có kiểm soát |
-| `debug/debugOverlay.ts` | Panel ẩn Zero-GC (phím `D` trên PC hoặc chạm nhanh 5 lần nhãn `STAGE` trên iPhone): FPS/FX/MEM meter, Seed, Copy/Load Replay JSON, Board/Tray Cheats & chỗ cắm sẵn cho M3–M4 | `shared/types.ts`, `debugOverlay.css` |
+| `debug/debugBridge.ts` | Cầu nối dev-only (dynamic import, strip 100% ở Production) nối `DebugOverlay` + `ReplayRecorder` vào `RunController`, gồm cheat `BUFF` (`onGrantBuff`) M3.2 | `core/`, `debug/`, `shared/` |
+| `debug/debugOverlay.ts` | Panel ẩn Zero-GC (phím `D` trên PC hoặc chạm nhanh 5 lần nhãn `STAGE` trên iPhone): FPS/FX/MEM meter, Seed, Copy/Load Replay/Snapshot JSON, Board/Tray/Stage/Objective/Buff Cheats | `shared/types.ts`, `debugOverlay.css` |
 | `debug/debugOverlay.css` | Style tối giản cho Debug Overlay (Safe Area iPhone, cho phép chọn/dán JSON, tự strip hoàn toàn khỏi Production bundle) | CSS |
 | `debug/replayRecorder.ts` | Pure TS: ghi `seed` + danh sách `ReplayCommand` (`PLACE_PIECE`, `REDEAL_TRAY`, `CLEAR_BOARD`, `SPAWN_CORE`), parse/validate Replay JSON & chạy lại 100% xác định (`executeReplay`) | `core/`, `shared/` |
 | **`src/shared/`** | **Định nghĩa dùng chung** | Không chứa business logic |
@@ -89,7 +94,8 @@ flowchart LR
 | `tests/spawner.test.ts` | Unit tests Smart Piece Spawner (determinism, heavy cap, tight boards) & simulation 500 ván so sánh Smart vs Naive | `vitest`, `core/spawner.ts`, `core/board.ts`, `core/scoring.ts`, `core/rng.ts` |
 | `tests/replayRecorder.test.ts` | Unit tests thuần Node (8 tests) cho Replay JSON round-trip 100% xác định, cheat commands, validation lỗi & `StageTapDetector` 5 lần chạm | `vitest`, `debug/replayRecorder.ts`, `debug/debugOverlay.ts` |
 | `tests/objectives.test.ts` | Unit tests thuần Node (12 tests) cho điều kiện thắng & thua của cả 6 mục tiêu, chọn không trùng màn trước (100 màn), Boss Stage mỗi 4 màn, scaling độ khó & `ObjectiveModifiers` | `vitest`, `core/objectives.ts`, `core/rng.ts` |
-| `tests/runController.test.ts` | Unit tests thuần Node (10 tests) cho vòng đời `Run -> Stage Clear -> Next Stage / Run Over`, thắng & thua end-to-end cả 6 mục tiêu, Domain Events, Snapshot xác định & Debug Cheats M3.1 | `vitest`, `core/runController.ts`, `core/board.ts`, `shared/eventBus.ts` |
+| `tests/buffs.test.ts` | Unit tests thuần Node (9 tests) cho cả 6 Thẻ Buff, cộng dồn cấp độ, giới hạn 5 slot vs Debug bypass, bốc 1/3 xác định, Bomb 3×3 (`CORE`/`GOLD`/empty) & hóa vàng Midas | `vitest`, `core/buffs.ts`, `core/board.ts`, `core/runSnapshot.ts` |
+| `tests/runController.test.ts` | Unit tests thuần Node (16 tests) cho vòng đời `Run -> Stage Clear -> Buff Pick -> Next Stage / Run Over`, cả 6 mục tiêu, cả 6 Thẻ Buff end-to-end, Rescue Guard, Snapshot & Debug Cheats | `vitest`, `core/runController.ts`, `core/board.ts`, `shared/eventBus.ts` |
 | `.github/workflows/ci.yml` | GitHub Actions CI (`npm ci` -> `typecheck` -> `test` -> `build`, Node 22) | GitHub Actions |
 
 ---

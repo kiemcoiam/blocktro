@@ -246,6 +246,14 @@ export class ScoreTracker {
     return breakdown;
   }
 
+  addBonusPoints(points: number): number {
+    if (!Number.isFinite(points) || points <= 0) return 0;
+    const rounded = Math.round(points);
+    this.stageScore += rounded;
+    this.runScore += rounded;
+    return rounded;
+  }
+
   completeStage(stageNumber: number): StageCompletionSummary {
     const stageBonus = calculateStageClearBonus(stageNumber, this.config);
     this.runScore += stageBonus;

@@ -1,0 +1,245 @@
+import { Container, Graphics, Rectangle, Text, type FederatedPointerEvent } from 'pixi.js';
+import { getBuffDefinition } from '../core/buffs';
+import type { BuffSnapshot, RunPhase } from '../shared/types';
+import type { PortraitLayout } from './layout';
+
+const MONO_FONT = '"Courier New", ui-monospace, SFMono-Regular, Menlo, monospace';
+const MAX_BADGES = 6;
+const CYAN = 0x3bf0ff;
+const MAGENTA = 0xff3d8b;
+const GOLD = 0xffc857;
+const PANEL_DARK = 0x0a1024;
+const MUTED = 0x6b7fa8;
+
+export interface SkillBarCallbacks {
+  readonly onRerollTap: () => void;
+  readonly onBombTap: () => void;
+}
+
+interface PillNode {
+  readonly root: Container;
+  readonly bg: Graphics;
+  readonly label: Text;
+}
+
+function createMonoLabel(fontSize: number, fill: number): Text {
+  const t = new Text({
+    text: '',
+    style: { fontFamily: MONO_FONT, fontSize, fontWeight: 'bold', letterSpacing: 0.8, fill },
+  });
+  t.anchor.set(0.5, 0.5);
+  return t;
+}
+
+function createPill(fontSize: number): PillNode {
+  const root = new Container();
+  const bg = new Graphics();
+  const label = createMonoLabel(fontSize, 0xf0f6ff);
+  root.addChild(bg, label);
+  root.visible = false;
+  return { root, bg, label };
+}
+
+/**
+ * Zero-GC PixiJS v8 view for:
+ * 1) Owned Buff/Relic badges in the bottom strip of `hudRect` (up to 6 compact pills).
+ * 2) Active Skill buttons (`REROLL` & `BOMB`) in `skillBarRect` above the 3-piece tray.
+ */
+export class SkillBarView {
+  readonly container = new Container({ label: 'SkillBarView' });
+
+  private readonly badges: PillNode[] = [];
+  private readonly rerollBtn: PillNode;
+  private readonly bombBtn: PillNode;
+  private readonly callbacks: SkillBarCallbacks;
+
+  private layout: PortraitLayout | null = null;
+  private lastBuffs: BuffSnapshot | null = null;
+  private lastPhase: RunPhase = 'PLAYING';
+  private bombArmed = false;
+  private elapsedSeconds = 0;
+
+  constructor(callbacks: SkillBarCallbacks) {
+    this.callbacks = callbacks;
+
+    for (let i = 0; i < MAX_BADGES; i += 1) {
+      const badge = createPill(9);
+      this.badges.push(badge);
+      this.container.addChild(badge.root);
+    }
+
+    this.rerollBtn = createPill(10);
+    this.rerollBtn.root.eventMode = 'static';
+    this.rerollBtn.root.cursor = 'pointer';
+    this.rerollBtn.root.on('pointertap', this.handleRerollTap);
+
+    this.bombBtn = createPill(10);
+    this.bombBtn.root.eventMode = 'static';
+    this.bombBtn.root.cursor = 'pointer';
+    this.bombBtn.root.on('pointertap', this.handleBombTap);
+
+    this.container.addChild(this.rerollBtn.root, this.bombBtn.root);
+  }
+
+  hasAnyBadge(): boolean {
+    return (this.lastBuffs?.stacks.length ?? 0) > 0;
+  }
+
+  hasAnySkillButton(): boolean {
+    if (!this.lastBuffs) return false;
+    return this.getOwnedLevel('REROLL_TRAY') > 0 || this.getOwnedLevel('SAFETY_BOMB') > 0;
+  }
+
+  applyLayout(layout: PortraitLayout): void {
+    this.layout = layout;
+    this.redraw();
+  }
+
+  sync(buffs: BuffSnapshot, phase: RunPhase, bombArmed: boolean): void {
+    this.lastBuffs = buffs;
+    this.lastPhase = phase;
+    this.bombArmed = bombArmed;
+    this.redraw();
+  }
+
+  update(dtSeconds: number): void {
+    if (!this.bombArmed || !this.bombBtn.root.visible) return;
+    this.elapsedSeconds += dtSeconds;
+    this.bombBtn.root.alpha = 0.72 + 0.28 * (0.5 + 0.5 * Math.sin(this.elapsedSeconds * 10));
+  }
+
+  destroy(): void {
+    this.rerollBtn.root.off('pointertap', this.handleRerollTap);
+    this.bombBtn.root.off('pointertap', this.handleBombTap);
+    this.container.destroy({ children: true });
+  }
+
+  private readonly handleRerollTap = (event: FederatedPointerEvent): void => {
+    event.stopPropagation();
+    this.callbacks.onRerollTap();
+  };
+
+  private readonly handleBombTap = (event: FederatedPointerEvent): void => {
+    event.stopPropagation();
+    this.callbacks.onBombTap();
+  };
+
+  private getOwnedLevel(id: 'REROLL_TRAY' | 'SAFETY_BOMB'): number {
+    const stacks = this.lastBuffs?.stacks;
+    if (!stacks) return 0;
+    for (let i = 0; i < stacks.length; i += 1) {
+      if (stacks[i]!.id === id) return stacks[i]!.level;
+    }
+    return 0;
+  }
+
+  private redraw(): void {
+    if (!this.layout || !this.lastBuffs) return;
+    this.redrawBadges(this.layout, this.lastBuffs);
+    this.redrawSkillButtons(this.layout, this.lastBuffs);
+  }
+
+  private redrawBadges(layout: PortraitLayout, buffs: BuffSnapshot): void {
+    const count = Math.min(buffs.stacks.length, MAX_BADGES);
+    const { hudRect } = layout;
+    const availW = hudRect.width - 20;
+    const gap = 5;
+    const pillW = count > 0 ? Math.min(54, Math.floor((availW - gap * (count - 1)) / count)) : 50;
+    const pillH = 15;
+    const totalW = count > 0 ? count * pillW + (count - 1) * gap : 0;
+    const startX = hudRect.x + Math.floor((hudRect.width - totalW) / 2);
+    const y = hudRect.y + hudRect.height - pillH - 4;
+
+    for (let i = 0; i < MAX_BADGES; i += 1) {
+      const node = this.badges[i]!;
+      if (i >= count) {
+        node.root.visible = false;
+        continue;
+      }
+      const stack = buffs.stacks[i]!;
+      const def = getBuffDefinition(stack.id);
+      const x = startX + i * (pillW + gap);
+      node.root.position.set(x, y);
+      node.root.visible = true;
+      node.bg
+        .clear()
+        .roundRect(0, 0, pillW, pillH, 4)
+        .fill({ color: PANEL_DARK, alpha: 0.94 })
+        .stroke({ width: 1.2, color: def.accentColor, alpha: 0.9 });
+      node.label.text = `${def.shortTag}×${stack.level}`;
+      node.label.style.fill = def.accentColor;
+      node.label.position.set(pillW / 2, pillH / 2);
+    }
+  }
+
+  private redrawSkillButtons(layout: PortraitLayout, buffs: BuffSnapshot): void {
+    const { skillBarRect } = layout;
+    const barVisible = skillBarRect.height >= 16;
+    const playing = this.lastPhase === 'PLAYING';
+    const btnH = Math.max(18, skillBarRect.height);
+    const btnW = Math.min(104, Math.floor((skillBarRect.width - 12) / 2.6));
+
+    const hasReroll = this.getOwnedLevel('REROLL_TRAY') > 0;
+    if (barVisible && hasReroll) {
+      const usable = playing && buffs.rerollCharges > 0;
+      this.drawSkillButton(
+        this.rerollBtn,
+        skillBarRect.x,
+        skillBarRect.y,
+        btnW,
+        btnH,
+        `REROLL (${buffs.rerollCharges})`,
+        usable ? CYAN : MUTED,
+        usable ? 1 : 0.45,
+        false,
+      );
+    } else {
+      this.rerollBtn.root.visible = false;
+    }
+
+    const hasBomb = this.getOwnedLevel('SAFETY_BOMB') > 0;
+    if (barVisible && hasBomb) {
+      const usable = playing && buffs.bombCharges > 0;
+      const label = this.bombArmed ? 'CANCEL BOMB' : `BOMB (${buffs.bombCharges})`;
+      const accent = this.bombArmed ? GOLD : usable ? MAGENTA : MUTED;
+      this.drawSkillButton(
+        this.bombBtn,
+        skillBarRect.x + skillBarRect.width - btnW,
+        skillBarRect.y,
+        btnW,
+        btnH,
+        label,
+        accent,
+        usable || this.bombArmed ? 1 : 0.45,
+        this.bombArmed,
+      );
+    } else {
+      this.bombBtn.root.visible = false;
+    }
+  }
+
+  private drawSkillButton(
+    node: PillNode,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    text: string,
+    accent: number,
+    alpha: number,
+    highlighted: boolean,
+  ): void {
+    node.root.position.set(x, y);
+    node.root.visible = true;
+    node.root.alpha = alpha;
+    node.root.hitArea = new Rectangle(-4, -5, w + 8, h + 10);
+    node.bg
+      .clear()
+      .roundRect(0, 0, w, h, 6)
+      .fill({ color: highlighted ? 0x2c1130 : PANEL_DARK, alpha: 0.96 })
+      .stroke({ width: highlighted ? 2 : 1.3, color: accent, alpha: 0.95 });
+    node.label.text = text;
+    node.label.style.fill = highlighted ? GOLD : accent;
+    node.label.position.set(w / 2, h / 2);
+  }
+}
