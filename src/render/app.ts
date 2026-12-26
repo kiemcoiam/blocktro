@@ -5,8 +5,11 @@ import { RunController } from '../core/runController';
 import type { DebugBridgeHandle } from '../debug/debugBridge';
 import { createStorageService } from '../platform/storage';
 import { createDomainEventBus } from '../shared/eventBus';
-import { TRAY_SIZE } from '../shared/types';
-import { createTileTextureAtlas } from '../themes/tileTextures';
+import { TRAY_SIZE, type ThemeId } from '../shared/types';
+import {
+  DEFAULT_THEME_ID, getNextThemeId, getThemeDefinition, selectStageTheme, type ThemeDefinition,
+} from '../themes/themeRegistry';
+import { createTileAtlasCache } from '../themes/tileTextures';
 import { createBuffPickerOverlay } from '../ui/buffPickerOverlay';
 import {
   buildHudViewModel, buildRunOverModel, buildStageIntroModel, canInteractWithBoard, formatMoveHint,
@@ -14,6 +17,7 @@ import {
 } from '../ui/hudModel';
 import { HudView, hudToneToColor } from '../ui/hudView';
 import { createGameOverlays } from '../ui/overlays';
+import { BackgroundView } from './backgroundView';
 import { BoardView } from './boardView';
 import { BombController } from './bombController';
 import { DragController, type DragHost } from './dragController';
@@ -21,9 +25,7 @@ import { clampResolution, computePortraitLayout, type PortraitLayout, type SafeA
 import { SkillBarView } from './skillBarView';
 import { TrayView } from './trayView';
 
-const COLORS = { bg: 0x070913, stage: 0x0c1124, cyan: 0x3bf0ff, magenta: 0xff3d8b, gold: 0xffc857, muted: 0x8ea4d2 } as const;
 const INITIAL_SEED = 20261225;
-
 // Compile-time static guard so Vite/Rollup strips debug code/CSS from Production builds.
 const DEBUG_ENABLED =
   import.meta.env.VITE_ENABLE_DEBUG !== 'false' && import.meta.env.VITE_ENABLE_DEBUG !== '0' &&
@@ -42,13 +44,14 @@ const readSafeAreaInsets = (probe: HTMLDivElement): SafeAreaInsets => {
 const isEditableTarget = (t: EventTarget | null): boolean =>
   t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 const timerBucket = (s: number): number => (s < 10 ? Math.floor(s * 10) : Math.ceil(s));
-const colorToTone = (c?: number): HudTone | undefined =>
-  c === undefined ? undefined : c === COLORS.gold ? 'gold' : c === COLORS.magenta ? 'magenta' : c === COLORS.muted ? 'muted' : 'cyan';
 
 export async function mountApp(container: HTMLElement): Promise<() => void> {
   const cappedResolution = clampResolution(window.devicePixelRatio || 1);
+  let activeThemeId: ThemeId = DEFAULT_THEME_ID;
+  let activeTheme: ThemeDefinition = getThemeDefinition(activeThemeId);
+
   const app = new Application();
-  await app.init({ antialias: true, backgroundColor: COLORS.bg, resolution: cappedResolution, autoDensity: true, resizeTo: container, powerPreference: 'high-performance' });
+  await app.init({ antialias: true, backgroundColor: activeTheme.ui.appBg, resolution: cappedResolution, autoDensity: true, resizeTo: container, powerPreference: 'high-performance' });
 
   const storage = createStorageService();
   await storage.load();
@@ -56,22 +59,43 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   container.replaceChildren(app.canvas);
 
   const safeProbe = createSafeAreaProbe();
-  const tileAtlas = createTileTextureAtlas(app.renderer, { resolution: cappedResolution });
-  const boardView = new BoardView(tileAtlas); const trayView = new TrayView(tileAtlas);
+  const atlasCache = createTileAtlasCache(app.renderer, { resolution: cappedResolution });
+  const initialAtlas = atlasCache.getAtlas(activeThemeId);
+  const backgroundView = new BackgroundView(app.renderer, activeTheme, cappedResolution);
+  const boardView = new BoardView(initialAtlas); const trayView = new TrayView(initialAtlas);
   const eventBus = createDomainEventBus(); const runController = new RunController({ seed: INITIAL_SEED, eventBus });
 
   let debugBridge: DebugBridgeHandle | null = null;
   let screen: UiScreen = 'TITLE'; let pauseFromTitle = false; let stageIntroActive = false;
   let bestBeforeRun = storage.getBestScore(); let autoSeedCounter = 0;
+  let lastStageThemeKey = `${runController.getState().seed}:${runController.getState().stageNumber}`;
   const nextAutoSeed = (): number => (((Date.now() & 0x7fffffff) ^ Math.imul(++autoSeedCounter, 2654435761)) >>> 0) || 1;
+  const colorToTone = (c?: number): HudTone | undefined =>
+    c === undefined ? undefined : c === activeTheme.ui.accentGold ? 'gold' : c === activeTheme.ui.accentSecondary ? 'magenta' : c === activeTheme.ui.textMuted ? 'muted' : 'cyan';
 
   const root = new Container({ label: 'RootStage' });
-  const cabinetBackdrop = new Graphics(); const scanlines = new Graphics({ eventMode: 'none' });
+  const scanlines = new Graphics({ eventMode: 'none' });
 
   const cancelInteractions = (): void => { dragController.cancelActiveDrag(); bombController.setArmed(false); };
   const canDragPlay = (): boolean => runController.getPhase() === 'PLAYING' && canInteractWithBoard(screen, stageIntroActive, bombController.isArmed());
-  const showStageIntro = (): void => { stageIntroActive = true; overlays.showStageIntro(buildStageIntroModel(runController.getState())); };
+  const showStageIntro = (): void => { stageIntroActive = true; overlays.showStageIntro(buildStageIntroModel(runController.getState(), activeTheme)); };
   const closeTransient = (): void => { cancelInteractions(); overlays.dismissStageIntro(); stageIntroActive = false; };
+
+  const applyTheme = (themeId: ThemeId, animateTransition = true): void => {
+    activeThemeId = themeId; activeTheme = getThemeDefinition(themeId);
+    app.renderer.background.color = activeTheme.ui.appBg;
+    const atlas = atlasCache.getAtlas(themeId);
+    backgroundView.setTheme(activeTheme, animateTransition);
+    boardView.setTextures(atlas); trayView.setTextures(atlas); dragController.setTextures(atlas);
+    hudView.setTheme(activeTheme); skillBarView.setTheme(activeTheme.ui);
+  };
+
+  const syncThemeForCurrentStage = (animateTransition = true): void => {
+    const st = runController.getState(); const key = `${st.seed}:${st.stageNumber}`;
+    if (key === lastStageThemeKey) return;
+    lastStageThemeKey = key;
+    applyTheme(selectStageTheme(st.stageNumber, st.seed, st.stageNumber > 1 ? activeThemeId : null), animateTransition);
+  };
 
   const syncPlayability = (): void => {
     const board = runController.getBoard();
@@ -92,7 +116,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     });
     hudView.sync(model, skillBarView.hasAnyBadge());
     const showHint = bombController.isArmed() || model.needsRescue || Boolean(hintOverride) || (skillBarView.hasAnyBadge() && !skillBarView.hasAnySkillButton());
-    skillBarView.syncHint(model.hintText, hintColor ?? hudToneToColor(model.hintTone), showHint);
+    skillBarView.syncHint(model.hintText, hintColor ?? hudToneToColor(model.hintTone, activeTheme.ui), showHint);
   };
 
   const openTitleScreen = (): void => {
@@ -129,6 +153,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   };
 
   const syncAll = (animateTray: boolean, hintOverride?: string, hintColor?: number): void => {
+    syncThemeForCurrentStage(true);
     boardView.clearPreview(); boardView.syncBoard(runController.getBoard());
     trayView.setTray(runController.getState().tray, animateTray);
     syncPhaseOverlays(); syncPlayability(); syncHud(hintOverride, hintColor); debugBridge?.overlay.refreshNow();
@@ -137,6 +162,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     closeTransient(); overlays.hideModal(); buffPicker.hide();
     bestBeforeRun = storage.getBestScore();
     runController.startRun(typeof seedInput === 'string' ? resolveRunSeed(seedInput, nextAutoSeed) : (seedInput ?? nextAutoSeed()));
+    lastStageThemeKey = '';
     debugBridge?.onReset(runController.getState().seed);
     screen = 'PLAYING'; syncAll(true); if (!skipIntro) showStageIntro();
   };
@@ -184,10 +210,10 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     host: {
       onDetonate: (row, col) => {
         const res = runController.useBomb(row, col);
-        if (!res.ok || !res.bombResult) { syncHud('EMPTY 3×3 ZONE', COLORS.magenta); return false; }
+        if (!res.ok || !res.bombResult) { syncHud('EMPTY 3×3 ZONE', activeTheme.ui.accentSecondary); return false; }
         debugBridge?.markSnapshotMode();
         const b = res.bombResult;
-        syncAll(false, b.bonusPoints > 0 ? `BLAST -${b.destroyedCells.length} (+${b.bonusPoints})` : `BLAST -${b.destroyedCells.length}`, COLORS.gold);
+        syncAll(false, b.bonusPoints > 0 ? `BLAST -${b.destroyedCells.length} (+${b.bonusPoints})` : `BLAST -${b.destroyedCells.length}`, activeTheme.ui.accentGold);
         return true;
       },
       onArmChange: () => syncHud(),
@@ -198,7 +224,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     onRerollTap: () => {
       if (screen !== 'PLAYING' || stageIntroActive || runController.getPhase() !== 'PLAYING') return;
       cancelInteractions();
-      if (runController.useReroll()) { debugBridge?.markSnapshotMode(); syncAll(true, 'TRAY REROLLED!', COLORS.cyan); }
+      if (runController.useReroll()) { debugBridge?.markSnapshotMode(); syncAll(true, 'TRAY REROLLED!', activeTheme.ui.accentPrimary); }
     },
     onBombTap: () => {
       if (screen !== 'PLAYING' || stageIntroActive || runController.getPhase() !== 'PLAYING') return;
@@ -220,18 +246,21 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
       if (trayRefilledThisMove) trayView.setTray(runController.getState().tray, true); else trayView.clearSlot(slotIndex);
       syncPhaseOverlays(); syncPlayability();
       const hint = runController.getPhase() === 'PLAYING' ? formatMoveHint(outcome.placeResult, outcome.scoreBreakdown, goldSpawnedThisMove) : null;
-      syncHud(hint?.text, hint ? hudToneToColor(hint.tone) : undefined); debugBridge?.overlay.refreshNow();
+      syncHud(hint?.text, hint ? hudToneToColor(hint.tone, activeTheme.ui) : undefined); debugBridge?.overlay.refreshNow();
       return true;
     },
   };
 
-  const dragController = new DragController({ canvas: app.canvas, atlas: tileAtlas, boardView, trayView, host: dragHost });
-  root.addChild(cabinetBackdrop, hudView.container, boardView.container, trayView.container, skillBarView.container, dragController.container, scanlines);
+  const dragController = new DragController({ canvas: app.canvas, atlas: initialAtlas, boardView, trayView, host: dragHost });
+  root.addChild(backgroundView.container, hudView.container, boardView.container, trayView.container, skillBarView.container, dragController.container, scanlines);
   app.stage.addChild(root);
 
   if (debugBridgeMod) {
     debugBridge = debugBridgeMod.createDebugBridge({
       runController, cancelInteractions, resetSession: (seed) => startNewRun(seed, true),
+      getThemeId: () => activeThemeId,
+      setThemeId: (themeId) => applyTheme(themeId, true),
+      cycleTheme: () => { const next = getNextThemeId(activeThemeId); applyTheme(next, true); return next; },
       syncAll: (animateTray, hintOverride, hintColor) => {
         if (screen === 'TITLE' || screen === 'PAUSED') { overlays.hideModal(); screen = 'PLAYING'; }
         syncAll(animateTray, hintOverride, hintColor);
@@ -246,13 +275,11 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
       readSafeAreaInsets(safeProbe),
     );
     const { stageRect } = layout;
-    cabinetBackdrop.clear().roundRect(stageRect.x + 1, stageRect.y + 1, stageRect.width - 2, stageRect.height - 2, 16)
-      .fill({ color: COLORS.stage, alpha: 0.98 }).stroke({ width: 1.5, color: COLORS.cyan, alpha: 0.24 });
     scanlines.clear();
     for (let y = stageRect.y + 4; y < stageRect.y + stageRect.height - 4; y += 4) scanlines.moveTo(stageRect.x + 6, y).lineTo(stageRect.x + stageRect.width - 6, y);
     scanlines.stroke({ width: 1, color: 0x000000, alpha: 0.12 });
-    hudView.applyLayout(layout); boardView.applyLayout(layout); trayView.applyLayout(layout);
-    dragController.applyLayout(layout); skillBarView.applyLayout(layout); bombController.applyLayout(layout);
+    backgroundView.applyLayout(layout); hudView.applyLayout(layout); boardView.applyLayout(layout);
+    trayView.applyLayout(layout); dragController.applyLayout(layout); skillBarView.applyLayout(layout); bombController.applyLayout(layout);
   };
 
   const onKeyDown = (event: KeyboardEvent): void => {
@@ -268,7 +295,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
 
   const onTick = (ticker: Ticker): void => {
     const dt = Math.min(0.05, ticker.deltaMS * 0.001);
-    hudView.update(dt); boardView.update(dt); trayView.update(dt); dragController.update(dt); skillBarView.update(dt);
+    backgroundView.update(dt); hudView.update(dt); boardView.update(dt); trayView.update(dt); dragController.update(dt); skillBarView.update(dt);
     const prevRem = runController.getRemainingTimeSeconds();
     if (prevRem !== null && shouldTickStageTimer(screen, stageIntroActive, runController.getPhase())) {
       const timedOut = runController.tickTimer(dt);
@@ -281,7 +308,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   scanlines.visible = storage.getSettings().crtEnabled;
   window.addEventListener('keydown', onKeyDown); window.addEventListener('resize', handleResize);
   window.addEventListener('orientationchange', handleResize); window.visualViewport?.addEventListener('resize', handleResize);
-  app.ticker.add(onTick); handleResize();
+  app.ticker.add(onTick); handleResize(); applyTheme(DEFAULT_THEME_ID, false);
   boardView.syncBoard(runController.getBoard()); trayView.setTray(runController.getState().tray, false);
   openTitleScreen();
 
@@ -291,7 +318,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     window.visualViewport?.removeEventListener('resize', handleResize);
     overlays.destroy(); buffPicker.destroy(); bombController.destroy(); skillBarView.destroy();
     hudView.destroy(); debugBridge?.destroy(); safeProbe.remove();
-    dragController.destroy(); boardView.destroy(); trayView.destroy(); tileAtlas.destroy();
+    dragController.destroy(); boardView.destroy(); trayView.destroy(); backgroundView.destroy(); atlasCache.destroy();
     app.destroy({ removeView: true }, { children: true });
   };
 }

@@ -55,23 +55,11 @@ export class DragController {
   private atlas: TileTextureAtlas;
   private layout: PortraitLayout | null = null;
   private mode: DragMode = 'idle';
-  private activePointerId = -1;
-  private activePointerType = 'mouse';
-  private activeSlotIndex = -1;
-  private activePiece: PieceInstance | null = null;
-  private activeDef: PieceDefinition | null = null;
-
-  private startX = 0;
-  private startY = 0;
-  private targetX = 0;
-  private targetY = 0;
-  private currentX = 0;
-  private currentY = 0;
-  private startScale = 1;
-  private currentScale = 1;
-  private animElapsed = 0;
-  private snapRow = -1;
-  private snapCol = -1;
+  private activePointerId = -1; private activePointerType = 'mouse'; private activeSlotIndex = -1;
+  private activePiece: PieceInstance | null = null; private activeDef: PieceDefinition | null = null;
+  private startX = 0; private startY = 0; private targetX = 0; private targetY = 0;
+  private currentX = 0; private currentY = 0; private startScale = 1; private currentScale = 1;
+  private animElapsed = 0; private snapRow = -1; private snapCol = -1;
 
   constructor(options: DragControllerOptions) {
     this.canvas = options.canvas;
@@ -112,6 +100,11 @@ export class DragController {
     this.atlas = atlas;
     if (this.activePiece && this.activeDef && this.layout) {
       this.bindPieceSprites(this.activePiece, this.activeDef, this.layout);
+    } else {
+      for (let i = 0; i < MAX_PIECE_CELLS; i += 1) {
+        this.shadowSprites[i]!.texture = atlas.empty;
+        this.tileSprites[i]!.texture = atlas.empty;
+      }
     }
   }
 
@@ -290,6 +283,7 @@ export class DragController {
         shadow.width = shadow.height = tile.width = tile.height = cellSize;
         shadow.visible = tile.visible = true;
       } else {
+        shadow.texture = tile.texture = this.atlas.empty;
         shadow.visible = tile.visible = false;
       }
     }

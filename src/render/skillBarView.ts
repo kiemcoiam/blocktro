@@ -1,16 +1,13 @@
 import { Container, Graphics, Rectangle, Text, type FederatedPointerEvent } from 'pixi.js';
 import { getBuffDefinition } from '../core/buffs';
 import type { BuffSnapshot, RunPhase } from '../shared/types';
+import { DEFAULT_THEME_ID, getThemeDefinition, type ThemeUiPalette } from '../themes/themeRegistry';
 import type { PortraitLayout } from './layout';
 
 const MONO_FONT = '"Courier New", ui-monospace, SFMono-Regular, Menlo, monospace';
 const MAX_BADGES = 6;
 const HUD_RIGHT_CONTROLS_RESERVE = 86;
-const CYAN = 0x3bf0ff;
-const MAGENTA = 0xff3d8b;
-const GOLD = 0xffc857;
-const PANEL_DARK = 0x0a1024;
-const MUTED = 0x6b7fa8;
+const DEFAULT_UI = getThemeDefinition(DEFAULT_THEME_ID).ui;
 
 export interface SkillBarCallbacks {
   readonly onRerollTap: () => void;
@@ -56,6 +53,7 @@ export class SkillBarView {
   private readonly callbacks: SkillBarCallbacks;
 
   private layout: PortraitLayout | null = null;
+  private ui: ThemeUiPalette = DEFAULT_UI;
   private lastBuffs: BuffSnapshot | null = null;
   private lastPhase: RunPhase = 'PLAYING';
   private bombArmed = false;
@@ -79,7 +77,7 @@ export class SkillBarView {
     this.bombBtn.root.eventMode = 'static';
     this.bombBtn.root.cursor = 'pointer';
     this.bombBtn.root.on('pointertap', this.handleBombTap);
-    this.hintText = createMonoLabel(9, MUTED);
+    this.hintText = createMonoLabel(9, DEFAULT_UI.textMuted);
     this.hintText.visible = false;
 
     this.container.addChild(this.hintText, this.rerollBtn.root, this.bombBtn.root);
@@ -96,6 +94,11 @@ export class SkillBarView {
 
   applyLayout(layout: PortraitLayout): void {
     this.layout = layout;
+    this.redraw();
+  }
+
+  setTheme(ui: ThemeUiPalette): void {
+    this.ui = ui;
     this.redraw();
   }
 
@@ -180,7 +183,7 @@ export class SkillBarView {
       node.bg
         .clear()
         .roundRect(0, 0, pillW, pillH, 4)
-        .fill({ color: PANEL_DARK, alpha: 0.94 })
+        .fill({ color: this.ui.hudBannerBg, alpha: 0.94 })
         .stroke({ width: 1.2, color: def.accentColor, alpha: 0.9 });
       node.label.text = `${def.shortTag}×${stack.level}`;
       node.label.style.fill = def.accentColor;
@@ -205,7 +208,7 @@ export class SkillBarView {
         btnW,
         btnH,
         `REROLL (${buffs.rerollCharges})`,
-        usable ? CYAN : MUTED,
+        usable ? this.ui.accentPrimary : this.ui.textMuted,
         usable ? 1 : 0.45,
         false,
       );
@@ -217,7 +220,7 @@ export class SkillBarView {
     if (barVisible && hasBomb) {
       const usable = playing && buffs.bombCharges > 0;
       const label = this.bombArmed ? 'CANCEL BOMB' : `BOMB (${buffs.bombCharges})`;
-      const accent = this.bombArmed ? GOLD : usable ? MAGENTA : MUTED;
+      const accent = this.bombArmed ? this.ui.accentGold : usable ? this.ui.accentSecondary : this.ui.textMuted;
       this.drawSkillButton(
         this.bombBtn,
         skillBarRect.x + skillBarRect.width - btnW,
@@ -252,10 +255,10 @@ export class SkillBarView {
     node.bg
       .clear()
       .roundRect(0, 0, w, h, 6)
-      .fill({ color: highlighted ? 0x2c1130 : PANEL_DARK, alpha: 0.96 })
+      .fill({ color: highlighted ? 0x2c1130 : this.ui.hudBannerBg, alpha: 0.96 })
       .stroke({ width: highlighted ? 2 : 1.3, color: accent, alpha: 0.95 });
     node.label.text = text;
-    node.label.style.fill = highlighted ? GOLD : accent;
+    node.label.style.fill = highlighted ? this.ui.accentGold : accent;
     node.label.position.set(w / 2, h / 2);
   }
 }

@@ -20,6 +20,7 @@ export interface DebugTelemetrySnapshot {
   readonly activeParticles?: number | null;
   readonly stageNumber?: number;
   readonly objectiveType?: ObjectiveType;
+  readonly themeId?: ThemeId;
   readonly phase?: string;
   readonly buffCount?: number;
 }
@@ -39,6 +40,7 @@ export interface DebugOverlayHost {
   onTriggerFail?: () => void;
   onSelectObjective?: (objective: ObjectiveType) => void;
   onSelectTheme?: (theme: ThemeId) => void;
+  onCycleTheme?: () => ThemeId | void;
   onGrantBuff?: (buff: BuffId) => void;
   onToggleCrt?: (enabled: boolean) => void;
   getCrtEnabled?: () => boolean;
@@ -138,6 +140,7 @@ export function createDebugOverlay(host: DebugOverlayHost, mountParent: HTMLElem
   const jsonBox = el('textarea', 'dbg-json'); jsonBox.placeholder = 'Replay or Snapshot JSON (copy / paste)...';
   const statusLine = el('div', 'dbg-status', '');
   const objSelect = mkSelect(OBJECTIVE_OPTIONS, !host.onSelectObjective);
+  const themeEnabled = Boolean(host.onSelectTheme || host.onCycleTheme);
   const themeSelect = mkSelect(THEME_OPTIONS, !host.onSelectTheme);
   const buffSelect = mkSelect(BUFF_OPTIONS, !host.onGrantBuff);
 
@@ -151,10 +154,12 @@ export function createDebugOverlay(host: DebugOverlayHost, mountParent: HTMLElem
     const nextPerf = `FPS ${currentFps}  |  FX ${snap.activeParticles == null ? 'N/A' : snap.activeParticles}  |  MEM ${readJsHeapMb()}`;
     if (nextPerf !== lastPerfText) { perfLine.textContent = nextPerf; lastPerfText = nextPerf; }
     const stagePrefix = snap.stageNumber !== undefined && snap.objectiveType ? `STG ${snap.stageNumber} ${snap.objectiveType}${snap.phase ? ` [${snap.phase}]` : ''}  |  ` : '';
+    const themeSuffix = snap.themeId ? `  |  THM ${snap.themeId}` : '';
     const buffSuffix = snap.buffCount !== undefined ? `  |  BUFFS ${snap.buffCount}` : '';
-    const nextMeta = `${stagePrefix}SEED ${snap.seed}  |  MOVES ${snap.moveCount}  |  CELLS ${snap.occupiedCells}/64  |  CORE ${snap.coreCount}${buffSuffix}`;
+    const nextMeta = `${stagePrefix}SEED ${snap.seed}  |  MOVES ${snap.moveCount}  |  CELLS ${snap.occupiedCells}/64  |  CORE ${snap.coreCount}${buffSuffix}${themeSuffix}`;
     if (nextMeta !== lastMetaText) { metaLine.textContent = nextMeta; lastMetaText = nextMeta; }
     if (snap.objectiveType && document.activeElement !== objSelect && objSelect.value !== snap.objectiveType) objSelect.value = snap.objectiveType;
+    if (snap.themeId && document.activeElement !== themeSelect && themeSelect.value !== snap.themeId) themeSelect.value = snap.themeId;
     if (snap.seed !== lastSeedShown && document.activeElement !== seedInput) { seedInput.value = String(snap.seed); lastSeedShown = snap.seed; }
   };
 
@@ -193,6 +198,31 @@ export function createDebugOverlay(host: DebugOverlayHost, mountParent: HTMLElem
     signal, '', !host.onToggleCrt,
   );
 
+  if (host.onSelectTheme) {
+    themeSelect.addEventListener('change', () => {
+      const picked = themeSelect.value as ThemeId;
+      host.onSelectTheme?.(picked);
+      syncTelemetry();
+      setStatus(`Theme: ${picked}`);
+    }, { signal });
+  }
+
+  const cycleTheme = (): void => {
+    let nextTheme: ThemeId | undefined;
+    if (host.onCycleTheme) {
+      const res = host.onCycleTheme();
+      if (res) nextTheme = res;
+    } else if (host.onSelectTheme) {
+      const idx = THEME_OPTIONS.indexOf(themeSelect.value as ThemeId);
+      nextTheme = THEME_OPTIONS[(idx + 1) % THEME_OPTIONS.length]!;
+      host.onSelectTheme(nextTheme);
+    }
+    const shown = nextTheme ?? host.getSnapshot().themeId ?? (themeSelect.value as ThemeId);
+    themeSelect.value = shown;
+    syncTelemetry();
+    setStatus(`Theme: ${shown}`);
+  };
+
   root.append(
     head,
     mkSection('PERF & STATE', perfLine, metaLine),
@@ -218,7 +248,7 @@ export function createDebugOverlay(host: DebugOverlayHost, mountParent: HTMLElem
         mkBtn('FAIL RUN', () => { host.onTriggerFail?.(); syncTelemetry(); setStatus('Run force-failed'); }, signal, 'dbg-btn--danger', !host.onTriggerFail),
       ),
       mkRow(objSelect, mkBtn('SET OBJ', () => { const o = objSelect.value as ObjectiveType; host.onSelectObjective?.(o); syncTelemetry(); setStatus(`Objective set to ${o}`); }, signal, '', !host.onSelectObjective)),
-      mkRow(themeSelect, mkBtn('THEME', () => host.onSelectTheme?.(themeSelect.value as ThemeId), signal, '', !host.onSelectTheme)),
+      mkRow(themeSelect, mkBtn('THEME', cycleTheme, signal, 'dbg-btn--accent', !themeEnabled)),
       mkRow(
         buffSelect,
         mkBtn(

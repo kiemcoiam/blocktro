@@ -219,12 +219,17 @@
 }
 
 .stage-intro__card {
+  --intro-accent: #3bf0ff;
+  --intro-secondary: #ff3d8b;
+  --intro-gold: #ffc857;
+  --intro-bg-top: #121933;
+  --intro-bg-bottom: #070913;
   width: min(340px, 92vw);
   padding: 16px 14px;
   border-radius: 12px;
-  border: 2px solid #3bf0ff;
-  background: linear-gradient(180deg, rgba(16, 23, 52, 0.96) 0%, rgba(8, 12, 28, 0.96) 100%);
-  box-shadow: 0 0 28px rgba(59, 240, 255, 0.34);
+  border: 2px solid var(--intro-accent);
+  background: linear-gradient(180deg, var(--intro-bg-top) 0%, var(--intro-bg-bottom) 100%);
+  box-shadow: 0 0 28px color-mix(in srgb, var(--intro-accent) 40%, transparent);
   text-align: center;
   display: flex;
   flex-direction: column;
@@ -233,10 +238,21 @@
   animation: introSlideIn 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
-.stage-intro__card--boss { border-color: #ffc857; box-shadow: 0 0 32px rgba(255, 200, 87, 0.42); }
-.stage-intro__stage { font-size: 11px; font-weight: 800; letter-spacing: 2px; color: #ffc857; }
+.stage-intro__card--boss { border-color: var(--intro-gold); box-shadow: 0 0 32px color-mix(in srgb, var(--intro-gold) 48%, transparent); }
+.stage-intro__stage { font-size: 11px; font-weight: 800; letter-spacing: 2px; color: var(--intro-gold); }
+.stage-intro__theme {
+  align-self: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 1.6px;
+  color: var(--intro-accent);
+  border: 1px solid color-mix(in srgb, var(--intro-accent) 55%, transparent);
+  background: rgba(5, 8, 20, 0.55);
+}
 .stage-intro__title { font-size: 20px; font-weight: 900; letter-spacing: 2px; color: #ffffff; }
-.stage-intro__goal { font-size: 12px; font-weight: 700; letter-spacing: 1px; color: #3bf0ff; }
+.stage-intro__goal { font-size: 12px; font-weight: 700; letter-spacing: 1px; color: var(--intro-accent); }
 .stage-intro__skip { margin-top: 2px; font-size: 9px; letter-spacing: 1.2px; color: #8ea4d2; }
 
 @keyframes crtPopIn {

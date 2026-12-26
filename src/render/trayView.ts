@@ -221,7 +221,9 @@ export class TrayView {
 
     if (!piece || !this.layout) {
       for (let i = 0; i < MAX_PIECE_CELLS; i += 1) {
-        slot.sprites[i]!.visible = false;
+        const sprite = slot.sprites[i]!;
+        sprite.texture = this.atlas.empty;
+        sprite.visible = false;
       }
       return;
     }
@@ -245,6 +247,7 @@ export class TrayView {
         sprite.height = cellSize;
         sprite.visible = true;
       } else {
+        sprite.texture = this.atlas.empty;
         sprite.visible = false;
       }
     }
@@ -257,8 +260,8 @@ export class TrayView {
     this.backdropGraphics.clear();
     this.backdropGraphics
       .roundRect(trayRect.x, trayRect.y, trayRect.width, trayRect.height, 12)
-      .fill({ color: palette.trayBg, alpha: 0.96 })
-      .stroke({ width: 1.5, color: palette.trayBorder, alpha: 0.42 });
+      .fill({ color: palette.trayBg, alpha: 0.92 })
+      .stroke({ width: 1.5, color: palette.trayBorder, alpha: 0.45 });
 
     for (let i = 0; i < TRAY_SIZE; i += 1) {
       const rect = traySlotRects[i]!;
