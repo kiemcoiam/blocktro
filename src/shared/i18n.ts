@@ -42,7 +42,7 @@ export const UI_STRINGS: Readonly<Record<Language, UiStrings>> = Object.freeze({
     seedLabel: 'SEED', seedPlaceholder: 'RANDOM SEED',
     btnPlay: 'PLAY', btnSettings: 'SETTINGS',
     pauseHeading: 'PAUSED', settingsHeading: 'SETTINGS',
-    settingLanguage: 'LANGUAGE', settingCrt: 'CRT SCANLINES',
+    settingLanguage: 'LANGUAGE', settingCrt: 'CRT SHADER',
     settingSfx: 'SFX AUDIO', settingBgm: 'BGM MUSIC',
     toggleOn: 'ON', toggleOff: 'OFF',
     btnResume: 'RESUME', btnBack: 'BACK',

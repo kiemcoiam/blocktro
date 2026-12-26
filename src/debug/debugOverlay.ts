@@ -161,6 +161,7 @@ export function createDebugOverlay(host: DebugOverlayHost, mountParent: HTMLElem
     if (snap.objectiveType && document.activeElement !== objSelect && objSelect.value !== snap.objectiveType) objSelect.value = snap.objectiveType;
     if (snap.themeId && document.activeElement !== themeSelect && themeSelect.value !== snap.themeId) themeSelect.value = snap.themeId;
     if (snap.seed !== lastSeedShown && document.activeElement !== seedInput) { seedInput.value = String(snap.seed); lastSeedShown = snap.seed; }
+    if (host.onToggleCrt && host.getCrtEnabled) crtBtn.textContent = `CRT: ${host.getCrtEnabled() ? 'ON' : 'OFF'}`;
   };
 
   const setVisible = (next: boolean): void => {

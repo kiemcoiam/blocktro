@@ -130,6 +130,12 @@ export class BoardView {
     }
   }
 
+  /** Read-only lookup of the currently rendered cell value (used by FxPool for pre-clear shard colors). */
+  getRenderedCell(row: number, col: number): CellValue {
+    if (row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE) return CELL_EMPTY;
+    return this.cellValues[row * BOARD_SIZE + col] as CellValue;
+  }
+
   syncBoard(board: Board): void {
     let specialFound = false;
     for (let row = 0; row < BOARD_SIZE; row += 1) {
