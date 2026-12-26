@@ -6,7 +6,7 @@
 
 ## 1. Bản Tóm Tắt Dự Án (10 Giây)
 - **Tên dự án**: `BLOCKTRO` — Game xếp hình Block-Blast 8x8 phong cách **Roguelite CRT Retro kiểu Balatro** cho **iOS (App Store)**.
-- **Ngôn ngữ hiển thị trong game**: **English only** (ngắn gọn, punchy kiểu Balatro).
+- **Ngôn ngữ hiển thị trong game**: Song ngữ **English (`EN`) / Tiếng Việt (`VI`)** (ngắn gọn, punchy kiểu Balatro; mặc định `EN`, chuyển tức thì trong Pause / Settings).
 - **Tech Stack**: `TypeScript (strict)` + `PixiJS v8 (WebGL 2D + GLSL shaders)` + `Vite` + `Vitest` + `Capacitor (iOS native)`.
 - **Môi trường dev**: Windows (`Node.js`, `npm`, `Git`, `gh`) + test trực tiếp trên iPhone qua LAN Wi-Fi; build `.ipa` qua GitHub Actions `macos-latest` hoặc Mac cloud cuối kỳ.
 

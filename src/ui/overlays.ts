@@ -1,9 +1,13 @@
-import type { AppSettings } from '../platform/storage';
+import { DEFAULT_SETTINGS, type AppSettings } from '../platform/storage';
+import {
+  DEFAULT_LANGUAGE, formatPauseMeta, formatSeedMeta, getNextLanguage, getUiStrings, type Language,
+} from '../shared/i18n';
 import type { RunOverModel, StageIntroModel } from './hudModel';
 import './overlays.css';
 
 const STAGE_INTRO_DURATION_MS = 1350;
 
+export type BooleanSettingKey = 'crtEnabled' | 'sfxMuted' | 'bgmMuted';
 export interface TitleOverlayPayload { readonly bestScore: number; readonly seedValue?: string; }
 export interface PauseOverlayPayload {
   readonly stageNumber: number; readonly runScore: number; readonly seed: number;
@@ -16,10 +20,12 @@ export interface GameOverlaysCallbacks {
   readonly onRestartRun: () => void;
   readonly onReturnTitle: () => void;
   readonly onNewRun: () => void;
-  readonly onToggleSetting: (key: keyof AppSettings, nextValue: boolean) => void;
+  readonly onToggleSetting: (key: BooleanSettingKey, nextValue: boolean) => void;
+  readonly onChangeLanguage: (nextLanguage: Language) => void;
   readonly onStageIntroDone: () => void;
 }
 export interface GameOverlaysController {
+  setLanguage: (lang: Language) => void;
   showTitle: (payload: TitleOverlayPayload) => void;
   showStageIntro: (model: StageIntroModel) => void;
   dismissStageIntro: () => void;
@@ -29,6 +35,12 @@ export interface GameOverlaysController {
   showRunOver: (model: RunOverModel) => void;
   hideModal: () => void;
   destroy: () => void;
+}
+
+interface ToggleRowHandle {
+  readonly button: HTMLButtonElement;
+  setLabel: (text: string) => void;
+  setChecked: (checked: boolean, onText: string, offText: string) => void;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
@@ -45,107 +57,110 @@ function makeBtn(className: string, text: string, onClick: () => void, signal: A
   return btn;
 }
 
-function createToggle(label: string, onClick: () => void, signal: AbortSignal): { readonly button: HTMLButtonElement; setChecked: (v: boolean) => void } {
-  const button = makeBtn('crt-toggle-row', undefined as unknown as string, onClick, signal);
-  button.textContent = '';
+function createToggle(onClick: () => void, signal: AbortSignal): ToggleRowHandle {
+  const button = makeBtn('crt-toggle-row', '', onClick, signal);
   button.setAttribute('role', 'switch');
+  const labelSpan = el('span');
   const pill = el('span', 'crt-toggle-pill crt-toggle-pill--on', 'ON');
-  button.append(el('span', undefined, label), pill);
+  button.append(labelSpan, pill);
   return {
     button,
-    setChecked(checked: boolean): void {
+    setLabel: (text: string) => { labelSpan.textContent = text; },
+    setChecked(checked: boolean, onText: string, offText: string): void {
       button.setAttribute('aria-checked', String(checked));
-      pill.textContent = checked ? 'ON' : 'OFF';
+      pill.textContent = checked ? onText : offText;
       pill.className = checked ? 'crt-toggle-pill crt-toggle-pill--on' : 'crt-toggle-pill crt-toggle-pill--off';
     },
   };
 }
 
-function createStatBox(label: string, gold = false): { readonly box: HTMLDivElement; readonly value: HTMLDivElement } {
+function createStatBox(gold = false): { readonly box: HTMLDivElement; readonly labelEl: HTMLDivElement; readonly value: HTMLDivElement } {
   const box = el('div', 'crt-stat-box');
+  const labelEl = el('div', 'crt-stat-label');
   const value = el('div', gold ? 'crt-stat-value crt-stat-value--gold' : 'crt-stat-value', '0');
-  box.append(el('div', 'crt-stat-label', label), value);
-  return { box, value };
+  box.append(labelEl, value);
+  return { box, labelEl, value };
 }
 
-/** Lightweight English-only Retro CRT overlays kept `hidden` during active play for 60fps Zero-GC. */
+/** Lightweight bilingual EN/VI Retro CRT overlays kept `hidden` during active play for 60fps Zero-GC. */
 export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent: HTMLElement = document.body): GameOverlaysController {
   const abort = new AbortController();
   const { signal } = abort;
+  let currentLang: Language = DEFAULT_LANGUAGE;
+  let curSettings: AppSettings = { ...DEFAULT_SETTINGS };
+  let lastPausePayload: PauseOverlayPayload | null = null;
+  let lastRunOverSeed: number | null = null;
 
   const modalBackdrop = el('div', 'crt-overlay');
   modalBackdrop.hidden = true;
-  modalBackdrop.setAttribute('role', 'dialog');
-  modalBackdrop.setAttribute('aria-modal', 'true');
+  modalBackdrop.setAttribute('role', 'dialog'); modalBackdrop.setAttribute('aria-modal', 'true');
   const panel = el('section', 'crt-panel');
   modalBackdrop.append(panel);
 
   // 1. Title View
-  const titleView = el('div', 'crt-view');
-  titleView.hidden = true;
+  const titleView = el('div', 'crt-view'); titleView.hidden = true;
+  const titleTagline = el('p', 'crt-tagline');
+  const titleBestLabel = el('div', 'crt-stat-label');
   const titleBestVal = el('div', 'crt-stat-value crt-stat-value--gold', '0');
-  const titleBestCard = el('div', 'crt-stat-card');
-  titleBestCard.append(el('div', 'crt-stat-label', 'BEST SCORE'), titleBestVal);
+  const titleBestCard = el('div', 'crt-stat-card'); titleBestCard.append(titleBestLabel, titleBestVal);
   const seedRow = el('label', 'crt-seed-row');
+  const seedLabelEl = el('span', 'crt-seed-label');
   const seedInput = el('input', 'crt-seed-input');
-  seedInput.type = 'text'; seedInput.placeholder = 'RANDOM SEED'; seedInput.maxLength = 24;
-  seedInput.autocomplete = 'off'; seedInput.spellcheck = false;
+  seedInput.type = 'text'; seedInput.maxLength = 24; seedInput.autocomplete = 'off'; seedInput.spellcheck = false;
   seedInput.addEventListener('keydown', (e: KeyboardEvent) => { if (e.code === 'Enter') { e.preventDefault(); callbacks.onPlay(seedInput.value); } }, { signal });
-  seedRow.append(el('span', 'crt-seed-label', 'SEED'), seedInput);
-  const titleActions = el('div', 'crt-actions');
-  titleActions.append(
-    makeBtn('crt-btn crt-btn--primary', 'PLAY', () => callbacks.onPlay(seedInput.value), signal),
-    makeBtn('crt-btn crt-btn--secondary', 'SETTINGS', callbacks.onOpenSettingsFromTitle, signal),
-  );
-  titleView.append(el('h1', 'crt-logo', 'BLOCKTRO'), el('p', 'crt-tagline', '8×8 ROGUELITE BLOCK PUZZLE'), titleBestCard, seedRow, titleActions);
+  seedRow.append(seedLabelEl, seedInput);
+  const playBtn = makeBtn('crt-btn crt-btn--primary', '', () => callbacks.onPlay(seedInput.value), signal);
+  const settingsBtn = makeBtn('crt-btn crt-btn--secondary', '', callbacks.onOpenSettingsFromTitle, signal);
+  const titleActions = el('div', 'crt-actions'); titleActions.append(playBtn, settingsBtn);
+  titleView.append(el('h1', 'crt-logo', 'BLOCKTRO'), titleTagline, titleBestCard, seedRow, titleActions);
 
   // 2. Pause / Settings View
-  const pauseView = el('div', 'crt-view');
-  pauseView.hidden = true;
-  const pauseHeading = el('h2', 'crt-heading', 'PAUSED');
-  const pauseMeta = el('p', 'crt-meta', '');
-  let curSettings: AppSettings = { crtEnabled: true, sfxMuted: false, bgmMuted: false };
-  const crtToggle = createToggle('CRT SCANLINES', () => callbacks.onToggleSetting('crtEnabled', !curSettings.crtEnabled), signal);
-  const sfxToggle = createToggle('SFX AUDIO', () => callbacks.onToggleSetting('sfxMuted', !curSettings.sfxMuted), signal);
-  const bgmToggle = createToggle('BGM MUSIC', () => callbacks.onToggleSetting('bgmMuted', !curSettings.bgmMuted), signal);
+  const pauseView = el('div', 'crt-view'); pauseView.hidden = true;
+  const pauseHeading = el('h2', 'crt-heading');
+  const pauseMeta = el('p', 'crt-meta');
+  const langBtn = makeBtn('crt-toggle-row', '', () => callbacks.onChangeLanguage(getNextLanguage(curSettings.language)), signal);
+  const langLabelSpan = el('span');
+  const langPill = el('span', 'crt-lang-pill');
+  const langEnSeg = el('span', 'crt-lang-seg', 'EN');
+  const langViSeg = el('span', 'crt-lang-seg', 'VI');
+  langPill.append(langEnSeg, el('span', 'crt-lang-sep', '/'), langViSeg);
+  langBtn.append(langLabelSpan, langPill);
+  const crtToggle = createToggle(() => callbacks.onToggleSetting('crtEnabled', !curSettings.crtEnabled), signal);
+  const sfxToggle = createToggle(() => callbacks.onToggleSetting('sfxMuted', !curSettings.sfxMuted), signal);
+  const bgmToggle = createToggle(() => callbacks.onToggleSetting('bgmMuted', !curSettings.bgmMuted), signal);
   const settingsBox = el('div', 'crt-settings');
-  settingsBox.append(crtToggle.button, sfxToggle.button, bgmToggle.button);
-  const resumeBtn = makeBtn('crt-btn crt-btn--primary', 'RESUME', callbacks.onResume, signal);
-  const restartBtn = makeBtn('crt-btn crt-btn--secondary', 'RESTART RUN', callbacks.onRestartRun, signal);
-  const pauseTitleBtn = makeBtn('crt-btn crt-btn--ghost', 'TITLE SCREEN', callbacks.onReturnTitle, signal);
-  const pauseActions = el('div', 'crt-actions');
-  pauseActions.append(resumeBtn, restartBtn, pauseTitleBtn);
+  settingsBox.append(langBtn, crtToggle.button, sfxToggle.button, bgmToggle.button);
+  const resumeBtn = makeBtn('crt-btn crt-btn--primary', '', callbacks.onResume, signal);
+  const restartBtn = makeBtn('crt-btn crt-btn--secondary', '', callbacks.onRestartRun, signal);
+  const pauseTitleBtn = makeBtn('crt-btn crt-btn--ghost', '', callbacks.onReturnTitle, signal);
+  const pauseActions = el('div', 'crt-actions'); pauseActions.append(resumeBtn, restartBtn, pauseTitleBtn);
   pauseView.append(pauseHeading, pauseMeta, settingsBox, pauseActions);
 
   // 3. Run Over View
-  const runOverView = el('div', 'crt-view');
-  runOverView.hidden = true;
-  const failBadge = el('span', 'crt-badge crt-badge--reason', 'NO VALID MOVES');
-  const newBestBadge = el('span', 'crt-badge crt-badge--best', 'NEW BEST!');
-  newBestBadge.hidden = true;
-  const finalScoreStat = createStatBox('FINAL', true);
-  const stageReachedStat = createStatBox('STAGE');
-  const bestScoreStat = createStatBox('BEST', true);
-  const overGrid = el('div', 'crt-stat-grid');
-  overGrid.append(finalScoreStat.box, stageReachedStat.box, bestScoreStat.box);
-  const overSeedMeta = el('p', 'crt-meta', '');
-  const overActions = el('div', 'crt-actions');
-  overActions.append(
-    makeBtn('crt-btn crt-btn--primary', 'NEW RUN', callbacks.onNewRun, signal),
-    makeBtn('crt-btn crt-btn--ghost', 'TITLE SCREEN', callbacks.onReturnTitle, signal),
-  );
-  runOverView.append(el('h2', 'crt-heading crt-heading--danger', 'RUN OVER'), failBadge, newBestBadge, overGrid, overSeedMeta, overActions);
+  const runOverView = el('div', 'crt-view'); runOverView.hidden = true;
+  const runOverHeading = el('h2', 'crt-heading crt-heading--danger');
+  const failBadge = el('span', 'crt-badge crt-badge--reason');
+  const newBestBadge = el('span', 'crt-badge crt-badge--best'); newBestBadge.hidden = true;
+  const finalScoreStat = createStatBox(true);
+  const stageReachedStat = createStatBox();
+  const bestScoreStat = createStatBox(true);
+  const overGrid = el('div', 'crt-stat-grid'); overGrid.append(finalScoreStat.box, stageReachedStat.box, bestScoreStat.box);
+  const overSeedMeta = el('p', 'crt-meta');
+  const newRunBtn = makeBtn('crt-btn crt-btn--primary', '', callbacks.onNewRun, signal);
+  const overTitleBtn = makeBtn('crt-btn crt-btn--ghost', '', callbacks.onReturnTitle, signal);
+  const overActions = el('div', 'crt-actions'); overActions.append(newRunBtn, overTitleBtn);
+  runOverView.append(runOverHeading, failBadge, newBestBadge, overGrid, overSeedMeta, overActions);
   panel.append(titleView, pauseView, runOverView);
 
   // 4. Stage Intro Banner
-  const introBackdrop = el('div', 'stage-intro');
-  introBackdrop.hidden = true;
+  const introBackdrop = el('div', 'stage-intro'); introBackdrop.hidden = true;
   const introCard = el('div', 'stage-intro__card');
-  const introStageEl = el('div', 'stage-intro__stage', 'STAGE 1');
-  const introThemeEl = el('div', 'stage-intro__theme', 'DEEP SPACE');
-  const introTitleEl = el('div', 'stage-intro__title', 'SCORE RUSH');
-  const introGoalEl = el('div', 'stage-intro__goal', 'REACH 600 PTS');
-  introCard.append(introStageEl, introThemeEl, introTitleEl, introGoalEl, el('div', 'stage-intro__skip', 'TAP TO PLAY'));
+  const introStageEl = el('div', 'stage-intro__stage');
+  const introThemeEl = el('div', 'stage-intro__theme');
+  const introTitleEl = el('div', 'stage-intro__title');
+  const introGoalEl = el('div', 'stage-intro__goal');
+  const introSkipEl = el('div', 'stage-intro__skip');
+  introCard.append(introStageEl, introThemeEl, introTitleEl, introGoalEl, introSkipEl);
   introBackdrop.append(introCard);
   mountParent.append(introBackdrop, modalBackdrop);
 
@@ -162,13 +177,48 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
     titleView.hidden = true; pauseView.hidden = true; runOverView.hidden = true;
     panel.classList.remove('crt-panel--danger');
   };
+  const syncSettingsPills = (): void => {
+    const ui = getUiStrings(currentLang);
+    langEnSeg.className = curSettings.language === 'en' ? 'crt-lang-seg crt-lang-seg--active' : 'crt-lang-seg';
+    langViSeg.className = curSettings.language === 'vi' ? 'crt-lang-seg crt-lang-seg--active' : 'crt-lang-seg';
+    crtToggle.setChecked(curSettings.crtEnabled, ui.toggleOn, ui.toggleOff);
+    sfxToggle.setChecked(!curSettings.sfxMuted, ui.toggleOn, ui.toggleOff);
+    bgmToggle.setChecked(!curSettings.bgmMuted, ui.toggleOn, ui.toggleOff);
+  };
+  const applyLanguage = (lang: Language): void => {
+    currentLang = lang;
+    const ui = getUiStrings(lang);
+    titleTagline.textContent = ui.titleTagline; titleBestLabel.textContent = ui.titleBestLabel;
+    seedLabelEl.textContent = ui.seedLabel; seedInput.placeholder = ui.seedPlaceholder;
+    playBtn.textContent = ui.btnPlay; settingsBtn.textContent = ui.btnSettings;
+    langLabelSpan.textContent = ui.settingLanguage;
+    crtToggle.setLabel(ui.settingCrt); sfxToggle.setLabel(ui.settingSfx); bgmToggle.setLabel(ui.settingBgm);
+    restartBtn.textContent = ui.btnRestartRun; pauseTitleBtn.textContent = ui.btnTitleScreen;
+    if (lastPausePayload) {
+      pauseHeading.textContent = lastPausePayload.fromTitle ? ui.settingsHeading : ui.pauseHeading;
+      pauseMeta.textContent = formatPauseMeta(lastPausePayload.stageNumber, lastPausePayload.runScore, lastPausePayload.seed, lang);
+      resumeBtn.textContent = lastPausePayload.fromTitle ? ui.btnBack : ui.btnResume;
+    } else {
+      pauseHeading.textContent = ui.pauseHeading; resumeBtn.textContent = ui.btnResume;
+    }
+    runOverHeading.textContent = ui.runOverHeading; newBestBadge.textContent = ui.badgeNewBest;
+    finalScoreStat.labelEl.textContent = ui.statFinal; stageReachedStat.labelEl.textContent = ui.statStage;
+    bestScoreStat.labelEl.textContent = ui.statBest; newRunBtn.textContent = ui.btnNewRun;
+    overTitleBtn.textContent = ui.btnTitleScreen; introSkipEl.textContent = ui.introTapToPlay;
+    if (lastRunOverSeed !== null) overSeedMeta.textContent = formatSeedMeta(lastRunOverSeed, lang);
+    syncSettingsPills();
+  };
   const applySettings = (s: AppSettings): void => {
     curSettings = s;
-    crtToggle.setChecked(s.crtEnabled); sfxToggle.setChecked(!s.sfxMuted); bgmToggle.setChecked(!s.bgmMuted);
+    if (s.language !== currentLang) applyLanguage(s.language);
+    else syncSettingsPills();
   };
+
+  applyLanguage(DEFAULT_LANGUAGE);
   introBackdrop.addEventListener('pointerdown', () => dismissIntro(true), { signal });
 
   return {
+    setLanguage: applyLanguage,
     showTitle(payload: TitleOverlayPayload): void {
       dismissIntro(false); hideAllViews();
       titleBestVal.textContent = String(payload.bestScore);
@@ -177,10 +227,8 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
     },
     showStageIntro(model: StageIntroModel): void {
       clearIntroTimer();
-      introStageEl.textContent = model.stageLabel;
-      introThemeEl.textContent = model.themeName;
-      introTitleEl.textContent = model.objectiveTitle;
-      introGoalEl.textContent = model.objectiveGoal;
+      introStageEl.textContent = model.stageLabel; introThemeEl.textContent = model.themeName;
+      introTitleEl.textContent = model.objectiveTitle; introGoalEl.textContent = model.objectiveGoal;
       introCard.style.setProperty('--intro-accent', model.themeAccentHex);
       introCard.style.setProperty('--intro-secondary', model.themeSecondaryHex);
       introCard.style.setProperty('--intro-gold', model.themeGoldHex);
@@ -194,23 +242,21 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
     isStageIntroVisible: () => introVisible,
     showPause(payload: PauseOverlayPayload): void {
       dismissIntro(false); hideAllViews();
-      pauseHeading.textContent = payload.fromTitle ? 'SETTINGS' : 'PAUSED';
+      lastPausePayload = payload; curSettings = payload.settings;
+      applyLanguage(payload.settings.language);
       pauseMeta.hidden = payload.fromTitle;
-      pauseMeta.textContent = `STAGE ${payload.stageNumber}  •  TOTAL ${payload.runScore}  •  SEED ${payload.seed}`;
-      resumeBtn.textContent = payload.fromTitle ? 'BACK' : 'RESUME';
       restartBtn.hidden = payload.fromTitle; pauseTitleBtn.hidden = payload.fromTitle;
-      applySettings(payload.settings);
       pauseView.hidden = false; modalBackdrop.hidden = false;
     },
     updatePauseSettings: applySettings,
     showRunOver(model: RunOverModel): void {
-      dismissIntro(false); hideAllViews();
+      dismissIntro(false); hideAllViews(); lastRunOverSeed = model.seed;
       panel.classList.add('crt-panel--danger');
       failBadge.textContent = model.failReasonLabel; newBestBadge.hidden = !model.isNewBest;
       finalScoreStat.value.textContent = String(model.finalScore);
       stageReachedStat.value.textContent = String(model.stageReached);
       bestScoreStat.value.textContent = String(model.bestScore);
-      overSeedMeta.textContent = `SEED ${model.seed}`;
+      overSeedMeta.textContent = formatSeedMeta(model.seed, currentLang);
       runOverView.hidden = false; modalBackdrop.hidden = false;
     },
     hideModal(): void { modalBackdrop.hidden = true; hideAllViews(); },

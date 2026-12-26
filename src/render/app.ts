@@ -5,10 +5,9 @@ import { RunController } from '../core/runController';
 import type { DebugBridgeHandle } from '../debug/debugBridge';
 import { createStorageService } from '../platform/storage';
 import { createDomainEventBus } from '../shared/eventBus';
+import { formatBombBlastHint, formatBuffAcquiredHint, getUiStrings, type Language } from '../shared/i18n';
 import { TRAY_SIZE, type ThemeId } from '../shared/types';
-import {
-  DEFAULT_THEME_ID, getNextThemeId, getThemeDefinition, selectStageTheme, type ThemeDefinition,
-} from '../themes/themeRegistry';
+import { DEFAULT_THEME_ID, getNextThemeId, getThemeDefinition, selectStageTheme, type ThemeDefinition } from '../themes/themeRegistry';
 import { createTileAtlasCache } from '../themes/tileTextures';
 import { createBuffPickerOverlay } from '../ui/buffPickerOverlay';
 import {
@@ -26,17 +25,15 @@ import { SkillBarView } from './skillBarView';
 import { TrayView } from './trayView';
 
 const INITIAL_SEED = 20261225;
-// Compile-time static guard so Vite/Rollup strips debug code/CSS from Production builds.
 const DEBUG_ENABLED =
   import.meta.env.VITE_ENABLE_DEBUG !== 'false' && import.meta.env.VITE_ENABLE_DEBUG !== '0' &&
   (import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEBUG === 'true' || import.meta.env.VITE_ENABLE_DEBUG === '1');
 
-function createSafeAreaProbe(): HTMLDivElement {
-  const probe = document.createElement('div');
-  probe.setAttribute('aria-hidden', 'true');
+const createSafeAreaProbe = (): HTMLDivElement => {
+  const probe = document.createElement('div'); probe.setAttribute('aria-hidden', 'true');
   probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);';
   document.body.appendChild(probe); return probe;
-}
+};
 const readSafeAreaInsets = (probe: HTMLDivElement): SafeAreaInsets => {
   const s = window.getComputedStyle(probe);
   return { top: parseFloat(s.paddingTop) || 0, right: parseFloat(s.paddingRight) || 0, bottom: parseFloat(s.paddingBottom) || 0, left: parseFloat(s.paddingLeft) || 0 };
@@ -52,7 +49,6 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
 
   const app = new Application();
   await app.init({ antialias: true, backgroundColor: activeTheme.ui.appBg, resolution: cappedResolution, autoDensity: true, resizeTo: container, powerPreference: 'high-performance' });
-
   const storage = createStorageService();
   await storage.load();
   const debugBridgeMod = DEBUG_ENABLED ? await import('../debug/debugBridge') : null;
@@ -67,6 +63,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
 
   let debugBridge: DebugBridgeHandle | null = null;
   let screen: UiScreen = 'TITLE'; let pauseFromTitle = false; let stageIntroActive = false;
+  let activeLang: Language = storage.getSettings().language;
   let bestBeforeRun = storage.getBestScore(); let autoSeedCounter = 0;
   let lastStageThemeKey = `${runController.getState().seed}:${runController.getState().stageNumber}`;
   const nextAutoSeed = (): number => (((Date.now() & 0x7fffffff) ^ Math.imul(++autoSeedCounter, 2654435761)) >>> 0) || 1;
@@ -75,75 +72,62 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
 
   const root = new Container({ label: 'RootStage' });
   const scanlines = new Graphics({ eventMode: 'none' });
-
   const cancelInteractions = (): void => { dragController.cancelActiveDrag(); bombController.setArmed(false); };
   const canDragPlay = (): boolean => runController.getPhase() === 'PLAYING' && canInteractWithBoard(screen, stageIntroActive, bombController.isArmed());
-  const showStageIntro = (): void => { stageIntroActive = true; overlays.showStageIntro(buildStageIntroModel(runController.getState(), activeTheme)); };
+  const showStageIntro = (): void => { stageIntroActive = true; overlays.showStageIntro(buildStageIntroModel(runController.getState(), activeTheme, activeLang)); };
   const closeTransient = (): void => { cancelInteractions(); overlays.dismissStageIntro(); stageIntroActive = false; };
 
   const applyTheme = (themeId: ThemeId, animateTransition = true): void => {
     activeThemeId = themeId; activeTheme = getThemeDefinition(themeId);
     app.renderer.background.color = activeTheme.ui.appBg;
     const atlas = atlasCache.getAtlas(themeId);
-    backgroundView.setTheme(activeTheme, animateTransition);
-    boardView.setTextures(atlas); trayView.setTextures(atlas); dragController.setTextures(atlas);
-    hudView.setTheme(activeTheme); skillBarView.setTheme(activeTheme.ui);
+    backgroundView.setTheme(activeTheme, animateTransition); boardView.setTextures(atlas);
+    trayView.setTextures(atlas); dragController.setTextures(atlas); hudView.setTheme(activeTheme); skillBarView.setTheme(activeTheme.ui);
   };
-
   const syncThemeForCurrentStage = (animateTransition = true): void => {
     const st = runController.getState(); const key = `${st.seed}:${st.stageNumber}`;
     if (key === lastStageThemeKey) return;
-    lastStageThemeKey = key;
-    applyTheme(selectStageTheme(st.stageNumber, st.seed, st.stageNumber > 1 ? activeThemeId : null), animateTransition);
+    lastStageThemeKey = key; applyTheme(selectStageTheme(st.stageNumber, st.seed, st.stageNumber > 1 ? activeThemeId : null), animateTransition);
   };
-
   const syncPlayability = (): void => {
-    const board = runController.getBoard();
-    const playable = screen === 'PLAYING' && runController.getPhase() === 'PLAYING';
-    for (let i = 0; i < TRAY_SIZE; i += 1) {
-      const piece = runController.getTraySlot(i);
-      if (piece) trayView.setSlotPlayable(i, playable && board.canFitPiece(getPieceById(piece.defId)));
-    }
+    const board = runController.getBoard(); const playable = screen === 'PLAYING' && runController.getPhase() === 'PLAYING';
+    for (let i = 0; i < TRAY_SIZE; i += 1) { const p = runController.getTraySlot(i); if (p) trayView.setSlotPlayable(i, playable && board.canFitPiece(getPieceById(p.defId))); }
   };
-
   const syncHud = (hintOverride?: string, hintColor?: number): void => {
     const state = runController.getState(); const settings = storage.getSettings();
     skillBarView.sync(state.buffs, state.phase, bombController.isArmed());
     const model = buildHudViewModel({
       state, bestScore: storage.getBestScore(), bestBeforeRun, bombArmed: bombController.isArmed(),
       audioMuted: settings.sfxMuted && settings.bgmMuted, debugEnabled: DEBUG_ENABLED,
-      hintOverride, hintToneOverride: colorToTone(hintColor),
+      language: activeLang, hintOverride, hintToneOverride: colorToTone(hintColor),
     });
     hudView.sync(model, skillBarView.hasAnyBadge());
     const showHint = bombController.isArmed() || model.needsRescue || Boolean(hintOverride) || (skillBarView.hasAnyBadge() && !skillBarView.hasAnySkillButton());
     skillBarView.syncHint(model.hintText, hintColor ?? hudToneToColor(model.hintTone, activeTheme.ui), showHint);
   };
-
+  const applyLanguage = (lang: Language): void => {
+    activeLang = lang; document.documentElement.lang = lang;
+    overlays.setLanguage(lang); buffPicker.setLanguage(lang); skillBarView.setLanguage(lang); syncHud();
+  };
   const openTitleScreen = (): void => {
     closeTransient(); buffPicker.hide(); screen = 'TITLE'; pauseFromTitle = false;
     overlays.showTitle({ bestScore: storage.getBestScore() }); syncPlayability(); syncHud();
   };
   const openPauseModal = (fromTitle: boolean): void => {
-    closeTransient(); pauseFromTitle = fromTitle; screen = 'PAUSED';
-    const st = runController.getState();
-    overlays.showPause({ stageNumber: st.stageNumber, runScore: st.runScore, seed: st.seed, settings: storage.getSettings(), fromTitle });
-    syncPlayability();
+    closeTransient(); pauseFromTitle = fromTitle; screen = 'PAUSED'; const st = runController.getState();
+    overlays.showPause({ stageNumber: st.stageNumber, runScore: st.runScore, seed: st.seed, settings: storage.getSettings(), fromTitle }); syncPlayability();
   };
   const enterRunOver = (): void => {
-    closeTransient(); buffPicker.hide();
-    const st = runController.getState();
-    storage.recordRunScore(st.runScore); screen = 'RUN_OVER';
-    overlays.showRunOver(buildRunOverModel(st, storage.getBestScore(), isNewBestScore(st.runScore, bestBeforeRun)));
+    closeTransient(); buffPicker.hide(); const st = runController.getState(); storage.recordRunScore(st.runScore); screen = 'RUN_OVER';
+    overlays.showRunOver(buildRunOverModel(st, storage.getBestScore(), isNewBestScore(st.runScore, bestBeforeRun), activeLang));
     syncPlayability(); syncHud(); debugBridge?.overlay.refreshNow();
   };
-
   const syncPhaseOverlays = (): void => {
     const st = runController.getState();
     if (st.phase === 'STAGE_CLEARED') {
-      storage.recordRunScore(st.runScore); overlays.dismissStageIntro(); stageIntroActive = false; overlays.hideModal();
-      screen = 'BUFF_PICKER';
+      storage.recordRunScore(st.runScore); overlays.dismissStageIntro(); stageIntroActive = false; overlays.hideModal(); screen = 'BUFF_PICKER';
       if (st.buffs.pendingChoices.length > 0 && !buffPicker.isVisible()) {
-        buffPicker.show({ stageNumber: st.stageNumber, stageBonus: st.lastStageBonus, choices: st.buffs.pendingChoices, ownedStacks: st.buffs.stacks });
+        buffPicker.show({ stageNumber: st.stageNumber, stageBonus: st.lastStageBonus, choices: st.buffs.pendingChoices, ownedStacks: st.buffs.stacks, language: activeLang });
       }
       return;
     }
@@ -151,19 +135,15 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     if (st.phase === 'RUN_OVER') { if (screen !== 'RUN_OVER') enterRunOver(); return; }
     if (screen === 'BUFF_PICKER' || screen === 'RUN_OVER') { overlays.hideModal(); screen = 'PLAYING'; }
   };
-
   const syncAll = (animateTray: boolean, hintOverride?: string, hintColor?: number): void => {
-    syncThemeForCurrentStage(true);
-    boardView.clearPreview(); boardView.syncBoard(runController.getBoard());
+    syncThemeForCurrentStage(true); boardView.clearPreview(); boardView.syncBoard(runController.getBoard());
     trayView.setTray(runController.getState().tray, animateTray);
     syncPhaseOverlays(); syncPlayability(); syncHud(hintOverride, hintColor); debugBridge?.overlay.refreshNow();
   };
   const startNewRun = (seedInput?: number | string, skipIntro = false): void => {
-    closeTransient(); overlays.hideModal(); buffPicker.hide();
-    bestBeforeRun = storage.getBestScore();
+    closeTransient(); overlays.hideModal(); buffPicker.hide(); bestBeforeRun = storage.getBestScore();
     runController.startRun(typeof seedInput === 'string' ? resolveRunSeed(seedInput, nextAutoSeed) : (seedInput ?? nextAutoSeed()));
-    lastStageThemeKey = '';
-    debugBridge?.onReset(runController.getState().seed);
+    lastStageThemeKey = ''; debugBridge?.onReset(runController.getState().seed);
     screen = 'PLAYING'; syncAll(true); if (!skipIntro) showStageIntro();
   };
 
@@ -179,7 +159,6 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     },
     onStageTap: DEBUG_ENABLED ? () => debugBridge?.overlay.recordStageTap() : undefined,
   });
-
   const overlays = createGameOverlays({
     onPlay: (rawSeed) => startNewRun(rawSeed, false),
     onOpenSettingsFromTitle: () => openPauseModal(true),
@@ -191,40 +170,37 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
       const updated = storage.updateSettings({ [key]: nextValue });
       scanlines.visible = updated.crtEnabled; overlays.updatePauseSettings(updated); syncHud();
     },
+    onChangeLanguage: (nextLang) => {
+      const updated = storage.updateSettings({ language: nextLang });
+      overlays.updatePauseSettings(updated); applyLanguage(updated.language);
+    },
     onStageIntroDone: () => { stageIntroActive = false; },
   });
-
   const buffPicker = createBuffPickerOverlay({
     onPickBuff: (buffId) => {
       cancelInteractions();
-      if (runController.pickBuff(buffId)) {
-        const def = getBuffDefinition(buffId); screen = 'PLAYING';
-        syncAll(true, `${def.name} LV.${runController.getBuffLevel(buffId)}`, def.accentColor); showStageIntro();
-      }
+      if (!runController.pickBuff(buffId)) return;
+      screen = 'PLAYING'; syncAll(true, formatBuffAcquiredHint(buffId, runController.getBuffLevel(buffId), activeLang), getBuffDefinition(buffId).accentColor); showStageIntro();
     },
     onSkip: () => { cancelInteractions(); if (runController.advanceToNextStage()) { screen = 'PLAYING'; syncAll(true); showStageIntro(); } },
   });
-
   const bombController = new BombController({
     canvas: app.canvas, boardView,
     host: {
       onDetonate: (row, col) => {
         const res = runController.useBomb(row, col);
-        if (!res.ok || !res.bombResult) { syncHud('EMPTY 3×3 ZONE', activeTheme.ui.accentSecondary); return false; }
-        debugBridge?.markSnapshotMode();
-        const b = res.bombResult;
-        syncAll(false, b.bonusPoints > 0 ? `BLAST -${b.destroyedCells.length} (+${b.bonusPoints})` : `BLAST -${b.destroyedCells.length}`, activeTheme.ui.accentGold);
-        return true;
+        if (!res.ok || !res.bombResult) { syncHud(getUiStrings(activeLang).hintEmptyBombZone, activeTheme.ui.accentSecondary); return false; }
+        debugBridge?.markSnapshotMode(); const b = res.bombResult;
+        syncAll(false, formatBombBlastHint(b.destroyedCells.length, b.bonusPoints, activeLang), activeTheme.ui.accentGold); return true;
       },
       onArmChange: () => syncHud(),
     },
   });
-
   const skillBarView = new SkillBarView({
     onRerollTap: () => {
       if (screen !== 'PLAYING' || stageIntroActive || runController.getPhase() !== 'PLAYING') return;
       cancelInteractions();
-      if (runController.useReroll()) { debugBridge?.markSnapshotMode(); syncAll(true, 'TRAY REROLLED!', activeTheme.ui.accentPrimary); }
+      if (runController.useReroll()) { debugBridge?.markSnapshotMode(); syncAll(true, getUiStrings(activeLang).hintTrayRerolled, activeTheme.ui.accentPrimary); }
     },
     onBombTap: () => {
       if (screen !== 'PLAYING' || stageIntroActive || runController.getPhase() !== 'PLAYING') return;
@@ -232,7 +208,6 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
       if (runController.getState().buffs.bombCharges > 0) { dragController.cancelActiveDrag(); bombController.setArmed(true); }
     },
   });
-
   const dragHost: DragHost = {
     getPiece: (slotIndex) => (canDragPlay() ? runController.getTraySlot(slotIndex) : null),
     canPlacePiece: (def, row, col) => canDragPlay() && runController.getBoard().canPlacePiece(def, row, col),
@@ -245,12 +220,11 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
       boardView.syncBoard(runController.getBoard());
       if (trayRefilledThisMove) trayView.setTray(runController.getState().tray, true); else trayView.clearSlot(slotIndex);
       syncPhaseOverlays(); syncPlayability();
-      const hint = runController.getPhase() === 'PLAYING' ? formatMoveHint(outcome.placeResult, outcome.scoreBreakdown, goldSpawnedThisMove) : null;
+      const hint = runController.getPhase() === 'PLAYING' ? formatMoveHint(outcome.placeResult, outcome.scoreBreakdown, goldSpawnedThisMove, activeLang) : null;
       syncHud(hint?.text, hint ? hudToneToColor(hint.tone, activeTheme.ui) : undefined); debugBridge?.overlay.refreshNow();
       return true;
     },
   };
-
   const dragController = new DragController({ canvas: app.canvas, atlas: initialAtlas, boardView, trayView, host: dragHost });
   root.addChild(backgroundView.container, hudView.container, boardView.container, trayView.container, skillBarView.container, dragController.container, scanlines);
   app.stage.addChild(root);
@@ -258,8 +232,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   if (debugBridgeMod) {
     debugBridge = debugBridgeMod.createDebugBridge({
       runController, cancelInteractions, resetSession: (seed) => startNewRun(seed, true),
-      getThemeId: () => activeThemeId,
-      setThemeId: (themeId) => applyTheme(themeId, true),
+      getThemeId: () => activeThemeId, setThemeId: (themeId) => applyTheme(themeId, true),
       cycleTheme: () => { const next = getNextThemeId(activeThemeId); applyTheme(next, true); return next; },
       syncAll: (animateTray, hintOverride, hintColor) => {
         if (screen === 'TITLE' || screen === 'PAUSED') { overlays.hideModal(); screen = 'PLAYING'; }
@@ -281,7 +254,6 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     backgroundView.applyLayout(layout); hudView.applyLayout(layout); boardView.applyLayout(layout);
     trayView.applyLayout(layout); dragController.applyLayout(layout); skillBarView.applyLayout(layout); bombController.applyLayout(layout);
   };
-
   const onKeyDown = (event: KeyboardEvent): void => {
     if (isEditableTarget(event.target)) return;
     if (event.code === 'Escape') {
@@ -292,14 +264,12 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     if ((event.code === 'Space' || event.code === 'Enter') && screen === 'RUN_OVER' && !(event.target instanceof HTMLButtonElement)) { event.preventDefault(); startNewRun(undefined, false); }
     else if (event.code === 'KeyR' && screen === 'PLAYING') { event.preventDefault(); startNewRun(undefined, false); }
   };
-
   const onTick = (ticker: Ticker): void => {
     const dt = Math.min(0.05, ticker.deltaMS * 0.001);
     backgroundView.update(dt); hudView.update(dt); boardView.update(dt); trayView.update(dt); dragController.update(dt); skillBarView.update(dt);
     const prevRem = runController.getRemainingTimeSeconds();
     if (prevRem !== null && shouldTickStageTimer(screen, stageIntroActive, runController.getPhase())) {
-      const timedOut = runController.tickTimer(dt);
-      if (timedOut) enterRunOver();
+      if (runController.tickTimer(dt)) enterRunOver();
       else if (timerBucket(prevRem) !== timerBucket(runController.getRemainingTimeSeconds() ?? 0)) syncHud();
     }
     debugBridge?.overlay.tick(ticker.deltaMS);
@@ -308,7 +278,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   scanlines.visible = storage.getSettings().crtEnabled;
   window.addEventListener('keydown', onKeyDown); window.addEventListener('resize', handleResize);
   window.addEventListener('orientationchange', handleResize); window.visualViewport?.addEventListener('resize', handleResize);
-  app.ticker.add(onTick); handleResize(); applyTheme(DEFAULT_THEME_ID, false);
+  app.ticker.add(onTick); handleResize(); applyTheme(DEFAULT_THEME_ID, false); applyLanguage(activeLang);
   boardView.syncBoard(runController.getBoard()); trayView.setTray(runController.getState().tray, false);
   openTitleScreen();
 

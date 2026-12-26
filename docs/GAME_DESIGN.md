@@ -5,7 +5,7 @@
 
 Thay vì chơi lặp đi lặp lại một màn duy nhất chỉ tăng điểm trần, mỗi màn (Stage) trong một lượt chơi (Run) đưa ra **một mục tiêu hoàn toàn khác biệt**, **một bối cảnh hình ảnh & texture gạch mới**, và thưởng **Thẻ Buff (Relic)** giữa các màn để người chơi tạo nên các combo phá kỷ lục.
 
-- **Ngôn ngữ trong game**: English only (ngắn gọn, mạnh mẽ, chuẩn font pixel/retro).
+- **Ngôn ngữ trong game**: Song ngữ **English (`EN`) / Tiếng Việt (`VI`)** có dấu gọn, sắc nét (mặc định `EN`, bật/chuyển tức thì `LANGUAGE: EN / VI` trong Settings và lưu bền vững).
 - **Nền tảng mục tiêu**: iOS Portrait (iPhone 12–16 Pro Max, hỗ trợ đầy đủ Safe Area / Dynamic Island / Notch), test nhanh qua trình duyệt Windows & Safari iPhone LAN.
 
 ---

@@ -1,5 +1,20 @@
-import { formatObjectiveSummary } from '../core/objectives';
 import type { ScoreBreakdown } from '../core/scoring';
+import {
+  DEFAULT_LANGUAGE,
+  formatFinalScoreHint,
+  formatHudScoreLine,
+  formatMoveHintText,
+  formatObjectiveSummaryLocalized,
+  formatRunOverBanner,
+  formatStageClearBanner,
+  formatStageIntroGoalLocalized,
+  formatStageLabel,
+  getFailReasonLabel,
+  getObjectiveTitle,
+  getThemeDisplayName,
+  getUiStrings,
+  type Language,
+} from '../shared/i18n';
 import type { ObjectiveProgressState, PlaceResult, RunFailReason, RunPhase, RunStateView } from '../shared/types';
 import { DEFAULT_THEME_ID, getThemeDefinition, toCssHex, type ThemeDefinition } from '../themes/themeRegistry';
 
@@ -11,16 +26,33 @@ export interface MoveHint {
   readonly tone: HudTone;
 }
 
-export function formatMoveHint(result: PlaceResult, breakdown: ScoreBreakdown, goldSpawned: boolean): MoveHint {
-  if (goldSpawned) return { text: `MIDAS GOLD!  +${breakdown.totalPoints}`, tone: 'gold' };
-  if (result.isAllClear) return { text: `ALL CLEAR!  +${breakdown.totalPoints}`, tone: 'gold' };
-  if (breakdown.didTriggerComboHit) return { text: `COMBO x${breakdown.comboCount}!  +${breakdown.totalPoints}`, tone: 'gold' };
-  if (result.linesCleared >= 3) {
-    return { text: `${result.linesCleared >= 4 ? `MEGA x${result.linesCleared}` : 'TRIPLE'}!  +${breakdown.totalPoints}`, tone: 'magenta' };
+export function formatMoveHint(
+  result: PlaceResult,
+  breakdown: ScoreBreakdown,
+  goldSpawned: boolean,
+  language: Language = DEFAULT_LANGUAGE,
+): MoveHint {
+  if (goldSpawned) return { text: formatMoveHintText('gold', breakdown.totalPoints, 0, language), tone: 'gold' };
+  if (result.isAllClear) return { text: formatMoveHintText('allClear', breakdown.totalPoints, 0, language), tone: 'gold' };
+  if (breakdown.didTriggerComboHit) {
+    return { text: formatMoveHintText('comboHit', breakdown.totalPoints, breakdown.comboCount, language), tone: 'gold' };
   }
-  if (result.linesCleared >= 1) return { text: `${result.linesCleared === 2 ? 'DOUBLE' : 'LINE'}!  +${breakdown.totalPoints}`, tone: 'cyan' };
-  if (breakdown.comboActive) return { text: `COMBO x${breakdown.comboCount}  +${breakdown.totalPoints}`, tone: 'gold' };
-  return { text: `+${breakdown.totalPoints} PTS`, tone: 'muted' };
+  if (result.linesCleared >= 4) {
+    return { text: formatMoveHintText('mega', breakdown.totalPoints, result.linesCleared, language), tone: 'magenta' };
+  }
+  if (result.linesCleared === 3) {
+    return { text: formatMoveHintText('triple', breakdown.totalPoints, 3, language), tone: 'magenta' };
+  }
+  if (result.linesCleared === 2) {
+    return { text: formatMoveHintText('double', breakdown.totalPoints, 2, language), tone: 'cyan' };
+  }
+  if (result.linesCleared === 1) {
+    return { text: formatMoveHintText('line', breakdown.totalPoints, 1, language), tone: 'cyan' };
+  }
+  if (breakdown.comboActive) {
+    return { text: formatMoveHintText('comboActive', breakdown.totalPoints, breakdown.comboCount, language), tone: 'gold' };
+  }
+  return { text: formatMoveHintText('points', breakdown.totalPoints, 0, language), tone: 'muted' };
 }
 
 export interface HudViewModelInput {
@@ -30,12 +62,14 @@ export interface HudViewModelInput {
   readonly bombArmed: boolean;
   readonly audioMuted: boolean;
   readonly debugEnabled: boolean;
+  readonly language?: Language;
   readonly hintOverride?: string;
   readonly hintToneOverride?: HudTone;
 }
 
 export interface HudViewModel {
   readonly stageLabel: string;
+  readonly scoreLabel: string;
   readonly stageScore: number;
   readonly runScore: number;
   readonly bestScore: number;
@@ -49,6 +83,7 @@ export interface HudViewModel {
   readonly hintTone: HudTone;
   readonly needsRescue: boolean;
   readonly audioMuted: boolean;
+  readonly audioLabel: string;
 }
 
 export interface StageIntroModel {
@@ -79,10 +114,8 @@ function clamp01(value: number): number {
   return value >= 1 ? 1 : value;
 }
 
-export function formatFailReasonLabel(reason: RunFailReason | null): string {
-  if (reason === 'TIME_UP') return 'TIME UP';
-  if (reason === 'OUT_OF_MOVES') return 'OUT OF MOVES';
-  return 'NO VALID MOVES';
+export function formatFailReasonLabel(reason: RunFailReason | null, language: Language = DEFAULT_LANGUAGE): string {
+  return getFailReasonLabel(reason, language);
 }
 
 export function computeObjectiveProgressRatio(objective: ObjectiveProgressState): number {
@@ -129,40 +162,30 @@ export function resolveRunSeed(rawInput: string, nextAutoSeed: () => number): nu
   return trimmed;
 }
 
-export function formatStageIntroGoal(objective: ObjectiveProgressState): string {
-  const { config } = objective;
-  switch (config.type) {
-    case 'SCORE_TARGET':
-      return `REACH ${config.target} PTS`;
-    case 'TIME_ATTACK':
-      return `SCORE ${config.target} PTS IN ${Math.ceil(config.timeLimitSeconds ?? 0)}s`;
-    case 'COMBO_STREAK':
-      return `HIT A x${config.target} COMBO STREAK`;
-    case 'BIG_BLAST':
-      return `SCORE ${config.target}+ OR CLEAR ${config.altLinesTarget ?? 3} LINES`;
-    case 'LINE_HUNTER':
-      return `CLEAR ${config.target} LINES IN ${config.moveLimit ?? 0} MOVES`;
-    case 'CORE_BREAKER':
-      return `SHATTER ALL ${config.target} CORE TILES`;
-  }
+export function formatStageIntroGoal(
+  objective: ObjectiveProgressState,
+  language: Language = DEFAULT_LANGUAGE,
+): string {
+  return formatStageIntroGoalLocalized(objective, language);
 }
 
 export function buildStageIntroModel(
   state: RunStateView,
   theme: ThemeDefinition = getThemeDefinition(DEFAULT_THEME_ID),
+  language: Language = DEFAULT_LANGUAGE,
 ): StageIntroModel {
   const isBossStage = state.objective.config.type === 'CORE_BREAKER';
   return {
     stageNumber: state.stageNumber,
-    stageLabel: isBossStage ? `BOSS STAGE ${state.stageNumber}` : `STAGE ${state.stageNumber}`,
-    themeName: theme.name,
+    stageLabel: formatStageLabel(state.stageNumber, language, isBossStage),
+    themeName: getThemeDisplayName(theme.id, language),
     themeAccentHex: toCssHex(theme.ui.accentPrimary),
     themeSecondaryHex: toCssHex(theme.ui.accentSecondary),
     themeGoldHex: toCssHex(theme.ui.accentGold),
     themeBgTopHex: toCssHex(theme.ui.hudPanelBg),
     themeBgBottomHex: toCssHex(theme.ui.appBg),
-    objectiveTitle: state.objective.config.title,
-    objectiveGoal: formatStageIntroGoal(state.objective),
+    objectiveTitle: getObjectiveTitle(state.objective.config.type, language),
+    objectiveGoal: formatStageIntroGoalLocalized(state.objective, language),
     isBossStage,
   };
 }
@@ -171,19 +194,22 @@ export function buildRunOverModel(
   state: RunStateView,
   bestScore: number,
   isNewBest: boolean,
+  language: Language = DEFAULT_LANGUAGE,
 ): RunOverModel {
   return {
     finalScore: state.runScore,
     stageReached: state.stageNumber,
     bestScore: Math.max(bestScore, state.runScore),
     isNewBest,
-    failReasonLabel: formatFailReasonLabel(state.failReason),
+    failReasonLabel: formatFailReasonLabel(state.failReason, language),
     seed: state.seed,
   };
 }
 
 export function buildHudViewModel(input: HudViewModelInput): HudViewModel {
   const { state, bombArmed, audioMuted, debugEnabled } = input;
+  const lang = input.language ?? DEFAULT_LANGUAGE;
+  const ui = getUiStrings(lang);
   const displayBest = Math.max(input.bestScore, state.runScore);
   const isBeatingBest = isNewBestScore(state.runScore, input.bestBeforeRun);
   const needsRescue =
@@ -194,33 +220,34 @@ export function buildHudViewModel(input: HudViewModelInput): HudViewModel {
 
   let objectiveText: string;
   let bannerTone: HudTone = 'cyan';
-  let defaultHint = debugEnabled ? 'DEBUG [D] / 5×STAGE' : 'DRAG PIECES TO GRID';
+  let defaultHint = debugEnabled ? ui.hintDebug : ui.hintDrag;
   let defaultHintTone: HudTone = 'muted';
 
   if (state.phase === 'STAGE_CLEARED') {
-    objectiveText = `STAGE ${state.stageNumber} CLEAR!  +${state.lastStageBonus}`;
+    objectiveText = formatStageClearBanner(state.stageNumber, state.lastStageBonus, lang);
     bannerTone = 'gold';
-    defaultHint = 'CHOOSE 1 RELIC TO ADVANCE';
+    defaultHint = ui.hintChooseRelic;
     defaultHintTone = 'gold';
   } else if (state.phase === 'RUN_OVER') {
-    objectiveText = `RUN OVER  •  ${formatFailReasonLabel(state.failReason)}`;
+    objectiveText = formatRunOverBanner(state.failReason, lang);
     bannerTone = 'magenta';
-    defaultHint = `FINAL SCORE ${state.runScore}`;
+    defaultHint = formatFinalScoreHint(state.runScore, lang);
     defaultHintTone = 'magenta';
   } else {
-    objectiveText = formatObjectiveSummary(state.objective);
+    objectiveText = formatObjectiveSummaryLocalized(state.objective, lang);
     bannerTone = urgent ? 'magenta' : state.objective.config.type === 'CORE_BREAKER' ? 'gold' : 'cyan';
     if (bombArmed) {
-      defaultHint = 'TAP BOARD 3×3';
+      defaultHint = ui.hintTapBomb;
       defaultHintTone = 'gold';
     } else if (needsRescue) {
-      defaultHint = 'USE REROLL / BOMB!';
+      defaultHint = ui.hintUseRescue;
       defaultHintTone = 'gold';
     }
   }
 
   return {
-    stageLabel: `STAGE ${state.stageNumber}`,
+    stageLabel: formatStageLabel(state.stageNumber, lang),
+    scoreLabel: formatHudScoreLine(state.stageScore, state.runScore, displayBest, lang),
     stageScore: state.stageScore,
     runScore: state.runScore,
     bestScore: displayBest,
@@ -234,5 +261,6 @@ export function buildHudViewModel(input: HudViewModelInput): HudViewModel {
     hintTone: input.hintToneOverride ?? defaultHintTone,
     needsRescue,
     audioMuted,
+    audioLabel: audioMuted ? ui.hudAudioMuted : ui.hudAudioOn,
   };
 }

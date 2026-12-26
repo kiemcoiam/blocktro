@@ -1,10 +1,17 @@
 import { Container, Graphics, Rectangle, Text, type FederatedPointerEvent } from 'pixi.js';
 import { getBuffDefinition } from '../core/buffs';
+import {
+  DEFAULT_LANGUAGE,
+  UI_MONO_FONT,
+  formatSkillBombLabel,
+  formatSkillRerollLabel,
+  getBuffText,
+  type Language,
+} from '../shared/i18n';
 import type { BuffSnapshot, RunPhase } from '../shared/types';
 import { DEFAULT_THEME_ID, getThemeDefinition, type ThemeUiPalette } from '../themes/themeRegistry';
 import type { PortraitLayout } from './layout';
 
-const MONO_FONT = '"Courier New", ui-monospace, SFMono-Regular, Menlo, monospace';
 const MAX_BADGES = 6;
 const HUD_RIGHT_CONTROLS_RESERVE = 86;
 const DEFAULT_UI = getThemeDefinition(DEFAULT_THEME_ID).ui;
@@ -23,10 +30,15 @@ interface PillNode {
 function createMonoLabel(fontSize: number, fill: number): Text {
   const t = new Text({
     text: '',
-    style: { fontFamily: MONO_FONT, fontSize, fontWeight: 'bold', letterSpacing: 0.8, fill },
+    style: { fontFamily: UI_MONO_FONT, fontSize, fontWeight: 'bold', letterSpacing: 0.5, padding: 4, fill },
   });
   t.anchor.set(0.5, 0.5);
   return t;
+}
+
+function fitWidth(node: Text, maxWidth: number): void {
+  node.scale.set(1);
+  if (node.width > maxWidth) node.scale.set(maxWidth / node.width);
 }
 
 function createPill(fontSize: number): PillNode {
@@ -54,6 +66,7 @@ export class SkillBarView {
 
   private layout: PortraitLayout | null = null;
   private ui: ThemeUiPalette = DEFAULT_UI;
+  private language: Language = DEFAULT_LANGUAGE;
   private lastBuffs: BuffSnapshot | null = null;
   private lastPhase: RunPhase = 'PLAYING';
   private bombArmed = false;
@@ -99,6 +112,12 @@ export class SkillBarView {
 
   setTheme(ui: ThemeUiPalette): void {
     this.ui = ui;
+    this.redraw();
+  }
+
+  setLanguage(language: Language): void {
+    if (this.language === language) return;
+    this.language = language;
     this.redraw();
   }
 
@@ -177,6 +196,7 @@ export class SkillBarView {
       }
       const stack = buffs.stacks[i]!;
       const def = getBuffDefinition(stack.id);
+      const buffText = getBuffText(stack.id, this.language);
       const x = startX + i * (pillW + gap);
       node.root.position.set(x, y);
       node.root.visible = true;
@@ -185,9 +205,10 @@ export class SkillBarView {
         .roundRect(0, 0, pillW, pillH, 4)
         .fill({ color: this.ui.hudBannerBg, alpha: 0.94 })
         .stroke({ width: 1.2, color: def.accentColor, alpha: 0.9 });
-      node.label.text = `${def.shortTag}×${stack.level}`;
+      node.label.text = `${buffText.shortTag}×${stack.level}`;
       node.label.style.fill = def.accentColor;
       node.label.position.set(pillW / 2, pillH / 2);
+      fitWidth(node.label, Math.max(24, pillW - 6));
     }
   }
 
@@ -207,7 +228,7 @@ export class SkillBarView {
         skillBarRect.y,
         btnW,
         btnH,
-        `REROLL (${buffs.rerollCharges})`,
+        formatSkillRerollLabel(buffs.rerollCharges, this.language),
         usable ? this.ui.accentPrimary : this.ui.textMuted,
         usable ? 1 : 0.45,
         false,
@@ -219,7 +240,7 @@ export class SkillBarView {
     const hasBomb = this.getOwnedLevel('SAFETY_BOMB') > 0;
     if (barVisible && hasBomb) {
       const usable = playing && buffs.bombCharges > 0;
-      const label = this.bombArmed ? 'CANCEL BOMB' : `BOMB (${buffs.bombCharges})`;
+      const label = formatSkillBombLabel(buffs.bombCharges, this.bombArmed, this.language);
       const accent = this.bombArmed ? this.ui.accentGold : usable ? this.ui.accentSecondary : this.ui.textMuted;
       this.drawSkillButton(
         this.bombBtn,
@@ -260,5 +281,6 @@ export class SkillBarView {
     node.label.text = text;
     node.label.style.fill = highlighted ? this.ui.accentGold : accent;
     node.label.position.set(w / 2, h / 2);
+    fitWidth(node.label, Math.max(36, w - 10));
   }
 }
