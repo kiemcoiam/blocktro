@@ -13,7 +13,7 @@ const SECTION_GAP = 8;
 const MIN_HUD_HEIGHT = 96;
 const MAX_HUD_HEIGHT = 136;
 const MIN_TRAY_HEIGHT = 110;
-const MAX_TRAY_HEIGHT = 158;
+const MAX_TRAY_HEIGHT = 164;
 
 export interface SafeAreaInsets { readonly top: number; readonly right: number; readonly bottom: number; readonly left: number; }
 export interface ViewportSize { readonly width: number; readonly height: number; }
@@ -72,7 +72,7 @@ function computeTraySubLayout(
   const padY = trayRect.height >= 80 ? 8 : 4;
   const slotGap = trayRect.width >= 200 ? 8 : 4;
 
-  const skillBarHeight = trayRect.height >= 132 ? 34 : trayRect.height >= 96 ? 26 : 0;
+  const skillBarHeight = trayRect.height >= 132 ? 38 : trayRect.height >= 96 ? 30 : 0;
   const skillGap = skillBarHeight > 0 ? (trayRect.height >= 132 ? 6 : 4) : 0;
 
   const skillBarRect: Rect = {

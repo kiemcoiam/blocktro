@@ -3,11 +3,11 @@
 > File này là "bộ nhớ dài hạn" giúp mọi phiên chat mới nắm toàn cảnh trong 15 giây mà không cần đọc lại lịch sử chat cũ.
 
 - **Cập nhật lần cuối**: 2026-12-26
-- **Giai đoạn hiện tại**: `Light / Dark Theme Mode — Chế Độ Giao Diện Sáng Retro Poster & Tối CRT Neon Đổi Tức Thì` (Hoàn thành trên nhánh `feat/light-theme`, đã merge PR #18 `feat/ui-polish` vào `main`, chờ user test trực tiếp trên PC/iPhone LAN và duyệt merge PR vào `main`)
-- **Nhánh Git hiện tại**: `feat/light-theme`
+- **Giai đoạn hiện tại**: `Gameplay Wave + Multi-Boss & iPhone UI Polish` (Đã merge PR #19 `feat/light-theme` & PR #20 `feat/gameplay-wave-boss` vào `main`; hoàn thành PR #21 trên nhánh `fix/ui-mobile-polish`, chờ user test trực tiếp trên PC/iPhone LAN)
+- **Nhánh Git hiện tại**: `fix/ui-mobile-polish`
 - **Quy ước nhánh đã chốt với User**: Khi bắt đầu Milestone mới mà PR trước đang `OPEN`, **luôn tự động merge PR cũ vào `main` trước rồi tách nhánh mới sạch từ `main`** (không cần hỏi lại).
 - **GitHub Repo**: `https://github.com/kiemcoiam/blocktro` (**Public** — không giới hạn phút GitHub Actions cho build `macos-latest` iOS; **TUYỆT ĐỐI KHÔNG** commit secret/key/`.p12`/`.p8`/`.mobileprovision`/`.env`, chỉ lưu trong GitHub Encrypted Secrets)
-- **Trạng thái Build / Test**: `npm run typecheck` (0 lỗi), `npm run test` (187/187 pass — 25 files), `npm run build` (pass — 0 lỗi, strip 100% mã debug khỏi bản Production)
+- **Trạng thái Build / Test**: `npm run typecheck` (0 lỗi), `npm run test` (188/188 pass — 25 files), `npm run build` (pass — 0 lỗi, strip 100% mã debug khỏi bản Production)
 
 ---
 
@@ -38,19 +38,27 @@
   - **Cơ chế độ khó ngẫu nhiên theo vòng** (`src/core/difficulty.ts`, `src/core/objectiveCatalog.ts`, `src/core/runController.ts`, `src/ui/stageIntroOverlay.ts`): Màn 1–2 êm ái, Màn 3+ bốc ngẫu nhiên xác định theo `seed` giữa 3 mức **`CHILL / NHẸ NHÀNG`**, **`STANDARD / CÂN BẰNG`**, **`SPICY / GAY CẤN`** (có pill màu trên màn Xem Mục Tiêu & thưởng Điểm Tổng lớn hơn cho màn khó).
   - **Khen ngợi nước đi thông minh + Giọng Người Khen AI Song Ngữ (`EN / VI`)** (`src/audio/voiceAnnouncer.ts`, `public/audio/voice/{en,vi}/*.mp3`, `scripts/gen_voice_gemini.py`, `src/platform/storage.ts`, `src/ui/overlays.ts`): 16 clip giọng AI Neural hậu kỳ FFmpeg siêu nhẹ chạy offline 0ms trễ qua Web Audio API (có sẵn script 1 lệnh nâng lên Google AI Studio `gemini-2.5-flash-preview-tts` khi có `GEMINI_API_KEY`, fallback Web Speech API & công tắc `AI VOICE PRAISE / GIỌNG KHEN AI` trong Cài đặt).
   - Bổ sung `tests/scorePolish.test.ts` (5 tests mới).
-- [x] `Light / Dark Theme Mode` *(nhánh `feat/light-theme`)*:
+- [x] `Light / Dark Theme Mode` *(đã merge PR #19 vào `main`)*:
   - **5 bảng màu Sáng Retro Poster / Máy cầm tay ban ngày** (`src/themes/lightThemes.ts`, `src/themes/themeRegistry.ts`, `src/themes/tileTextures.ts`): đủ 5 chủ đề `DEEP_SPACE`, `SOLAR_DESERT`, `ABYSSAL_SEA`, `MIDNIGHT_SKY`, `ALIEN_PLANET` nền kem ấm/pastel dịu mắt (không `#FFFFFF`), bàn cờ đá sáng rõ rãnh ô, gạch 3D mực đậm tương phản cao; giữ nguyên 100% chế độ `DARK` mặc định & cache LRU theo `(themeId, mode)`.
   - **Tối ưu VFX, Cầu Điểm & CRT cho nền sáng** (`src/render/crtFilter.ts`, `src/render/backgroundArt.ts`, `src/render/backgroundView.ts`, `src/render/boardView.ts`, `src/render/boardGlowView.ts`, `src/render/trayView.ts`, `src/render/fxModel.ts`, `src/render/scoreFxModel.ts`, `src/render/fxOverdriveModel.ts`, `src/render/fxOverdriveLayer.ts`, `src/render/fxPool.ts`, `src/ui/hudView.ts`, `src/render/skillBarView.ts`): tự động bỏ sọc scanline đen (`scanlineAlpha = 0`) & dịu vignette ở `LIGHT`, chuyển các lớp ăn hàng/hào quang/cầu điểm từ `'add'` sang `'normal'` với màu mực bão hòa & viền sticker kem cho popup chữ.
   - **Công tắc đổi tức thì & lưu bền vững** (`src/platform/storage.ts`, `src/shared/i18nCatalog.ts`, `src/ui/overlays.ts`, `src/ui/overlays.css`, `src/ui/buffPickerOverlay.css`, `src/styles/main.css`, `src/render/app.ts`): thêm `themeMode: 'dark' | 'light'` (tương thích ngược save cũ), công tắc **`THEME MODE: DARK / LIGHT`** (`GIAO DIỆN: TỐI / SÁNG`) ngay trong Pause / Settings, đồng bộ tức thì PixiJS + DOM `html.theme-light` + `<meta name="theme-color">`.
-  - Bổ sung `tests/lightTheme.test.ts` (5 tests mới) — tổng **187/187 tests pass** (25 files), `src/core/` không sửa 1 dòng nào, 100% file `.ts` ≤ 300 dòng.
+  - Bổ sung `tests/lightTheme.test.ts` (5 tests mới).
+- [x] `Gameplay Wave + Multi-Boss & Deadlock Rescue` *(đã merge PR #20 vào `main`)*:
+  - **Xoay vòng 3 loại Boss mỗi 3 màn (`Màn 3, 6, 9, 12...`)** (`src/shared/runTypes.ts`, `src/core/objectiveCatalog.ts`, `src/core/objectives.ts`, `src/core/runController.ts`, `src/core/difficulty.ts`, `src/ui/stageIntroModel.ts`): `CORE_BREAKER` (có áp lực rơi gạch mỗi 4 lượt không phá lõi từ Màn 6+ / Hard Màn 3+), `BOSS_SCORE` (Bức Tường Điểm ×1.55 trong giới hạn lượt), `BOSS_STORM` (Bão Gạch Rơi mỗi 2 lượt) — không lặp Boss liền trước, thưởng qua màn Boss **`×1.5` bonus**.
+  - **Đường cong độ khó lượn sóng đi lên & bỏ trần Màn 5**: bỏ `Math.min(stageNumber, 5)` để mốc mục tiêu từ Màn 6+ tăng mềm vô hạn, thêm điều phối nhịp 3 màn (*Sau Boss dễ thở → Giữa chu kỳ tăng nhiệt → Boss cao trào*, cấm 2 `CHILL` liên tiếp từ Màn 4+) và biến thiên ngẫu nhiên `±10%` theo `seed`.
+  - **Cảnh báo Bí Đường & Mảnh Kẹt** (`src/render/trayView.ts`, `src/render/skillBarView.ts`, `src/ui/hudModel.ts`): phủ xám + mờ mảnh không đặt được trên khay, nhấp nháy nổi bật nút `ĐỔI KHAY / BOM` & banner cảnh báo khi bí đường nhưng còn kỹ năng cứu.
+- [x] `iPhone UI Polish` *(nhánh `fix/ui-mobile-polish`)*:
+  - **Fix đè chữ nút `BOM (2)` & bỏ trùng chữ Pact** (`src/render/skillBarView.ts`, `src/render/app.ts`): tính khoảng trống thực tế theo nút kỹ năng đang hiện, không lặp chữ Pact ở cả HUD trên lẫn thanh kỹ năng.
+  - **Tăng kích thước dễ bấm cho iPhone & xem Relic trong Pause** (`src/render/layout.ts`, `src/render/skillBarView.ts`, `src/ui/overlays.ts`, `src/ui/overlays.css`): nâng chiều cao nút `BOM / ĐỔI KHAY` lên `38px` (gọn ngang `136px`, có viền nổi), tăng chiều cao dải huy hiệu Relic (`23px`, chữ `11.5px`), hiển thị danh sách Relic đầy đủ kèm mô tả trong màn Tạm Dừng.
+  - **Hoàn thiện chi tiết iOS & Light Mode** (`src/ui/hudView.ts`, `src/ui/overlays.ts`, `src/ui/overlays.css`, `src/ui/buffPickerOverlay.css`, `src/shared/rewardI18n.ts`): làm sắc nét số Điểm Tổng ở Light Mode, chuẩn hóa phân tách hàng nghìn `33,135` ở Title & Game Over, chống cắt dấu `NGẪU NHIÊN` trên Safari iOS, đồng bộ 100% tiếng Việt `"Vĩnh Viễn"` ở thẻ Bí Ẩn/Đánh Đổi, tự ẩn phím tắt PC (`[1]..[4]`, `SPACE / ENTER`) trên màn hình cảm ứng & cân đối 4 thẻ 2×2.
 
 ## Đang Làm / Chờ Duyệt
-- [ ] Test trực tiếp `feat/light-theme` trên PC & Safari iPhone qua `npm run dev:lan`: kiểm tra công tắc `THEME MODE: DARK / LIGHT` đổi tức thì ở Title & trong ván, kiểm tra 5 chủ đề sáng + VFX ăn hàng/cầu điểm/popup/2×2 cards & xác nhận `DARK` giữ nguyên 100%, sau đó merge PR `feat/light-theme` vào `main`.
+- [ ] Test trực tiếp `fix/ui-mobile-polish` trên PC & Safari iPhone qua `npm run dev:lan`: kiểm tra 3 loại Boss xoay vòng, nhịp độ khó lượn sóng, cảnh báo bí đường, nút `BOM / ĐỔI KHAY` cao rõ không bị đè chữ, xem Relic trong Pause và màn hình sáng iPhone, sau đó merge PR #21 vào `main`.
 
 ## Lỗi Đã Biết / Nợ Kỹ Thuật
 - Chưa có.
 
 ## Bước Tiếp Theo (Phiên Chat Kế Tiếp)
 - **Mục tiêu**: `M5.1 — Tích Hợp Capacitor iOS, Taptic Haptics, App Icon & Splash Screen` (`docs/ROADMAP.md` Mục `M5.1`)
-- **Nhánh dự kiến**: `feat/m5-1-capacitor-ios` (tự động merge PR `feat/light-theme` vào `main` trước nếu đang mở, rồi tách từ `main`)
+- **Nhánh dự kiến**: `feat/m5-1-capacitor-ios` (tự động merge PR `fix/ui-mobile-polish` vào `main` trước nếu đang mở, rồi tách từ `main`)
 - **Sau M5.1**: `M5.2 — GitHub Actions macOS Build Pipeline & TestFlight Readiness`

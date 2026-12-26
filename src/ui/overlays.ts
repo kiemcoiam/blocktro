@@ -1,9 +1,9 @@
 import { DEFAULT_SETTINGS, type AppSettings } from '../platform/storage';
 import {
-  DEFAULT_LANGUAGE, formatPauseMeta, formatSeedMeta, getDifficultyHint, getDifficultyLabel,
+  DEFAULT_LANGUAGE, formatPauseMeta, formatSeedMeta, getBuffText, getDifficultyHint, getDifficultyLabel,
   getNextLanguage, getUiStrings, type Language,
 } from '../shared/i18n';
-import type { DifficultyMode } from '../shared/types';
+import type { BuffStack, DifficultyMode } from '../shared/types';
 import { getNextThemeMode, type ThemeMode } from '../themes/themeRegistry';
 import type { RunOverModel, StageIntroModel } from './hudModel';
 import { createStageIntroOverlay } from './stageIntroOverlay';
@@ -19,6 +19,7 @@ export interface TitleOverlayPayload {
 export interface PauseOverlayPayload {
   readonly stageNumber: number; readonly runScore: number; readonly seed: number;
   readonly difficulty?: DifficultyMode; readonly settings: AppSettings; readonly fromTitle: boolean;
+  readonly ownedStacks?: readonly BuffStack[];
 }
 export interface GameOverlaysCallbacks {
   readonly onPlay: (rawSeed: string) => void;
@@ -51,6 +52,8 @@ interface ToggleRowHandle {
   setLabel: (text: string) => void;
   setChecked: (checked: boolean, onText: string, offText: string) => void;
 }
+
+const formatScore = (n: number): string => Math.max(0, Math.round(n)).toLocaleString('en-US');
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -157,13 +160,14 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
   const sfxToggle = createToggle(() => callbacks.onToggleSetting('sfxMuted', !curSettings.sfxMuted), signal);
   const bgmToggle = createToggle(() => callbacks.onToggleSetting('bgmMuted', !curSettings.bgmMuted), signal);
   const voiceToggle = createToggle(() => callbacks.onToggleSetting('voiceMuted', !curSettings.voiceMuted), signal);
+  const pauseRelicsBox = el('div', 'crt-relics'); pauseRelicsBox.hidden = true;
   const settingsBox = el('div', 'crt-settings');
   settingsBox.append(langBtn, themeBtn, crtToggle.button, sfxToggle.button, bgmToggle.button, voiceToggle.button);
   const resumeBtn = makeBtn('crt-btn crt-btn--primary', '', callbacks.onResume, signal);
   const restartBtn = makeBtn('crt-btn crt-btn--secondary', '', callbacks.onRestartRun, signal);
   const pauseTitleBtn = makeBtn('crt-btn crt-btn--ghost', '', callbacks.onReturnTitle, signal);
   const pauseActions = el('div', 'crt-actions'); pauseActions.append(resumeBtn, restartBtn, pauseTitleBtn);
-  pauseView.append(pauseHeading, pauseMeta, settingsBox, pauseActions);
+  pauseView.append(pauseHeading, pauseMeta, pauseRelicsBox, settingsBox, pauseActions);
 
   // 3. Run Over View
   const runOverView = el('div', 'crt-view'); runOverView.hidden = true;
@@ -206,6 +210,17 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
     bgmToggle.setChecked(!curSettings.bgmMuted, ui.toggleOn, ui.toggleOff);
     voiceToggle.setChecked(!curSettings.voiceMuted, ui.toggleOn, ui.toggleOff);
   };
+  const renderPauseRelics = (stacks: readonly BuffStack[] | undefined, fromTitle: boolean, lang: Language): void => {
+    pauseRelicsBox.replaceChildren();
+    if (fromTitle || !stacks || stacks.length === 0) { pauseRelicsBox.hidden = true; return; }
+    for (const s of stacks) {
+      const t = getBuffText(s.id, lang);
+      const row = el('div', 'crt-relic-item');
+      row.append(el('span', 'crt-relic-name', `${t.name} ${lang === 'vi' ? `Cấp ${s.level}` : `Lv.${s.level}`}`), el('span', 'crt-relic-desc', t.description));
+      pauseRelicsBox.appendChild(row);
+    }
+    pauseRelicsBox.hidden = false;
+  };
   const applyLanguage = (lang: Language): void => {
     currentLang = lang;
     stageIntro.setLanguage(lang);
@@ -224,6 +239,7 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
       pauseHeading.textContent = lastPausePayload.fromTitle ? ui.settingsHeading : ui.pauseHeading;
       pauseMeta.textContent = formatPauseMeta(lastPausePayload.stageNumber, lastPausePayload.runScore, lastPausePayload.seed, lang, lastPausePayload.difficulty);
       resumeBtn.textContent = lastPausePayload.fromTitle ? ui.btnBack : ui.btnResume;
+      renderPauseRelics(lastPausePayload.ownedStacks, lastPausePayload.fromTitle, lang);
     } else {
       pauseHeading.textContent = ui.pauseHeading; resumeBtn.textContent = ui.btnResume;
     }
@@ -248,7 +264,7 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
     showTitle(payload: TitleOverlayPayload): void {
       stageIntro.dismiss(); hideAllViews();
       if (payload.difficulty) currentDiff = payload.difficulty;
-      titleBestScoreStat.value.textContent = String(payload.bestScore);
+      titleBestScoreStat.value.textContent = formatScore(payload.bestScore);
       titleBestStageStat.value.textContent = payload.bestStage && payload.bestStage > 0 ? String(payload.bestStage) : '-';
       if (payload.seedValue !== undefined) seedInput.value = payload.seedValue;
       syncDiffUI(); titleView.hidden = false; modalBackdrop.hidden = false;
@@ -270,9 +286,9 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
       panel.classList.add('crt-panel--danger');
       failBadge.textContent = model.failReasonLabel; newBestBadge.hidden = !model.isNewBest;
       newBestStageBadge.hidden = !model.isNewBestStage;
-      finalScoreStat.value.textContent = String(model.finalScore);
+      finalScoreStat.value.textContent = formatScore(model.finalScore);
       stageReachedStat.value.textContent = `${model.stageReached} / ${model.bestStage}`;
-      bestScoreStat.value.textContent = String(model.bestScore);
+      bestScoreStat.value.textContent = formatScore(model.bestScore);
       overSeedMeta.textContent = formatSeedMeta(model.seed, currentLang, model.difficulty);
       runOverView.hidden = false; modalBackdrop.hidden = false;
     },

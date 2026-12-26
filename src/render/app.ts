@@ -103,7 +103,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
       audioMuted: settings.sfxMuted && settings.bgmMuted, debugEnabled: DEBUG_ENABLED, language: activeLang, hintOverride, hintToneOverride: colorToTone(hintColor),
     });
     skillBarView.sync(state.buffs, state.phase, bombController.isArmed(), model.needsRescue); hudView.sync(model, skillBarView.hasAnyBadge(), deferScoreRoll);
-    const showHint = bombController.isArmed() || model.needsRescue || Boolean(hintOverride) || (skillBarView.hasAnyBadge() && !skillBarView.hasAnySkillButton());
+    const showHint = bombController.isArmed() || model.needsRescue || (skillBarView.hasAnyBadge() && (Boolean(hintOverride) || !skillBarView.hasAnySkillButton()));
     skillBarView.syncHint(model.hintText, hintColor ?? hudToneToColor(model.hintTone, activeTheme.ui), showHint);
   };
   const applySettings = (patch: Partial<AppSettings>, refreshHud = true): AppSettings => {
@@ -122,7 +122,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   };
   const openPauseModal = (fromTitle: boolean): void => {
     closeTransient(); pauseFromTitle = fromTitle; screen = 'PAUSED'; synthEngine.setDucked(true); const st = runController.getState();
-    overlays.showPause({ stageNumber: st.stageNumber, runScore: st.runScore, seed: st.seed, difficulty: st.difficulty, settings: storage.getSettings(), fromTitle }); syncPlayability();
+    overlays.showPause({ stageNumber: st.stageNumber, runScore: st.runScore, seed: st.seed, difficulty: st.difficulty, settings: storage.getSettings(), fromTitle, ownedStacks: st.buffs.stacks }); syncPlayability();
   };
   const resumeFromPause = (): void => { if (pauseFromTitle) openTitleScreen(); else { overlays.hideModal(); screen = 'PLAYING'; syncPlayability(); syncHud(); } };
   const enterRunOver = (): void => {
