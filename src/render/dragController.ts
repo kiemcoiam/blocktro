@@ -20,6 +20,8 @@ export interface DragHost {
   canPlacePiece(piece: PieceDefinition, originRow: number, originCol: number): boolean;
   previewPlacement(piece: PieceDefinition, originRow: number, originCol: number): ClearPreview;
   onCommitPlacement(slotIndex: number, originRow: number, originCol: number): boolean;
+  onPickup?: (cellCount: number) => void;
+  onInvalidDrop?: () => void;
 }
 
 export interface DragControllerOptions {
@@ -178,6 +180,7 @@ export class DragController {
     this.applyPhysicsVisuals();
     this.pieceRoot.visible = true;
     this.trayView.setSlotDragged(slotIndex, true);
+    this.host.onPickup?.(def.cellCount);
     this.refreshSnapPreview();
   };
 
@@ -200,6 +203,7 @@ export class DragController {
         this.boardView.clearPreview(); this.resetState(); return;
       }
     }
+    this.host.onInvalidDrop?.();
     this.startReturnAnimation();
   };
 
