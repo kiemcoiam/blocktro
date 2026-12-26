@@ -110,15 +110,15 @@ export class BoardGlowView {
       this.rowStrips[i]!
         .clear()
         .roundRect(b.x - 2, ry + 1, b.width + 4, cellSize - 2, 6)
-        .fill({ color: 0xffffff, alpha: 0.24 })
-        .stroke({ width: 2.5, color: 0xffffff, alpha: 0.95 });
+        .fill({ color: 0xffffff, alpha: 0.08 })
+        .stroke({ width: 1.8, color: 0xffffff, alpha: 0.68 });
 
       const cx = b.x + i * cellSize;
       this.colStrips[i]!
         .clear()
         .roundRect(cx + 1, b.y - 2, cellSize - 2, b.height + 4, 6)
-        .fill({ color: 0xffffff, alpha: 0.24 })
-        .stroke({ width: 2.5, color: 0xffffff, alpha: 0.95 });
+        .fill({ color: 0xffffff, alpha: 0.08 })
+        .stroke({ width: 1.8, color: 0xffffff, alpha: 0.68 });
     }
   }
 
@@ -135,7 +135,7 @@ export class BoardGlowView {
       if (r >= 0 && r < BOARD_SIZE) {
         const g = this.rowStrips[r]!;
         g.tint = tint;
-        g.alpha = 0.82;
+        g.alpha = 0.4;
         g.visible = true;
         any = true;
       }
@@ -145,7 +145,7 @@ export class BoardGlowView {
       if (c >= 0 && c < BOARD_SIZE) {
         const g = this.colStrips[c]!;
         g.tint = tint;
-        g.alpha = 0.82;
+        g.alpha = 0.4;
         g.visible = true;
         any = true;
       }
@@ -188,7 +188,7 @@ export class BoardGlowView {
 
     if (this.hasPreviewStrips) {
       this.previewWaveTime += dtSeconds;
-      const stripAlpha = 0.56 + 0.38 * (0.5 + 0.5 * Math.sin(this.previewWaveTime * 10.5));
+      const stripAlpha = 0.26 + 0.2 * (0.5 + 0.5 * Math.sin(this.previewWaveTime * 9.5));
       for (let i = 0; i < BOARD_SIZE; i += 1) {
         const r = this.rowStrips[i]!;
         if (r.visible) r.alpha = stripAlpha;

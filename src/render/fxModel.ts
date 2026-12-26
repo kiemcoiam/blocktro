@@ -112,9 +112,10 @@ export class FxSimulation {
     const cells = payload.clearedCells;
     const perCell = cells.length <= 8 ? 6 : cells.length <= 16 ? 5 : 4;
     const speedBoost = payload.isAllClear ? 1.25 : payload.linesCleared >= 3 ? 1.14 : 1.0;
+    const flashAlpha = payload.isAllClear ? 0.86 : payload.linesCleared >= 3 ? 0.76 : payload.linesCleared === 2 ? 0.6 : 0.42;
     for (let i = 0; i < cells.length; i += 1) {
       const c = cells[i]!; const sw = this.resolveCellSwatch(c.row, c.col);
-      this.spawnCellFlash(c.row, c.col, 0xffffff, WHITE_CLEAR_FLASH_SECONDS, 0.98);
+      this.spawnCellFlash(c.row, c.col, 0xffffff, WHITE_CLEAR_FLASH_SECONDS, flashAlpha);
       const cx = this.cellCenterX(c.col); const cy = this.cellCenterY(c.row);
       for (let k = 0; k < perCell; k += 1) {
         const ang = this.nextUnit() * Math.PI * 2; const isStreak = k === 1;

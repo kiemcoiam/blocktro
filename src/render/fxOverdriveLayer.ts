@@ -166,7 +166,8 @@ export class FxOverdriveLayer {
       const t = 1 - remain;
       const sweepLength = Math.min(1.06, 0.22 + t * 3.8) * (boardRect.width + cellSize * 0.45);
       const pinch = t < 0.16 ? 0.55 + (t / 0.16) * 0.45 : Math.pow(remain / 0.84, 0.72);
-      const beamHeight = cellSize * 1.18 * sim.bThickness[i]! * pinch;
+      const beamHeight = cellSize * 0.96 * sim.bThickness[i]! * pinch;
+      const intensity = Math.min(1, sim.bThickness[i]! / 1.1);
       const isRow = sim.bIsRow[i] === 1;
       const idx = sim.bIndex[i]!;
       const cx = isRow ? boardMidX : boardRect.x + (idx + 0.5) * cellSize;
@@ -178,15 +179,15 @@ export class FxOverdriveLayer {
       glow.width = sweepLength;
       glow.height = beamHeight;
       glow.tint = sim.bColor[i]!;
-      glow.alpha = Math.min(1, remain * 1.45) * 0.92;
+      glow.alpha = Math.min(1, remain * 1.35) * (0.4 + 0.42 * intensity);
       glow.visible = true;
 
       core.position.set(cx, cy);
       core.rotation = rot;
       core.width = sweepLength * 0.96;
-      core.height = beamHeight * 0.54;
+      core.height = beamHeight * 0.46;
       core.tint = 0xffffff;
-      core.alpha = Math.min(1, remain * 1.65);
+      core.alpha = Math.min(1, remain * 1.45) * (0.32 + 0.52 * intensity);
       core.visible = true;
     }
 

@@ -148,7 +148,7 @@ export class FxOverdriveSimulation {
       ? this.theme.ui.accentGold
       : n >= 3 ? this.theme.ui.accentSecondary : this.theme.ui.accentPrimary;
     const duration = payload.isAllClear ? 0.36 : n >= 4 ? 0.34 : n === 3 ? 0.3 : n === 2 ? 0.27 : 0.23;
-    const thickness = payload.isAllClear ? 1.38 : n >= 4 ? 1.3 : n === 3 ? 1.16 : n === 2 ? 1.02 : 0.88;
+    const thickness = payload.isAllClear ? 1.32 : n >= 4 ? 1.22 : n === 3 ? 1.06 : n === 2 ? 0.88 : 0.62;
 
     for (let i = 0; i < payload.rows.length; i += 1) {
       this.spawnBeam(true, payload.rows[i]!, beamColor, duration, thickness);

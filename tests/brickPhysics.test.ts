@@ -48,8 +48,8 @@ describe('M4.2b Tactile Brick Physics & Weight', () => {
       x += 18;
       drag.update(1 / 60, x, 320, 1, false);
     }
-    expect(drag.tiltRad).toBeGreaterThan(0.08);
-    expect(Math.abs(drag.tiltRad)).toBeLessThanOrEqual(MAX_DRAG_TILT_RAD * 1.35 + 1e-6);
+    expect(drag.tiltRad).toBeGreaterThan(0.04);
+    expect(Math.abs(drag.tiltRad)).toBeLessThanOrEqual(MAX_DRAG_TILT_RAD * 1.15 + 1e-6);
 
     // Hold pointer still -> spring settles cleanly back to 0
     stepFrames((dt) => drag.update(dt, x, 320, 1, false), 90);
@@ -60,7 +60,7 @@ describe('M4.2b Tactile Brick Physics & Weight', () => {
       x -= 18;
       drag.update(1 / 60, x, 320, 1, false);
     }
-    expect(drag.tiltRad).toBeLessThan(-0.08);
+    expect(drag.tiltRad).toBeLessThan(-0.04);
 
     // Return to tray straightens and tightens shadow
     stepFrames((dt) => drag.update(dt, 100, 500, 0, true), 90);

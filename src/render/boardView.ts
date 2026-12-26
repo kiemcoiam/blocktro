@@ -234,9 +234,9 @@ export class BoardView {
     }
 
     if (this.hasClearOverlay) {
-      const wave = 0.5 + 0.5 * Math.sin(this.elapsedSeconds * 10.5);
-      const clearAlpha = 0.44 + 0.36 * wave;
-      const crossAlpha = 0.68 + 0.3 * wave;
+      const wave = 0.5 + 0.5 * Math.sin(this.elapsedSeconds * 9.5);
+      const clearAlpha = 0.16 + 0.14 * wave;
+      const crossAlpha = 0.28 + 0.16 * wave;
       for (let i = 0; i < BOARD_CELL_COUNT; i += 1) {
         const mode = this.overlayMode[i];
         if (mode === OVERLAY_CLEAR || mode === OVERLAY_BOMB) this.overlaySprites[i]!.alpha = clearAlpha;
@@ -281,7 +281,7 @@ export class BoardView {
     sprite.texture = this.atlas.highlight;
     sprite.blendMode = 'add';
     sprite.tint = isCross ? 0xffffff : tint;
-    sprite.alpha = isCross ? 0.88 : 0.62;
+    sprite.alpha = isCross ? 0.36 : 0.22;
     sprite.visible = true;
     this.overlayMode[index] = isCross ? OVERLAY_CLEAR_CROSS : OVERLAY_CLEAR;
   }
