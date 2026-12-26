@@ -1,9 +1,13 @@
 import { Application, Container, type Ticker } from 'pixi.js';
+import { BgmController } from '../audio/bgm';
+import { SfxController } from '../audio/sfx';
+import { SynthEngine } from '../audio/synthEngine';
 import { getBuffDefinition } from '../core/buffs';
 import { getPieceById } from '../core/pieces';
 import { RunController } from '../core/runController';
 import type { DebugBridgeHandle } from '../debug/debugBridge';
-import { createStorageService } from '../platform/storage';
+import { createHapticsController } from '../platform/haptics';
+import { createStorageService, type AppSettings } from '../platform/storage';
 import { createDomainEventBus } from '../shared/eventBus';
 import { formatBombBlastHint, formatBuffAcquiredHint, getUiStrings, type Language } from '../shared/i18n';
 import { TRAY_SIZE, type ThemeId } from '../shared/types';
@@ -52,8 +56,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
 
   const app = new Application();
   await app.init({ antialias: true, backgroundColor: activeTheme.ui.appBg, resolution: cappedResolution, autoDensity: true, resizeTo: container, powerPreference: 'high-performance' });
-  const storage = createStorageService();
-  await storage.load();
+  const storage = createStorageService(); await storage.load();
   const debugBridgeMod = DEBUG_ENABLED ? await import('../debug/debugBridge') : null;
   container.replaceChildren(app.canvas);
 
@@ -64,18 +67,22 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   const eventBus = createDomainEventBus(); const runController = new RunController({ seed: INITIAL_SEED, eventBus });
   const boardView = new BoardView(initialAtlas, eventBus); const trayView = new TrayView(initialAtlas);
   const hitStop = new HitStopController(); const unbindHitStop = hitStop.bindEvents(eventBus);
+  const initCfg = storage.getSettings();
+  const synthEngine = new SynthEngine({ sfxMuted: initCfg.sfxMuted, bgmMuted: initCfg.bgmMuted });
+  const sfx = new SfxController(synthEngine, activeThemeId); const unbindSfx = sfx.bindEvents(eventBus);
+  const bgm = new BgmController(synthEngine, activeThemeId);
+  const haptics = createHapticsController(); const unbindHaptics = haptics.bindEvents(eventBus);
 
   let debugBridge: DebugBridgeHandle | null = null;
   let screen: UiScreen = 'TITLE'; let pauseFromTitle = false; let stageIntroActive = false;
-  let activeLang: Language = storage.getSettings().language;
-  let bestBeforeRun = storage.getBestScore(); let autoSeedCounter = 0;
+  let activeLang: Language = initCfg.language; let bestBeforeRun = storage.getBestScore(); let autoSeedCounter = 0;
   let lastStageThemeKey = `${runController.getState().seed}:${runController.getState().stageNumber}`;
   const nextAutoSeed = (): number => (((Date.now() & 0x7fffffff) ^ Math.imul(++autoSeedCounter, 2654435761)) >>> 0) || 1;
   const colorToTone = (c?: number): HudTone | undefined =>
     c === undefined ? undefined : c === activeTheme.ui.accentGold ? 'gold' : c === activeTheme.ui.accentSecondary ? 'magenta' : c === activeTheme.ui.textMuted ? 'muted' : 'cyan';
 
   const root = new Container({ label: 'RootStage' });
-  const crtController = createCrtFilterController(root, storage.getSettings().crtEnabled);
+  const crtController = createCrtFilterController(root, initCfg.crtEnabled);
   const fxPool = new FxPool({
     renderer: app.renderer, eventBus, theme: activeTheme, language: activeLang, shakeTarget: root, resolution: cappedResolution,
     getCellValue: (row, col) => boardView.getRenderedCell(row, col), onChromaticFlash: (amp) => crtController.triggerFlash(amp),
@@ -91,6 +98,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     const atlas = atlasCache.getAtlas(themeId);
     backgroundView.setTheme(activeTheme, animateTransition); boardView.setTextures(atlas); fxPool.setTheme(activeTheme);
     trayView.setTextures(atlas); dragController.setTextures(atlas); hudView.setTheme(activeTheme); skillBarView.setTheme(activeTheme.ui);
+    sfx.setTheme(themeId); bgm.setTheme(themeId);
   };
   const syncThemeForCurrentStage = (animateTransition = true): void => {
     const st = runController.getState(); const key = `${st.seed}:${st.stageNumber}`;
@@ -103,6 +111,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   };
   const syncHud = (hintOverride?: string, hintColor?: number): void => {
     const state = runController.getState(); const settings = storage.getSettings();
+    synthEngine.setDucked(screen !== 'PLAYING');
     skillBarView.sync(state.buffs, state.phase, bombController.isArmed());
     const model = buildHudViewModel({
       state, bestScore: storage.getBestScore(), bestBeforeRun, bombArmed: bombController.isArmed(),
@@ -113,6 +122,11 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     const showHint = bombController.isArmed() || model.needsRescue || Boolean(hintOverride) || (skillBarView.hasAnyBadge() && !skillBarView.hasAnySkillButton());
     skillBarView.syncHint(model.hintText, hintColor ?? hudToneToColor(model.hintTone, activeTheme.ui), showHint);
   };
+  const applySettings = (patch: Partial<AppSettings>, refreshHud = true): AppSettings => {
+    const u = storage.updateSettings(patch);
+    crtController.setEnabled(u.crtEnabled); synthEngine.setSfxMuted(u.sfxMuted); synthEngine.setBgmMuted(u.bgmMuted);
+    overlays.updatePauseSettings(u); if (refreshHud) syncHud(); debugBridge?.overlay.refreshNow(); return u;
+  };
   const applyLanguage = (lang: Language): void => {
     activeLang = lang; document.documentElement.lang = lang;
     overlays.setLanguage(lang); buffPicker.setLanguage(lang); skillBarView.setLanguage(lang); fxPool.setLanguage(lang); syncHud();
@@ -122,8 +136,12 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     overlays.showTitle({ bestScore: storage.getBestScore() }); syncPlayability(); syncHud();
   };
   const openPauseModal = (fromTitle: boolean): void => {
-    closeTransient(); pauseFromTitle = fromTitle; screen = 'PAUSED'; const st = runController.getState();
+    closeTransient(); pauseFromTitle = fromTitle; screen = 'PAUSED'; synthEngine.setDucked(true); const st = runController.getState();
     overlays.showPause({ stageNumber: st.stageNumber, runScore: st.runScore, seed: st.seed, settings: storage.getSettings(), fromTitle }); syncPlayability();
+  };
+  const resumeFromPause = (): void => {
+    if (pauseFromTitle) openTitleScreen();
+    else { overlays.hideModal(); screen = 'PLAYING'; syncPlayability(); syncHud(); }
   };
   const enterRunOver = (): void => {
     closeTransient(); buffPicker.hide(); const st = runController.getState(); storage.recordRunScore(st.runScore); screen = 'RUN_OVER';
@@ -162,33 +180,20 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
 
   const hudView = new HudView({
     onPauseTap: () => { if (screen === 'PLAYING') openPauseModal(false); else if (screen === 'TITLE') openPauseModal(true); },
-    onAudioToggleTap: () => {
-      const s = storage.getSettings(); const nextMuted = !(s.sfxMuted && s.bgmMuted);
-      overlays.updatePauseSettings(storage.updateSettings({ sfxMuted: nextMuted, bgmMuted: nextMuted })); syncHud();
-    },
+    onAudioToggleTap: () => { synthEngine.unlock(); const s = storage.getSettings(); const m = !(s.sfxMuted && s.bgmMuted); applySettings({ sfxMuted: m, bgmMuted: m }); if (!m) sfx.playPickup(1); },
     onStageTap: DEBUG_ENABLED ? () => debugBridge?.overlay.recordStageTap() : undefined,
   });
   const overlays = createGameOverlays({
-    onPlay: (rawSeed) => startNewRun(rawSeed, false),
-    onOpenSettingsFromTitle: () => openPauseModal(true),
-    onResume: () => { if (pauseFromTitle) openTitleScreen(); else { overlays.hideModal(); screen = 'PLAYING'; syncPlayability(); syncHud(); } },
-    onRestartRun: () => startNewRun(undefined, false),
-    onReturnTitle: openTitleScreen,
-    onNewRun: () => startNewRun(undefined, false),
-    onToggleSetting: (key, nextValue) => {
-      const updated = storage.updateSettings({ [key]: nextValue });
-      crtController.setEnabled(updated.crtEnabled); overlays.updatePauseSettings(updated); syncHud(); debugBridge?.overlay.refreshNow();
-    },
-    onChangeLanguage: (nextLang) => {
-      const updated = storage.updateSettings({ language: nextLang });
-      overlays.updatePauseSettings(updated); applyLanguage(updated.language);
-    },
+    onPlay: (rawSeed) => startNewRun(rawSeed, false), onOpenSettingsFromTitle: () => openPauseModal(true),
+    onResume: resumeFromPause, onRestartRun: () => startNewRun(undefined, false),
+    onReturnTitle: openTitleScreen, onNewRun: () => startNewRun(undefined, false),
+    onToggleSetting: (key, nextValue) => { synthEngine.unlock(); applySettings({ [key]: nextValue }); if (key === 'sfxMuted' && !nextValue) sfx.playPickup(1); },
+    onChangeLanguage: (nextLang) => { const u = storage.updateSettings({ language: nextLang }); overlays.updatePauseSettings(u); applyLanguage(u.language); },
     onStageIntroDone: () => { stageIntroActive = false; },
   });
   const buffPicker = createBuffPickerOverlay({
     onPickBuff: (buffId) => {
-      cancelInteractions();
-      if (!runController.pickBuff(buffId)) return;
+      cancelInteractions(); if (!runController.pickBuff(buffId)) return;
       screen = 'PLAYING'; syncAll(true, formatBuffAcquiredHint(buffId, runController.getBuffLevel(buffId), activeLang), getBuffDefinition(buffId).accentColor); showStageIntro();
     },
     onSkip: () => { cancelInteractions(); if (runController.advanceToNextStage()) { screen = 'PLAYING'; syncAll(true); showStageIntro(); } },
@@ -198,11 +203,10 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     host: {
       onDetonate: (row, col) => {
         const res = runController.useBomb(row, col);
-        if (!res.ok || !res.bombResult) { syncHud(getUiStrings(activeLang).hintEmptyBombZone, activeTheme.ui.accentSecondary); return false; }
+        if (!res.ok || !res.bombResult) { sfx.playInvalid(); haptics.invalid(); syncHud(getUiStrings(activeLang).hintEmptyBombZone, activeTheme.ui.accentSecondary); return false; }
         debugBridge?.markSnapshotMode(); const b = res.bombResult;
         syncAll(false, formatBombBlastHint(b.destroyedCells.length, b.bonusPoints, activeLang), activeTheme.ui.accentGold); return true;
-      },
-      onArmChange: () => syncHud(),
+      }, onArmChange: () => syncHud(),
     },
   });
   const skillBarView = new SkillBarView({
@@ -233,6 +237,8 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
       syncHud(hint?.text, hint ? hudToneToColor(hint.tone, activeTheme.ui) : undefined); debugBridge?.overlay.refreshNow();
       return true;
     },
+    onPickup: (cells) => { synthEngine.unlock(); sfx.playPickup(cells); haptics.pickup(); },
+    onInvalidDrop: () => { sfx.playInvalid(); haptics.invalid(); },
   };
   const dragController = new DragController({ canvas: app.canvas, atlas: initialAtlas, boardView, trayView, host: dragHost });
   root.addChild(backgroundView.container, hudView.container, boardView.container, trayView.container, skillBarView.container, dragController.container, fxPool.container);
@@ -244,16 +250,13 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
       getThemeId: () => activeThemeId, setThemeId: (themeId) => applyTheme(themeId, true),
       cycleTheme: () => { const next = getNextThemeId(activeThemeId); applyTheme(next, true); return next; },
       getActiveFxCount: () => fxPool.getActiveCount(), getCrtEnabled: () => storage.getSettings().crtEnabled,
-      setCrtEnabled: (enabled) => { const u = storage.updateSettings({ crtEnabled: enabled }); crtController.setEnabled(u.crtEnabled); overlays.updatePauseSettings(u); },
+      setCrtEnabled: (enabled) => { applySettings({ crtEnabled: enabled }, false); },
       syncAll: (a, h, c) => { if (screen === 'TITLE' || screen === 'PAUSED') { overlays.hideModal(); screen = 'PLAYING'; } syncAll(a, h, c); },
     });
   }
   const handleResize = (): void => {
     const vp = window.visualViewport;
-    const layout: PortraitLayout = computePortraitLayout(
-      { width: container.clientWidth || Math.round(vp?.width ?? window.innerWidth), height: container.clientHeight || Math.round(vp?.height ?? window.innerHeight) },
-      readSafeAreaInsets(safeProbe),
-    );
+    const layout: PortraitLayout = computePortraitLayout({ width: container.clientWidth || Math.round(vp?.width ?? window.innerWidth), height: container.clientHeight || Math.round(vp?.height ?? window.innerHeight) }, readSafeAreaInsets(safeProbe));
     backgroundView.applyLayout(layout); hudView.applyLayout(layout); boardView.applyLayout(layout); trayView.applyLayout(layout);
     dragController.applyLayout(layout); skillBarView.applyLayout(layout); bombController.applyLayout(layout); fxPool.applyLayout(layout); crtController.applyLayout(layout);
   };
@@ -262,16 +265,15 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     if (event.code === 'Escape') {
       if (bombController.isArmed()) { event.preventDefault(); bombController.setArmed(false); return; }
       if (screen === 'PLAYING') { event.preventDefault(); openPauseModal(false); return; }
-      if (screen === 'PAUSED') { event.preventDefault(); if (pauseFromTitle) openTitleScreen(); else { overlays.hideModal(); screen = 'PLAYING'; syncPlayability(); } return; }
+      if (screen === 'PAUSED') { event.preventDefault(); resumeFromPause(); return; }
     }
     if ((event.code === 'Space' || event.code === 'Enter') && screen === 'RUN_OVER' && !(event.target instanceof HTMLButtonElement)) { event.preventDefault(); startNewRun(undefined, false); }
     else if (event.code === 'KeyR' && screen === 'PLAYING') { event.preventDefault(); startNewRun(undefined, false); }
   };
   const onTick = (ticker: Ticker): void => {
-    const dt = Math.min(0.05, ticker.deltaMS * 0.001);
-    const worldDt = hitStop.consume(dt);
+    const dt = Math.min(0.05, ticker.deltaMS * 0.001); const worldDt = hitStop.consume(dt);
     backgroundView.update(worldDt); hudView.update(dt); boardView.update(worldDt); trayView.update(worldDt);
-    dragController.update(dt); skillBarView.update(dt); fxPool.update(worldDt); crtController.update(worldDt);
+    dragController.update(dt); skillBarView.update(dt); fxPool.update(worldDt); crtController.update(worldDt); bgm.update();
     const prevRem = runController.getRemainingTimeSeconds();
     if (prevRem !== null && worldDt > 0 && shouldTickStageTimer(screen, stageIntroActive, runController.getPhase())) {
       if (runController.tickTimer(worldDt)) enterRunOver();
@@ -283,16 +285,14 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   window.addEventListener('keydown', onKeyDown); window.addEventListener('resize', handleResize);
   window.addEventListener('orientationchange', handleResize); window.visualViewport?.addEventListener('resize', handleResize);
   app.ticker.add(onTick); handleResize(); applyTheme(DEFAULT_THEME_ID, false); applyLanguage(activeLang);
-  boardView.syncBoard(runController.getBoard()); trayView.setTray(runController.getState().tray, false);
-  openTitleScreen();
+  boardView.syncBoard(runController.getBoard()); trayView.setTray(runController.getState().tray, false); openTitleScreen();
 
   return () => {
-    app.ticker.remove(onTick); window.removeEventListener('keydown', onKeyDown);
-    window.removeEventListener('resize', handleResize); window.removeEventListener('orientationchange', handleResize);
-    window.visualViewport?.removeEventListener('resize', handleResize);
-    overlays.destroy(); buffPicker.destroy(); bombController.destroy(); skillBarView.destroy(); unbindHitStop();
-    hudView.destroy(); debugBridge?.destroy(); safeProbe.remove(); crtController.destroy(); fxPool.destroy();
-    dragController.destroy(); boardView.destroy(); trayView.destroy(); backgroundView.destroy(); atlasCache.destroy();
+    app.ticker.remove(onTick); window.removeEventListener('keydown', onKeyDown); window.removeEventListener('resize', handleResize);
+    window.removeEventListener('orientationchange', handleResize); window.visualViewport?.removeEventListener('resize', handleResize);
+    overlays.destroy(); buffPicker.destroy(); bombController.destroy(); skillBarView.destroy(); unbindHitStop(); unbindSfx(); unbindHaptics();
+    bgm.destroy(); synthEngine.destroy(); haptics.destroy(); hudView.destroy(); debugBridge?.destroy(); safeProbe.remove();
+    crtController.destroy(); fxPool.destroy(); dragController.destroy(); boardView.destroy(); trayView.destroy(); backgroundView.destroy(); atlasCache.destroy();
     app.destroy({ removeView: true }, { children: true });
   };
 }

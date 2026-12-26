@@ -3,11 +3,11 @@
 > File này là "bộ nhớ dài hạn" giúp mọi phiên chat mới nắm toàn cảnh trong 15 giây mà không cần đọc lại lịch sử chat cũ.
 
 - **Cập nhật lần cuối**: 2026-12-26
-- **Giai đoạn hiện tại**: `M4.2b — Tactile Brick Physics & Weight` (Hoàn thành trên nhánh `feat/m4-2b-tactile-physics`, chờ test trực tiếp cảm giác nghiêng kéo, độ nặng bàn cờ, sóng lực hàng xóm & Hit-Stop 36–45ms 60fps trên iPhone Safari và merge PR vào `main`)
-- **Nhánh Git hiện tại**: `feat/m4-2b-tactile-physics`
+- **Giai đoạn hiện tại**: `M4.3 — 100% Procedural Web Audio Synth (SFX + BGM Đổi Theo Chủ Đề) & Haptics` (Hoàn thành trên nhánh `feat/m4-3-audio-haptics`, chờ test trực tiếp âm thanh mở khóa Safari iPhone, độ trầm theo kích thước mảnh, combo lên tông kiểu Balatro, BGM 5 chủ đề & nút tắt/mở SFX/BGM/VOL rồi merge PR vào `main`)
+- **Nhánh Git hiện tại**: `feat/m4-3-audio-haptics`
 - **Quy ước nhánh đã chốt với User**: Khi bắt đầu Milestone mới mà PR trước đang `OPEN`, **luôn tự động merge PR cũ vào `main` trước rồi tách nhánh mới sạch từ `main`** (không cần hỏi lại).
 - **GitHub Repo**: `https://github.com/kiemcoiam/blocktro` (**Public** — không giới hạn phút GitHub Actions cho build `macos-latest` iOS; **TUYỆT ĐỐI KHÔNG** commit secret/key/`.p12`/`.p8`/`.mobileprovision`/`.env`, chỉ lưu trong GitHub Encrypted Secrets)
-- **Trạng thái Build / Test**: `npm run typecheck` (0 lỗi), `npm run test` (146/146 pass — 18 files), `npm run build` (pass — xác nhận strip 100% mã debug khỏi bản Production)
+- **Trạng thái Build / Test**: `npm run typecheck` (0 lỗi), `npm run test` (156/156 pass — 20 files), `npm run build` (pass — xác nhận strip 100% mã debug khỏi bản Production)
 
 ---
 
@@ -25,18 +25,22 @@
 - [x] `M4.1` *(đã merge PR #10 vào `main`)*: `src/themes/themeRegistry.ts` (5 chủ đề Retro CRT + xoay vòng deterministic không trùng màn trước), `src/themes/tileTextures.ts` (5 kiểu họa tiết gạch + `TileAtlasCache` LRU), `src/render/backgroundArt.ts`, `src/render/backgroundView.ts`, đồng bộ màu HUD/SkillBar/Stage Intro & Debug Cheat `THEME` + `tests/themes.test.ts`.
 - [x] `M4.1b` *(đã merge PR #11 vào `main`)*: `src/shared/i18n.ts` song ngữ `EN / VI` toàn bộ UI, lưu bền vững `language` trong `src/platform/storage.ts`, nút `LANGUAGE: EN / VI` trong Pause/Settings, tối ưu dấu tiếng Việt trên Safari iPhone & PixiJS + `tests/i18n.test.ts`.
 - [x] `M4.2` *(đã merge PR #12 vào `main`)*: `src/render/crtFilter.ts` (custom GLSL ES 3.00 CRT Shader, 0 GPU pass khi tắt, đồng bộ 2 chiều Settings & Debug Overlay), `src/render/fxModel.ts` + `src/render/fxPool.ts` (Zero-GC Object Pool 160 hạt màu ô, 64 white cell flash 50ms, 16 spring popups EN/VI, screen shake giảm chấn nối 6 Domain Events), telemetry `FX` trên Debug Overlay & `tests/crtFx.test.ts`.
-- [x] `M4.2b` *(nhánh `feat/m4-2b-tactile-physics`)*:
-  - Xây `src/render/brickPhysics.ts` (100% Pure TS Zero-GC dùng `Float32Array(64)` cố định + cơ chế tự ngủ, giữ `src/core/` sạch hoàn toàn 0 diff): `computePieceWeight` (1 ô nhẹ `0.25` -> khối 3×3 đầm tay `1.0`), `DragPhysics` (quán tính nghiêng lò xo theo tốc độ kéo + bóng đổ giãn sâu theo độ cao nhấc & bù góc ánh sáng), `BoardPhysics` (ép dẹt/bật nảy từng ô vừa đặt, nhún khung bàn theo trọng lượng mảnh, sóng lực đẩy gạch hàng xóm khi thả mảnh/ăn hàng/nổ Bom 3×3) & `HitStopController` (khựng khung hình 36–45ms ở Triple/Quad/All Clear & Bom 3×3).
-  - Tích hợp sạch vào `src/render/dragController.ts` (rút gọn về ≤ 290 dòng), `src/render/boardView.ts` (lắng nghe `EventBus`, anchor tâm ô + pivot tâm bàn cờ, giữ nguyên 1 draw call) và `src/render/app.ts` (tách `worldDt` cho hình ảnh/FX/CRT/timer nhưng luôn truyền `dt` thật cho `dragController` & HUD để không bao giờ kẹt/đơ chạm kéo).
-  - Cập nhật `docs/ARCHITECTURE_MAP.md` & bổ sung 7 unit tests xác định tại `tests/brickPhysics.test.ts` — tổng **146/146 tests pass** (18 files), mọi file đều ≤ 298 dòng.
+- [x] `M4.2b` *(đã merge PR #13 vào `main`)*: `src/render/brickPhysics.ts` (Zero-GC spring physics: quán tính nghiêng kéo, bóng đổ độ cao, ép dẹt/nảy gạch, nhún bàn cờ theo trọng lượng mảnh 1 ô -> 3×3, sóng đẩy gạch hàng xóm & Hit-Stop 36–45ms), tích hợp vào `dragController.ts`, `boardView.ts`, `app.ts` & `tests/brickPhysics.test.ts`.
+- [x] `M4.3` *(nhánh `feat/m4-3-audio-haptics`)*:
+  - Xây hệ thống âm thanh tổng hợp 100% Web Audio API (0 file MP3/WAV, giữ `src/core/` sạch hoàn toàn 0 diff):
+    - `src/audio/synthEngine.ts` (298 dòng): quản lý `AudioContext`/`webkitAudioContext`, mở khóa chuẩn trên chạm đầu tiên của Safari iPhone (`suspended`/`interrupted` + silent wake buffer), 2 bus độc lập `SFX`/`BGM` đi qua `masterGain` + `DynamicsCompressorNode` chống rè/clip, giới hạn polyphony SFX (16), 1 bộ đệm nhiễu dùng chung Zero-GC & tự fade-out + `suspend` êm khi ẩn tab/khóa màn hình.
+    - `src/audio/sfx.ts` (281 dòng): hiệu ứng phản ứng qua `EventBus` & thao tác (`pickup`, `place` trầm dần theo trọng lượng mảnh 1–9 ô, `invalid`, `clear` lên tông theo chuỗi combo kiểu Balatro hòa âm theo thang âm chủ đề, `coreBreak`, `bombDetonate`, `stageClear`, `buffPick`, `runOver`, `reroll`, `goldSpawn`).
+    - `src/audio/bgm.ts` (207 dòng): vòng nhạc nền retro 16 bước Zero-GC chạy theo lookahead `AudioContext.currentTime`, tự đổi thang âm/BPM/sóng âm lọc ấm theo đủ 5 chủ đề CRT (`DEEP_SPACE`, `SOLAR_DESERT`, `ABYSSAL_SEA`, `MIDNIGHT_SKY`, `ALIEN_PLANET`), tự hạ nhẹ âm lượng (ducking) trên màn Title/Pause/Buff/Run Over & dừng lịch nốt ngay khi tắt `BGM`.
+  - Xây `src/platform/haptics.ts` (166 dòng): cầu nối rung iOS Taptic Engine sẵn sàng cho `@capacitor/haptics` (priority cooldown chống rung dội, tự no-op an toàn trên Windows/Web browser).
+  - Tích hợp sạch vào `src/render/dragController.ts` (291 dòng) & `src/render/app.ts` (298 dòng), nối nút tắt/mở riêng `SFX`/`BGM` trong Pause/Settings và nút `[VOL/MUTE]` trên HUD; cập nhật `docs/ARCHITECTURE_MAP.md` & bổ sung 10 unit tests xác định (`tests/audio.test.ts`, `tests/haptics.test.ts`) — tổng **156/156 tests pass** (20 files).
 
 ## Đang Làm / Chờ Duyệt
-- [ ] Test trực tiếp cảm giác nghiêng kéo + bóng đổ độ cao, độ ép dẹt nảy gạch, nhún bàn cờ theo kích thước mảnh (1 ô vs 3×3), sóng lực hàng xóm & Hit-Stop 36–45ms mượt 60fps trên iPhone Safari qua `npm run dev:lan`, sau đó duyệt merge PR `feat/m4-2b-tactile-physics` vào `main`.
+- [ ] Test trực tiếp âm thanh mở khóa trên Safari iPhone, tiếng đặt gạch theo trọng lượng, tiếng ăn hàng lên tông theo chuỗi combo, BGM tự đổi theo 5 chủ đề, tắt/bật riêng `SFX`/`BGM`/`[VOL/MUTE]` & tự tắt êm khi ẩn tab qua `npm run dev:lan`, sau đó duyệt merge PR `feat/m4-3-audio-haptics` vào `main`.
 
 ## Lỗi Đã Biết / Nợ Kỹ Thuật
 - Chưa có.
 
 ## Bước Tiếp Theo (Phiên Chat Kế Tiếp)
-- **Mục tiêu**: `M4.3 — 100% Procedural Web Audio Synth (SFX + BGM Đổi Theo Chủ Đề) & Haptics` (`docs/ROADMAP.md` Mục `M4.3`)
-- **Nhánh dự kiến**: `feat/m4-3-audio-haptics` (tự động merge PR `M4.2b` vào `main` trước nếu đang mở, rồi tách từ `main`)
-- **Sau M4.3**: `M5.1 — Tích Hợp Capacitor iOS, Taptic Haptics, App Icon & Splash Screen` (`feat/m5-1-capacitor-ios`)
+- **Mục tiêu**: `M5.1 — Tích Hợp Capacitor iOS, Taptic Haptics, App Icon & Splash Screen` (`docs/ROADMAP.md` Mục `M5.1`)
+- **Nhánh dự kiến**: `feat/m5-1-capacitor-ios` (tự động merge PR `M4.3` vào `main` trước nếu đang mở, rồi tách từ `main`)
+- **Sau M5.1**: `M5.2 — GitHub Actions macOS Build Pipeline & TestFlight Readiness` (`feat/m5-2-ios-ci-release`)
