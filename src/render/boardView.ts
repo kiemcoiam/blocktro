@@ -17,6 +17,8 @@ import { boardCellToPoint, type PortraitLayout } from './layout';
 const OVERLAY_NONE = 0;
 const OVERLAY_GHOST = 1;
 const OVERLAY_CLEAR = 2;
+const OVERLAY_BOMB = 3;
+const BOMB_PREVIEW_TINT = 0xff3d8b;
 
 /**
  * Zero-GC PixiJS v8 view for the 8x8 BLOCKTRO board.
@@ -201,6 +203,28 @@ export class BoardView {
     this.hasClearOverlay = true;
   }
 
+  /** Renders a Zero-GC pulsing 3x3 target reticle for Nova Blast Bomb targeting. */
+  setBombPreview(centerRow: number, centerCol: number): void {
+    this.clearPreview();
+    if (centerRow < 0 || centerRow >= BOARD_SIZE || centerCol < 0 || centerCol >= BOARD_SIZE) return;
+    const minR = Math.max(0, centerRow - 1);
+    const maxR = Math.min(BOARD_SIZE - 1, centerRow + 1);
+    const minC = Math.max(0, centerCol - 1);
+    const maxC = Math.min(BOARD_SIZE - 1, centerCol + 1);
+    for (let r = minR; r <= maxR; r += 1) {
+      for (let c = minC; c <= maxC; c += 1) {
+        const idx = r * BOARD_SIZE + c;
+        const sprite = this.overlaySprites[idx]!;
+        sprite.texture = this.atlas.highlight;
+        sprite.tint = BOMB_PREVIEW_TINT;
+        sprite.alpha = r === centerRow && c === centerCol ? 0.72 : 0.45;
+        sprite.visible = true;
+        this.overlayMode[idx] = OVERLAY_BOMB;
+      }
+    }
+    this.hasClearOverlay = true;
+  }
+
   clearPreview(): void {
     for (let i = 0; i < BOARD_CELL_COUNT; i += 1) {
       if (this.overlayMode[i] !== OVERLAY_NONE) {
@@ -231,7 +255,7 @@ export class BoardView {
     if (this.hasClearOverlay) {
       const clearAlpha = 0.34 + 0.34 * (0.5 + 0.5 * Math.sin(this.elapsedSeconds * 9.0));
       for (let i = 0; i < BOARD_CELL_COUNT; i += 1) {
-        if (this.overlayMode[i] === OVERLAY_CLEAR) {
+        if (this.overlayMode[i] === OVERLAY_CLEAR || this.overlayMode[i] === OVERLAY_BOMB) {
           this.overlaySprites[i]!.alpha = clearAlpha;
         }
       }
@@ -252,30 +276,11 @@ export class BoardView {
   }
 
   private redrawFrame(layout: PortraitLayout): void {
-    const { boardFrameRect } = layout;
+    const { boardFrameRect: f } = layout;
     const { palette } = this.atlas;
-
-    this.frameGraphics.clear();
-    this.frameGraphics
-      .roundRect(
-        boardFrameRect.x,
-        boardFrameRect.y,
-        boardFrameRect.width,
-        boardFrameRect.height,
-        10,
-      )
-      .fill({ color: palette.boardBg, alpha: 0.98 })
-      .stroke({ width: 2, color: palette.boardBorder, alpha: 0.55 });
-
-    this.pulseBorderGraphics.clear();
-    this.pulseBorderGraphics
-      .roundRect(
-        boardFrameRect.x - 2,
-        boardFrameRect.y - 2,
-        boardFrameRect.width + 4,
-        boardFrameRect.height + 4,
-        12,
-      )
+    this.frameGraphics.clear().roundRect(f.x, f.y, f.width, f.height, 10)
+      .fill({ color: palette.boardBg, alpha: 0.98 }).stroke({ width: 2, color: palette.boardBorder, alpha: 0.55 });
+    this.pulseBorderGraphics.clear().roundRect(f.x - 2, f.y - 2, f.width + 4, f.height + 4, 12)
       .stroke({ width: 1.75, color: palette.boardPulse, alpha: 0.85 });
   }
 }

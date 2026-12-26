@@ -3,6 +3,9 @@ import {
   RUN_SNAPSHOT_KIND,
   RUN_SNAPSHOT_VERSION,
   TRAY_SIZE,
+  type BuffId,
+  type BuffSnapshot,
+  type BuffStack,
   type ObjectiveProgressState,
   type ObjectiveType,
   type PieceInstance,
@@ -11,6 +14,7 @@ import {
   type RunSnapshot,
 } from '../shared/types';
 import { Board } from './board';
+import { MAX_BUFF_LEVEL, isBuffId } from './buffs';
 import { isObjectiveType } from './objectives';
 import { getPieceById } from './pieces';
 import { normalizeSeed } from './rng';
@@ -25,6 +29,53 @@ export function clonePieceInstance(piece: PieceInstance | null | undefined): Pie
 
 export function cloneObjectiveProgress(state: ObjectiveProgressState): ObjectiveProgressState {
   return { ...state, config: { ...state.config } };
+}
+
+export function createEmptyBuffSnapshot(): BuffSnapshot {
+  return { stacks: [], rerollCharges: 0, bombCharges: 0, midasMoveCounter: 0, pendingChoices: [] };
+}
+
+export function parseBuffSnapshot(raw: unknown): BuffSnapshot {
+  if (raw === undefined || raw === null) return createEmptyBuffSnapshot();
+  if (typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Snapshot buffs must be an object');
+  const r = raw as Record<string, unknown>;
+  if (!Array.isArray(r.stacks)) throw new Error('Snapshot buffs.stacks must be an array');
+
+  const seen = new Set<BuffId>();
+  const stacks: BuffStack[] = [];
+  for (let i = 0; i < r.stacks.length; i += 1) {
+    const entry = r.stacks[i] as Record<string, unknown> | undefined;
+    if (!entry || !isBuffId(entry.id) || !Number.isInteger(entry.level)) {
+      throw new Error(`Invalid buff stack at index ${i}`);
+    }
+    const level = entry.level as number;
+    if (level < 1 || level > MAX_BUFF_LEVEL || seen.has(entry.id)) {
+      throw new Error(`Invalid or duplicate buff level for ${entry.id}`);
+    }
+    seen.add(entry.id);
+    stacks.push({ id: entry.id, level });
+  }
+
+  const pendingChoices: BuffId[] = [];
+  if (Array.isArray(r.pendingChoices)) {
+    for (const id of r.pendingChoices) {
+      if (!isBuffId(id)) throw new Error(`Invalid pending buff choice: ${String(id)}`);
+      pendingChoices.push(id);
+    }
+  }
+
+  const nonNegInt = (v: unknown, name: string): number => {
+    if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) throw new Error(`Invalid buffs.${name}`);
+    return v;
+  };
+
+  return {
+    stacks,
+    rerollCharges: nonNegInt(r.rerollCharges ?? 0, 'rerollCharges'),
+    bombCharges: nonNegInt(r.bombCharges ?? 0, 'bombCharges'),
+    midasMoveCounter: nonNegInt(r.midasMoveCounter ?? 0, 'midasMoveCounter'),
+    pendingChoices,
+  };
 }
 
 export function parseRunSnapshotJson(rawJson: string): RunSnapshot {
@@ -47,25 +98,17 @@ export function parseRunSnapshotJson(rawJson: string): RunSnapshot {
   if (typeof r.seed !== 'number' || !Number.isFinite(r.seed) || typeof r.rngState !== 'number' || !Number.isFinite(r.rngState)) {
     throw new Error('Invalid snapshot seed/rngState');
   }
-  if (!Number.isInteger(r.stageNumber) || (r.stageNumber as number) < 1) {
-    throw new Error('Invalid snapshot stageNumber');
-  }
+  if (!Number.isInteger(r.stageNumber) || (r.stageNumber as number) < 1) throw new Error('Invalid snapshot stageNumber');
   if (!Number.isInteger(r.nextPieceInstanceId) || (r.nextPieceInstanceId as number) < 1) {
     throw new Error('Invalid snapshot nextPieceInstanceId');
   }
   if (!isPhase(r.phase)) throw new Error(`Invalid snapshot phase: ${String(r.phase)}`);
-  if (r.failReason !== null && !isFailReason(r.failReason)) {
-    throw new Error(`Invalid snapshot failReason: ${String(r.failReason)}`);
-  }
-  if (r.lastObjectiveType !== null && !isObjectiveType(r.lastObjectiveType)) {
-    throw new Error('Invalid snapshot lastObjectiveType');
-  }
+  if (r.failReason !== null && !isFailReason(r.failReason)) throw new Error(`Invalid snapshot failReason: ${String(r.failReason)}`);
+  if (r.lastObjectiveType !== null && !isObjectiveType(r.lastObjectiveType)) throw new Error('Invalid snapshot lastObjectiveType');
   if (!Array.isArray(r.boardCells) || r.boardCells.length !== BOARD_CELL_COUNT) {
     throw new Error(`Snapshot boardCells must have ${BOARD_CELL_COUNT} cells`);
   }
-  if (!Array.isArray(r.tray) || r.tray.length !== TRAY_SIZE) {
-    throw new Error(`Snapshot tray must have ${TRAY_SIZE} slots`);
-  }
+  if (!Array.isArray(r.tray) || r.tray.length !== TRAY_SIZE) throw new Error(`Snapshot tray must have ${TRAY_SIZE} slots`);
 
   const tray: (PieceInstance | null)[] = r.tray.map((entry, idx) => {
     if (entry === null) return null;
@@ -108,5 +151,6 @@ export function parseRunSnapshotJson(rawJson: string): RunSnapshot {
       maxComboInStage: Number(sc.maxComboInStage) || 0,
     },
     objective: cloneObjectiveProgress(r.objective as ObjectiveProgressState),
+    buffs: parseBuffSnapshot(r.buffs),
   };
 }

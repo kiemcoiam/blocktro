@@ -419,3 +419,191 @@ describe('RunController — Deterministic Seed, Snapshot Export/Import & Debug C
     expect(ctrl.getState().objective.config.type).toBe('TIME_ATTACK');
   });
 });
+
+describe('RunController — M3.2 Buff / Relic Integration (All 6 Cards)', () => {
+  it('offers 3 deterministic buffs on STAGE_CLEARED, acquires picked buff, and starts next stage', () => {
+    const bus = createDomainEventBus();
+    const offered: string[][] = [];
+    const acquired: { buffId: string; level: number; viaDebug: boolean }[] = [];
+    bus.on('BUFF_OFFERED', (e) => offered.push([...e.choices]));
+    bus.on('BUFF_ACQUIRED', (e) => acquired.push(e));
+
+    const ctrlA = new RunController({ seed: 2026, eventBus: bus });
+    const ctrlB = new RunController({ seed: 2026 });
+    ctrlA.debugWinStage();
+    ctrlB.debugWinStage();
+
+    const choicesA = ctrlA.getState().buffs.pendingChoices;
+    const choicesB = ctrlB.getState().buffs.pendingChoices;
+    expect(choicesA).toHaveLength(3);
+    expect(choicesA).toEqual(choicesB);
+    expect(offered).toEqual([choicesA]);
+
+    const picked = choicesA[1]!;
+    expect(ctrlA.dispatch({ type: 'PICK_BUFF', buffId: picked }).ok).toBe(true);
+    expect(ctrlA.getPhase()).toBe('PLAYING');
+    expect(ctrlA.getState().stageNumber).toBe(2);
+    expect(ctrlA.getBuffLevel(picked)).toBe(1);
+    expect(ctrlA.getState().buffs.pendingChoices).toEqual([]);
+    expect(acquired).toEqual([{ buffId: picked, level: 1, viaDebug: false }]);
+  });
+
+  it('applies COMBO_AMPLIFIER (+0.5x) and LINE_SHARPER (+40% on 2+ lines) to move scores', () => {
+    const ctrl = new RunController({ seed: 111, forcedObjective: 'SCORE_TARGET' });
+    expect(ctrl.dispatch({ type: 'DEBUG_GRANT_BUFF', buffId: 'COMBO_AMPLIFIER' }).ok).toBe(true);
+    expect(ctrl.dispatch({ type: 'DEBUG_GRANT_BUFF', buffId: 'LINE_SHARPER' }).ok).toBe(true);
+
+    configureScenario(ctrl, {
+      boardPattern: [
+        '#######.',
+        '#######.',
+        '........',
+        '........',
+        '........',
+        '........',
+        '........',
+        '........',
+      ],
+      trayDefIds: ['DOMINO_V', 'DOT_1', 'DOT_1'],
+      patchSnapshot: (snap) => ({
+        ...snap,
+        objective: { ...snap.objective, config: { ...snap.objective.config, target: 9999 } },
+      }),
+    });
+
+    // 2 lines base = 300; LINE_SHARPER +40% -> 1.4x; COMBO_AMPLIFIER Lv.1 at combo 1 -> 1.5x
+    // lineClearPoints = Math.round(300 * 1.4 * 1.5) = 630; placement = 20; allClear = 500 -> total 1150
+    const res = ctrl.placePiece(0, 0, 7);
+    expect(res.ok).toBe(true);
+    expect(res.scoreBreakdown?.comboMultiplier).toBe(1.5);
+    expect(res.scoreBreakdown?.lineClearPoints).toBe(630);
+    expect(res.scoreBreakdown?.totalPoints).toBe(1150);
+  });
+
+  it('applies TIME_WARP (+15s TIME_ATTACK / +3 moves LINE_HUNTER) both immediately and on next stage', () => {
+    const ctrl = new RunController({ seed: 222, forcedObjective: 'TIME_ATTACK' });
+    const baseTime = ctrl.getState().objective.remainingTimeSeconds!;
+    expect(ctrl.debugGrantBuff('TIME_WARP')).toBe(true);
+    expect(ctrl.getState().objective.remainingTimeSeconds).toBe(baseTime + 15);
+
+    // Next stage as LINE_HUNTER inherits +3 moves automatically
+    ctrl.debugWinStage();
+    ctrl.advanceToNextStage({ forcedObjective: 'LINE_HUNTER' });
+    const ctrlNoBuff = new RunController({ seed: 222 });
+    ctrlNoBuff.debugWinStage();
+    ctrlNoBuff.advanceToNextStage({ forcedObjective: 'LINE_HUNTER' });
+    expect(ctrl.getState().objective.config.moveLimit).toBe(ctrlNoBuff.getState().objective.config.moveLimit! + 3);
+  });
+
+  it('supports REROLL_TRAY active skill, stage charge refill, and rescue from NO_VALID_MOVES', () => {
+    const bus = createDomainEventBus();
+    let rerollEvents = 0;
+    bus.on('REROLL_USED', () => { rerollEvents += 1; });
+
+    const ctrl = new RunController({ seed: 333, forcedObjective: 'SCORE_TARGET', eventBus: bus });
+    ctrl.debugGrantBuff('REROLL_TRAY');
+    configureScenario(ctrl, { boardPattern: CHOKED_BOARD, trayDefIds: ['DOT_1', 'SQUARE_3', 'SQUARE_3'] });
+
+    // Placing DOT_1 leaves two SQUARE_3 that cannot fit, but 1 Reroll charge rescues from immediate RUN_OVER
+    const move = ctrl.placePiece(0, 0, 0);
+    expect(move.phase).toBe('PLAYING');
+    expect(ctrl.getState().hasAnyValidMove).toBe(false);
+    expect(ctrl.getState().buffs.rerollCharges).toBe(1);
+
+    // Using Reroll swaps tray and consumes charge
+    expect(ctrl.dispatch({ type: 'USE_REROLL' }).ok).toBe(true);
+    expect(rerollEvents).toBe(1);
+    expect(ctrl.getState().buffs.rerollCharges).toBe(0);
+    expect(ctrl.useReroll()).toBe(false);
+
+    // Next stage refills charges to buff level
+    ctrl.debugWinStage();
+    ctrl.advanceToNextStage();
+    expect(ctrl.getState().buffs.rerollCharges).toBe(1);
+  });
+
+  it('supports SAFETY_BOMB 3x3 blast: breaks CORE to clear stage, awards GOLD bonus, skips LINE_HUNTER move cost & rescues deadlock', () => {
+    const bus = createDomainEventBus();
+    let bombEvents = 0;
+    bus.on('BOMB_DETONATED', () => { bombEvents += 1; });
+
+    // 1) Breaking final CORE + GOLD tile wins CORE_BREAKER and adds +150 pts
+    const ctrl = new RunController({ seed: 444, forcedObjective: 'CORE_BREAKER', eventBus: bus });
+    ctrl.debugGrantBuff('SAFETY_BOMB');
+    configureScenario(ctrl, {
+      boardPattern: [
+        'CG......',
+        '........',
+        '........',
+        '........',
+        '........',
+        '........',
+        '........',
+        '........',
+      ],
+      patchSnapshot: (snap) => ({
+        ...snap,
+        objective: { ...snap.objective, config: { ...snap.objective.config, target: 1, coreCount: 1 } },
+      }),
+    });
+
+    // Empty zone rejected without wasting charge
+    expect(ctrl.useBomb(6, 6).ok).toBe(false);
+    expect(ctrl.getState().buffs.bombCharges).toBe(1);
+
+    // Detonate at (0,0) destroys CORE + GOLD -> clears stage + 150 gold + 250 stage bonus
+    const blast = ctrl.dispatch({ type: 'USE_BOMB', row: 0, col: 0 });
+    expect(blast.ok).toBe(true);
+    expect(blast.phase).toBe('STAGE_CLEARED');
+    expect(blast.bombResult?.clearedCoreCount).toBe(1);
+    expect(blast.bombResult?.bonusPoints).toBe(150);
+    expect(ctrl.getState().stageScore).toBe(150);
+    expect(ctrl.getState().runScore).toBe(400);
+    expect(bombEvents).toBe(1);
+
+    // 2) Bomb does NOT consume LINE_HUNTER moves and rescues from NO_VALID_MOVES
+    const lhCtrl = new RunController({ seed: 445, forcedObjective: 'LINE_HUNTER' });
+    lhCtrl.debugGrantBuff('SAFETY_BOMB');
+    configureScenario(lhCtrl, { boardPattern: CHOKED_BOARD, trayDefIds: ['DOT_1', 'SQUARE_3', 'SQUARE_3'] });
+    const beforeMoves = lhCtrl.getState().objective.remainingMoves!;
+    expect(lhCtrl.placePiece(0, 0, 0).phase).toBe('PLAYING'); // Rescued by bomb charge
+    expect(lhCtrl.getState().objective.remainingMoves).toBe(beforeMoves - 1);
+    expect(lhCtrl.useBomb(1, 1).ok).toBe(true);
+    expect(lhCtrl.getState().objective.remainingMoves).toBe(beforeMoves - 1); // Unchanged!
+  });
+
+  it('triggers GOLDEN_TOUCH every 5 moves and round-trips buff state bit-for-bit via RunSnapshot', () => {
+    const bus = createDomainEventBus();
+    let goldSpawnEvents = 0;
+    bus.on('GOLD_TILES_SPAWNED', () => { goldSpawnEvents += 1; });
+
+    const ctrl = new RunController({ seed: 555, forcedObjective: 'SCORE_TARGET', eventBus: bus });
+    ctrl.debugGrantBuff('GOLDEN_TOUCH');
+    configureScenario(ctrl, {
+      trayDefIds: ['DOT_1', 'DOT_1', 'DOT_1'],
+      patchSnapshot: (snap) => ({
+        ...snap,
+        objective: { ...snap.objective, config: { ...snap.objective.config, target: 9999 } },
+      }),
+    });
+
+    // Place 5 single tiles on an empty board -> 5th placement triggers Midas Circuit
+    expect(ctrl.placePiece(0, 0, 0).ok).toBe(true);
+    expect(ctrl.placePiece(1, 0, 2).ok).toBe(true);
+    expect(ctrl.placePiece(2, 0, 4).ok).toBe(true);
+    // Refill overrides tray; restore DOT_1 tray for deterministic 4th & 5th moves
+    configureScenario(ctrl, { trayDefIds: ['DOT_1', 'DOT_1', 'DOT_1'] });
+    expect(ctrl.placePiece(0, 2, 0).ok).toBe(true);
+    expect(goldSpawnEvents).toBe(0);
+    expect(ctrl.placePiece(1, 2, 2).ok).toBe(true);
+    expect(goldSpawnEvents).toBe(1);
+
+    // Snapshot round-trip preserves full buff inventory, charges & Midas state
+    ctrl.debugGrantBuff('REROLL_TRAY');
+    ctrl.debugGrantBuff('SAFETY_BOMB');
+    const snapJson = ctrl.exportSnapshotJson(true);
+    const restored = new RunController({ seed: 1 });
+    restored.importSnapshot(parseRunSnapshotJson(snapJson));
+    expect(restored.exportSnapshot()).toEqual(ctrl.exportSnapshot());
+  });
+});

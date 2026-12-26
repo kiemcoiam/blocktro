@@ -128,6 +128,26 @@ export interface ScoreStateSnapshot {
   readonly maxComboInStage: number;
 }
 
+export interface BuffStack { readonly id: BuffId; readonly level: number; }
+export interface BuffSnapshot {
+  readonly stacks: readonly BuffStack[];
+  readonly rerollCharges: number;
+  readonly bombCharges: number;
+  readonly midasMoveCounter: number;
+  readonly pendingChoices: readonly BuffId[];
+}
+export interface BombResult {
+  readonly detonated: boolean;
+  readonly centerRow: number;
+  readonly centerCol: number;
+  readonly destroyedCells: readonly CellCoord[];
+  readonly clearedCoreCount: number;
+  readonly clearedGoldCount: number;
+  readonly bonusPoints: number;
+  readonly remainingCoreCount: number;
+  readonly isAllClear: boolean;
+}
+
 export interface RunSnapshot {
   readonly kind: typeof RUN_SNAPSHOT_KIND;
   readonly version: typeof RUN_SNAPSHOT_VERSION;
@@ -144,6 +164,7 @@ export interface RunSnapshot {
   readonly tray: readonly (PieceInstance | null)[];
   readonly scoreState: ScoreStateSnapshot;
   readonly objective: ObjectiveProgressState;
+  readonly buffs: BuffSnapshot;
 }
 
 export interface RunStateView {
@@ -163,6 +184,7 @@ export interface RunStateView {
   readonly hasAnyValidMove: boolean;
   readonly objective: ObjectiveProgressState;
   readonly tray: readonly (PieceInstance | null)[];
+  readonly buffs: BuffSnapshot;
 }
 
 export interface ObjectiveModifiers {
@@ -198,6 +220,10 @@ export type RunCommand =
   | { readonly type: 'PLACE_PIECE'; readonly slotIndex: number; readonly row: number; readonly col: number }
   | { readonly type: 'TICK_TIMER'; readonly dtSeconds: number }
   | { readonly type: 'NEXT_STAGE'; readonly forcedObjective?: ObjectiveType; readonly allowFromAnyPhase?: boolean }
+  | { readonly type: 'PICK_BUFF'; readonly buffId: BuffId }
+  | { readonly type: 'USE_REROLL' }
+  | { readonly type: 'USE_BOMB'; readonly row: number; readonly col: number }
+  | { readonly type: 'DEBUG_GRANT_BUFF'; readonly buffId: BuffId }
   | { readonly type: 'DEBUG_WIN_STAGE' }
   | { readonly type: 'DEBUG_TRIGGER_FAIL'; readonly reason?: RunFailReason }
   | { readonly type: 'DEBUG_SELECT_OBJECTIVE'; readonly objectiveType: ObjectiveType }
@@ -259,7 +285,15 @@ export interface DomainEventMap {
     readonly runScore: number;
     readonly reason: RunFailReason;
   };
-  TRAY_REFILLED: {
-    readonly pieces: readonly PieceInstance[];
+  TRAY_REFILLED: { readonly pieces: readonly PieceInstance[] };
+  BUFF_OFFERED: { readonly stageNumber: number; readonly choices: readonly BuffId[] };
+  BUFF_ACQUIRED: { readonly buffId: BuffId; readonly level: number; readonly viaDebug: boolean };
+  REROLL_USED: { readonly remainingCharges: number; readonly pieces: readonly PieceInstance[] };
+  BOMB_DETONATED: {
+    readonly centerRow: number; readonly centerCol: number;
+    readonly destroyedCells: readonly CellCoord[];
+    readonly clearedCoreCount: number; readonly clearedGoldCount: number;
+    readonly bonusPoints: number; readonly remainingCharges: number;
   };
+  GOLD_TILES_SPAWNED: { readonly cells: readonly CellCoord[]; readonly triggerMoveCount: number };
 }

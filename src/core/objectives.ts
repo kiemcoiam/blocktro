@@ -36,6 +36,12 @@ export interface ObjectiveMoveInput {
   readonly remainingCoreCount: number;
 }
 
+export interface ObjectiveExternalInput {
+  readonly stageScore: number;
+  readonly clearedCoreCount: number;
+  readonly remainingCoreCount: number;
+}
+
 export interface TimerAdvanceResult {
   readonly nextState: ObjectiveProgressState;
   readonly timedOut: boolean;
@@ -183,6 +189,50 @@ export function evaluateObjectiveMove(
   }
 
   return { ...state, current, completed, movesUsed, remainingMoves, bestSingleMoveScore, linesClearedTotal, coresBroken };
+}
+
+/** Evaluates non-placement progress (e.g., Nova Blast breaking CORE or GOLD tiles) without consuming a move. */
+export function evaluateObjectiveExternalProgress(
+  state: ObjectiveProgressState,
+  input: ObjectiveExternalInput,
+): ObjectiveProgressState {
+  const { config } = state;
+  const coresBroken = state.coresBroken + input.clearedCoreCount;
+  let current = state.current;
+  let completed = state.completed;
+
+  if (config.type === 'SCORE_TARGET' || config.type === 'TIME_ATTACK') {
+    current = Math.min(config.target, input.stageScore);
+    completed = completed || input.stageScore >= config.target;
+  } else if (config.type === 'CORE_BREAKER') {
+    current = Math.min(config.target, coresBroken);
+    completed = completed || (config.target > 0 ? coresBroken >= config.target : input.remainingCoreCount === 0);
+  }
+
+  return { ...state, current, completed, coresBroken };
+}
+
+/** Immediately applies Chrono Chip bonus to an active TIME_ATTACK or LINE_HUNTER stage (e.g., Debug Grant). */
+export function applyObjectiveTimeWarpBonus(
+  state: ObjectiveProgressState,
+  extraTimeSeconds: number,
+  extraMoves: number,
+): ObjectiveProgressState {
+  if (state.config.type === 'TIME_ATTACK' && extraTimeSeconds > 0 && state.config.timeLimitSeconds !== null) {
+    return {
+      ...state,
+      config: { ...state.config, timeLimitSeconds: state.config.timeLimitSeconds + extraTimeSeconds },
+      remainingTimeSeconds: (state.remainingTimeSeconds ?? 0) + extraTimeSeconds,
+    };
+  }
+  if (state.config.type === 'LINE_HUNTER' && extraMoves > 0 && state.config.moveLimit !== null) {
+    return {
+      ...state,
+      config: { ...state.config, moveLimit: state.config.moveLimit + extraMoves },
+      remainingMoves: (state.remainingMoves ?? 0) + extraMoves,
+    };
+  }
+  return state;
 }
 
 export function advanceObjectiveTimer(state: ObjectiveProgressState, dtSeconds: number): TimerAdvanceResult {
