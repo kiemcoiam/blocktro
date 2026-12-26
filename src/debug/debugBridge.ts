@@ -1,6 +1,7 @@
 import { getBuffDefinition } from '../core/buffs';
 import { RUN_SNAPSHOT_KIND, parseRunSnapshotJson, type RunController } from '../core/runController';
-import type { BuffId, ObjectiveType } from '../shared/types';
+import type { BuffId, ObjectiveType, ThemeId } from '../shared/types';
+import { getThemeDefinition } from '../themes/themeRegistry';
 import { createDebugOverlay, type DebugOverlayController } from './debugOverlay';
 import { ReplayRecorder, parseReplayJson, type ReplayCommand } from './replayRecorder';
 
@@ -11,6 +12,9 @@ export interface DebugBridgeContext {
   readonly cancelInteractions: () => void;
   readonly syncAll: (animateTray: boolean, hintOverride?: string, hintColor?: number) => void;
   readonly resetSession: (seed: number | string) => void;
+  readonly getThemeId: () => ThemeId;
+  readonly setThemeId: (themeId: ThemeId) => void;
+  readonly cycleTheme: () => ThemeId;
 }
 
 export interface DebugBridgeHandle {
@@ -26,7 +30,7 @@ export interface DebugBridgeHandle {
  * Dynamically imported ONLY when DEBUG_ENABLED is true so Production builds strip 100% of debug code.
  */
 export function createDebugBridge(ctx: DebugBridgeContext): DebugBridgeHandle {
-  const { runController, cancelInteractions, syncAll, resetSession } = ctx;
+  const { runController, cancelInteractions, syncAll, resetSession, getThemeId, setThemeId, cycleTheme } = ctx;
   const replayRecorder = new ReplayRecorder(runController.getState().seed);
   let useSnapshotExport = false;
 
@@ -50,6 +54,7 @@ export function createDebugBridge(ctx: DebugBridgeContext): DebugBridgeHandle {
         activeParticles: null,
         stageNumber: st.stageNumber,
         objectiveType: st.objective.config.type,
+        themeId: getThemeId(),
         phase: st.phase,
         buffCount: st.buffs.stacks.length,
       };
@@ -121,6 +126,17 @@ export function createDebugBridge(ctx: DebugBridgeContext): DebugBridgeHandle {
       cancelInteractions();
       runController.debugSelectObjective(objective);
       syncAll(true, `CHEAT: ${objective}`, GOLD_COLOR);
+    },
+    onSelectTheme: (themeId: ThemeId) => {
+      setThemeId(themeId);
+      const def = getThemeDefinition(themeId);
+      syncAll(false, `THEME: ${def.name}`, def.ui.accentPrimary);
+    },
+    onCycleTheme: () => {
+      const next = cycleTheme();
+      const def = getThemeDefinition(next);
+      syncAll(false, `THEME: ${def.name}`, def.ui.accentPrimary);
+      return next;
     },
     onGrantBuff: (buffId: BuffId) => {
       useSnapshotExport = true;

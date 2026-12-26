@@ -8,7 +8,7 @@ import {
 } from './layout';
 
 /** Vertical lift in CSS logical pixels above the fingertip on touch devices (tuned on real iPhone). */
-export const TOUCH_OFFSET_Y = 115;
+export const TOUCH_OFFSET_Y = 150;
 
 /** Maximum cell overhang past board edges still eligible for edge snapping. */
 export const SNAP_OUTSIDE_TOLERANCE = 0.75;
@@ -27,7 +27,7 @@ export interface FractionalGridCoord {
   readonly col: number;
 }
 
-/** Returns vertical touch lift (+115px for touch input, 0 for mouse/pen). */
+/** Returns vertical touch lift (+150px for touch input, 0 for mouse/pen). */
 export function getTouchOffsetY(pointerType: string, baseOffset = TOUCH_OFFSET_Y): number {
   if (pointerType !== 'touch') {
     return 0;

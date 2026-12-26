@@ -1,6 +1,7 @@
 import { formatObjectiveSummary } from '../core/objectives';
 import type { ScoreBreakdown } from '../core/scoring';
 import type { ObjectiveProgressState, PlaceResult, RunFailReason, RunPhase, RunStateView } from '../shared/types';
+import { DEFAULT_THEME_ID, getThemeDefinition, toCssHex, type ThemeDefinition } from '../themes/themeRegistry';
 
 export type UiScreen = 'TITLE' | 'PLAYING' | 'PAUSED' | 'BUFF_PICKER' | 'RUN_OVER';
 export type HudTone = 'cyan' | 'gold' | 'magenta' | 'muted';
@@ -53,6 +54,12 @@ export interface HudViewModel {
 export interface StageIntroModel {
   readonly stageNumber: number;
   readonly stageLabel: string;
+  readonly themeName: string;
+  readonly themeAccentHex: string;
+  readonly themeSecondaryHex: string;
+  readonly themeGoldHex: string;
+  readonly themeBgTopHex: string;
+  readonly themeBgBottomHex: string;
   readonly objectiveTitle: string;
   readonly objectiveGoal: string;
   readonly isBossStage: boolean;
@@ -140,11 +147,20 @@ export function formatStageIntroGoal(objective: ObjectiveProgressState): string 
   }
 }
 
-export function buildStageIntroModel(state: RunStateView): StageIntroModel {
+export function buildStageIntroModel(
+  state: RunStateView,
+  theme: ThemeDefinition = getThemeDefinition(DEFAULT_THEME_ID),
+): StageIntroModel {
   const isBossStage = state.objective.config.type === 'CORE_BREAKER';
   return {
     stageNumber: state.stageNumber,
     stageLabel: isBossStage ? `BOSS STAGE ${state.stageNumber}` : `STAGE ${state.stageNumber}`,
+    themeName: theme.name,
+    themeAccentHex: toCssHex(theme.ui.accentPrimary),
+    themeSecondaryHex: toCssHex(theme.ui.accentSecondary),
+    themeGoldHex: toCssHex(theme.ui.accentGold),
+    themeBgTopHex: toCssHex(theme.ui.hudPanelBg),
+    themeBgBottomHex: toCssHex(theme.ui.appBg),
     objectiveTitle: state.objective.config.title,
     objectiveGoal: formatStageIntroGoal(state.objective),
     isBossStage,

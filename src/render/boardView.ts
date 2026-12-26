@@ -119,10 +119,9 @@ export class BoardView {
     for (let i = 0; i < BOARD_CELL_COUNT; i += 1) {
       this.gridSprites[i]!.texture = atlas.empty;
       const val = this.cellValues[i] as CellValue;
-      if (val !== CELL_EMPTY) {
-        this.tileSprites[i]!.texture = atlas.getCellTexture(val);
-      }
-      if (this.overlayMode[i] === OVERLAY_CLEAR) {
+      this.tileSprites[i]!.texture = val !== CELL_EMPTY ? atlas.getCellTexture(val) : atlas.empty;
+      const mode = this.overlayMode[i];
+      if (mode !== OVERLAY_GHOST) {
         this.overlaySprites[i]!.texture = atlas.highlight;
       }
     }
@@ -279,7 +278,7 @@ export class BoardView {
     const { boardFrameRect: f } = layout;
     const { palette } = this.atlas;
     this.frameGraphics.clear().roundRect(f.x, f.y, f.width, f.height, 10)
-      .fill({ color: palette.boardBg, alpha: 0.98 }).stroke({ width: 2, color: palette.boardBorder, alpha: 0.55 });
+      .fill({ color: palette.boardBg, alpha: 0.93 }).stroke({ width: 2, color: palette.boardBorder, alpha: 0.58 });
     this.pulseBorderGraphics.clear().roundRect(f.x - 2, f.y - 2, f.width + 4, f.height + 4, 12)
       .stroke({ width: 1.75, color: palette.boardPulse, alpha: 0.85 });
   }

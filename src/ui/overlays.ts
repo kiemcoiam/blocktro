@@ -142,9 +142,10 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
   introBackdrop.hidden = true;
   const introCard = el('div', 'stage-intro__card');
   const introStageEl = el('div', 'stage-intro__stage', 'STAGE 1');
+  const introThemeEl = el('div', 'stage-intro__theme', 'DEEP SPACE');
   const introTitleEl = el('div', 'stage-intro__title', 'SCORE RUSH');
   const introGoalEl = el('div', 'stage-intro__goal', 'REACH 600 PTS');
-  introCard.append(introStageEl, introTitleEl, introGoalEl, el('div', 'stage-intro__skip', 'TAP TO PLAY'));
+  introCard.append(introStageEl, introThemeEl, introTitleEl, introGoalEl, el('div', 'stage-intro__skip', 'TAP TO PLAY'));
   introBackdrop.append(introCard);
   mountParent.append(introBackdrop, modalBackdrop);
 
@@ -176,7 +177,15 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
     },
     showStageIntro(model: StageIntroModel): void {
       clearIntroTimer();
-      introStageEl.textContent = model.stageLabel; introTitleEl.textContent = model.objectiveTitle; introGoalEl.textContent = model.objectiveGoal;
+      introStageEl.textContent = model.stageLabel;
+      introThemeEl.textContent = model.themeName;
+      introTitleEl.textContent = model.objectiveTitle;
+      introGoalEl.textContent = model.objectiveGoal;
+      introCard.style.setProperty('--intro-accent', model.themeAccentHex);
+      introCard.style.setProperty('--intro-secondary', model.themeSecondaryHex);
+      introCard.style.setProperty('--intro-gold', model.themeGoldHex);
+      introCard.style.setProperty('--intro-bg-top', model.themeBgTopHex);
+      introCard.style.setProperty('--intro-bg-bottom', model.themeBgBottomHex);
       introCard.className = model.isBossStage ? 'stage-intro__card stage-intro__card--boss' : 'stage-intro__card';
       introVisible = true; introBackdrop.hidden = false;
       introTimerId = window.setTimeout(() => dismissIntro(true), STAGE_INTRO_DURATION_MS);
