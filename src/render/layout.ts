@@ -9,11 +9,11 @@ const MAX_PORTRAIT_WIDTH = 440;
 const FRAME_PADDING_X = 12;
 const BOARD_FRAME_PAD = 5;
 const VERTICAL_MARGIN = 8;
-const SECTION_GAP = 10;
-const MIN_HUD_HEIGHT = 86;
-const MAX_HUD_HEIGHT = 124;
-const MIN_TRAY_HEIGHT = 114;
-const MAX_TRAY_HEIGHT = 160;
+const SECTION_GAP = 8;
+const MIN_HUD_HEIGHT = 96;
+const MAX_HUD_HEIGHT = 136;
+const MIN_TRAY_HEIGHT = 110;
+const MAX_TRAY_HEIGHT = 158;
 
 export interface SafeAreaInsets { readonly top: number; readonly right: number; readonly bottom: number; readonly left: number; }
 export interface ViewportSize { readonly width: number; readonly height: number; }
@@ -133,7 +133,7 @@ export function computePortraitLayout(
   const innerWidth = Math.max(GRID_SIZE, stageWidth - horizontalPad * 2);
   const usableHeight = Math.max(GRID_SIZE, stageHeight - verticalPad * 2);
 
-  let hudHeight = clamp(Math.round(usableHeight * 0.16), MIN_HUD_HEIGHT, MAX_HUD_HEIGHT);
+  let hudHeight = clamp(Math.round(usableHeight * 0.175), MIN_HUD_HEIGHT, MAX_HUD_HEIGHT);
   let trayHeight = clamp(Math.round(usableHeight * 0.21), MIN_TRAY_HEIGHT, MAX_TRAY_HEIGHT);
 
   const minBoardBudget = Math.min(innerWidth, Math.max(GRID_SIZE, Math.floor(usableHeight * 0.44)));
@@ -152,7 +152,7 @@ export function computePortraitLayout(
 
   const totalContentHeight = hudHeight + gap + boardSize + gap + trayHeight;
   const extraHeight = Math.max(0, usableHeight - totalContentHeight);
-  const contentTop = stageRect.y + verticalPad + Math.floor(extraHeight * 0.35);
+  const contentTop = stageRect.y + verticalPad + Math.floor(extraHeight * 0.2);
 
   const hudRect: Rect = {
     x: stageRect.x + horizontalPad,

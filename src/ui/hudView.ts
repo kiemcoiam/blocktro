@@ -5,6 +5,7 @@ import { DEFAULT_THEME_ID, getThemeDefinition, type ThemeDefinition, type ThemeU
 import type { HudTone, HudViewModel } from './hudModel';
 
 const DEFAULT_UI = getThemeDefinition(DEFAULT_THEME_ID).ui;
+const HERO_SCORE_FONT = '"SF Pro Rounded", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI Black", "Arial Black", sans-serif';
 const PAUSE_W = 28;
 const PAUSE_H = 22;
 
@@ -22,6 +23,17 @@ function formatNumber(n: number): string { return Math.max(0, Math.round(n)).toL
 function createMonoText(text: string, fontSize: number, fill: number, anchorX = 0.5, strokeWidth = 0): Text {
   const label = new Text({ text, style: { fontFamily: UI_MONO_FONT, fontSize, fontWeight: 'bold', letterSpacing: 0.6, padding: 4, fill, ...(strokeWidth > 0 ? { stroke: { color: 0x050814, width: strokeWidth, join: 'round' as const } } : {}) } });
   label.anchor.set(anchorX, 0.5); return label;
+}
+function createHeroScoreText(): Text {
+  const label = new Text({
+    text: '0',
+    style: {
+      fontFamily: HERO_SCORE_FONT, fontSize: 36, fontWeight: '900', letterSpacing: 1.2, padding: 6, fill: 0xffffff,
+      stroke: { color: 0x050814, width: 4.5, join: 'round' as const },
+      dropShadow: { color: 0x000000, alpha: 0.72, blur: 6, distance: 2, angle: Math.PI / 2 },
+    },
+  });
+  label.anchor.set(0.5, 0.5); return label;
 }
 function createPauseButton(): MiniButton {
   const root = new Container({ eventMode: 'static', cursor: 'pointer' });
@@ -41,13 +53,14 @@ export class HudView {
   readonly container = new Container({ label: 'HudView' });
 
   private readonly panelBg = new Graphics();
+  private readonly scorePlate = new Graphics();
   private readonly scoreHalo = new Graphics();
   private readonly bannerBg = new Graphics();
   private readonly progressBar = new Graphics();
   private readonly timerBar = new Graphics();
-  private readonly stageBadge = createMonoText('STAGE 1', 11, DEFAULT_UI.accentGold, 0);
+  private readonly stageBadge = createMonoText('STAGE 1', 10.5, DEFAULT_UI.accentGold, 0);
   private readonly bestText = createMonoText('BEST 0', 8.5, DEFAULT_UI.textMuted, 0);
-  private readonly totalScoreText = createMonoText('0', 27, 0xffffff, 0.5, 3.5);
+  private readonly totalScoreText = createHeroScoreText();
   private readonly objectiveText = createMonoText('', 10.5, DEFAULT_UI.accentPrimary, 0.5);
   private readonly hintText = createMonoText('', 9, DEFAULT_UI.textMuted, 0.5);
   private readonly pauseBtn = createPauseButton();
@@ -59,7 +72,7 @@ export class HudView {
   private hasBuffBadges = false;
   private elapsedSeconds = 0;
 
-  private scoreAnchorX = 180; private scoreAnchorY = 30; private scoreMaxW = 180;
+  private scoreAnchorX = 180; private scoreAnchorY = 30; private scoreMaxW = 200; private scorePlateH = 40;
   private bannerX = 0; private bannerY = 0; private bannerW = 0; private bannerH = 0;
   private pauseX = 0; private pauseY = 0; private hintMaxW = 240;
 
@@ -76,7 +89,7 @@ export class HudView {
       this.stageBadge.hitArea = new Rectangle(-8, -14, 96, 36); this.stageBadge.on('pointertap', this.handleStageTap);
     }
     this.pauseBtn.root.on('pointertap', this.handlePauseTap);
-    this.container.addChild(this.panelBg, this.scoreHalo, this.bannerBg, this.progressBar, this.timerBar, this.stageBadge, this.bestText, this.totalScoreText, this.objectiveText, this.hintText, this.pauseBtn.root);
+    this.container.addChild(this.panelBg, this.scorePlate, this.scoreHalo, this.bannerBg, this.progressBar, this.timerBar, this.stageBadge, this.bestText, this.totalScoreText, this.objectiveText, this.hintText, this.pauseBtn.root);
   }
 
   getTotalScoreAnchor(): Point2D { return { x: this.scoreAnchorX, y: this.scoreAnchorY }; }
@@ -104,16 +117,17 @@ export class HudView {
   applyLayout(layout: PortraitLayout): void {
     this.layout = layout;
     const { hudRect } = layout;
-    const compact = hudRect.height < 100;
+    const compact = hudRect.height < 110;
 
-    const heroCenterY = hudRect.y + Math.floor(hudRect.height * 0.24);
+    const heroCenterY = hudRect.y + Math.floor(hudRect.height * 0.25);
     this.stageBadge.position.set(hudRect.x + 10, heroCenterY - (compact ? 6 : 8));
     this.bestText.position.set(hudRect.x + 10, heroCenterY + (compact ? 7 : 9));
 
     this.scoreAnchorX = hudRect.x + Math.floor(hudRect.width * 0.53);
     this.scoreAnchorY = heroCenterY;
-    this.scoreMaxW = Math.max(100, hudRect.width - 154);
-    this.totalScoreText.style.fontSize = compact ? 23 : 28;
+    this.scoreMaxW = Math.max(140, hudRect.width - 122);
+    this.scorePlateH = compact ? 34 : 42;
+    this.totalScoreText.style.fontSize = compact ? 31 : 38;
     this.totalScoreText.position.set(this.scoreAnchorX, this.scoreAnchorY);
 
     this.pauseX = hudRect.x + hudRect.width - 10 - PAUSE_W;
@@ -121,8 +135,8 @@ export class HudView {
 
     this.bannerX = hudRect.x + 10;
     this.bannerW = Math.max(40, hudRect.width - 20);
-    this.bannerH = Math.max(20, Math.floor(hudRect.height * 0.27));
-    this.bannerY = hudRect.y + Math.floor(hudRect.height * 0.48);
+    this.bannerH = Math.max(20, Math.floor(hudRect.height * 0.25));
+    this.bannerY = hudRect.y + Math.floor(hudRect.height * 0.52);
 
     this.hintMaxW = Math.max(100, hudRect.width - 20);
     this.hintText.position.set(hudRect.x + hudRect.width / 2, hudRect.y + hudRect.height - 11);
@@ -141,10 +155,10 @@ export class HudView {
     this.hasBuffBadges = hasBuffBadges;
 
     if (this.stageBadge.text !== model.stageLabel) this.stageBadge.text = model.stageLabel;
-    fitWidth(this.stageBadge, 86);
+    fitWidth(this.stageBadge, 74);
     if (this.bestText.text !== model.bestLabel) this.bestText.text = model.bestLabel;
     this.bestText.style.fill = model.isBeatingBest ? this.ui.accentGold : this.ui.textMuted;
-    fitWidth(this.bestText, 86);
+    fitWidth(this.bestText, 74);
 
     const prevTarget = this.targetScore;
     this.targetScore = model.runScore;
@@ -181,37 +195,23 @@ export class HudView {
 
   update(dtSeconds: number): void {
     if (this.model?.isUrgent && this.timerBar.visible) {
-      this.elapsedSeconds += dtSeconds;
-      this.timerBar.alpha = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(this.elapsedSeconds * 11));
-    } else if (this.timerBar.alpha !== 1) {
-      this.timerBar.alpha = 1;
-    }
-
-    if (this.deferredCatchupTimer > 0) {
-      this.deferredCatchupTimer = Math.max(0, this.deferredCatchupTimer - dtSeconds);
-    }
+      this.elapsedSeconds += dtSeconds; this.timerBar.alpha = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(this.elapsedSeconds * 11));
+    } else if (this.timerBar.alpha !== 1) this.timerBar.alpha = 1;
+    if (this.deferredCatchupTimer > 0) this.deferredCatchupTimer = Math.max(0, this.deferredCatchupTimer - dtSeconds);
     if (this.displayedScore < this.targetScore && this.deferredCatchupTimer <= 0) {
       const gap = this.targetScore - this.displayedScore;
-      const step = Math.max(gap * Math.min(1, dtSeconds * 14), dtSeconds * 360);
-      this.displayedScore = Math.min(this.targetScore, this.displayedScore + step);
+      this.displayedScore = Math.min(this.targetScore, this.displayedScore + Math.max(gap * Math.min(1, dtSeconds * 14), dtSeconds * 360));
       this.renderTotalScoreText();
     }
-
     if (this.scorePopScale !== 1 || Math.abs(this.scorePopVel) > 0.005) {
-      const accel = (1 - this.scorePopScale) * 210 - this.scorePopVel * 14;
-      this.scorePopVel += accel * dtSeconds;
+      this.scorePopVel += ((1 - this.scorePopScale) * 210 - this.scorePopVel * 14) * dtSeconds;
       this.scorePopScale += this.scorePopVel * dtSeconds;
-      if (Math.abs(this.scorePopScale - 1) < 0.004 && Math.abs(this.scorePopVel) < 0.02) {
-        this.scorePopScale = 1;
-        this.scorePopVel = 0;
-      }
+      if (Math.abs(this.scorePopScale - 1) < 0.004 && Math.abs(this.scorePopVel) < 0.02) { this.scorePopScale = 1; this.scorePopVel = 0; }
       fitWidth(this.totalScoreText, this.scoreMaxW, this.scorePopScale);
     }
-
     if (this.scoreGlowAlpha > 0) {
       this.scoreGlowAlpha = Math.max(0, this.scoreGlowAlpha - dtSeconds * 2.2);
-      this.scoreHalo.alpha = this.scoreGlowAlpha;
-      this.scoreHalo.visible = this.scoreGlowAlpha > 0.01;
+      this.scoreHalo.alpha = this.scoreGlowAlpha; this.scoreHalo.visible = this.scoreGlowAlpha > 0.01;
     }
   }
 
@@ -234,7 +234,7 @@ export class HudView {
   }
 
   private redrawScoreHalo(): void {
-    this.scoreHalo.clear().ellipse(this.scoreAnchorX, this.scoreAnchorY, 58, 17).fill({ color: this.scoreGlowColor, alpha: 0.34 });
+    this.scoreHalo.clear().ellipse(this.scoreAnchorX, this.scoreAnchorY, Math.min(92, this.scoreMaxW * 0.46), this.scorePlateH * 0.56).fill({ color: this.scoreGlowColor, alpha: 0.38 });
     this.scoreHalo.alpha = this.scoreGlowAlpha;
     this.scoreHalo.visible = this.scoreGlowAlpha > 0.01;
   }
@@ -244,6 +244,10 @@ export class HudView {
     const { hudRect } = this.layout;
     this.panelBg.clear().roundRect(hudRect.x, hudRect.y, hudRect.width, hudRect.height, 12)
       .fill({ color: this.ui.hudPanelBg, alpha: 0.92 }).stroke({ width: 1.5, color: this.ui.hudPanelBorder, alpha: 0.48 });
+    const plateW = Math.min(208, this.scoreMaxW + 14);
+    this.scorePlate.clear()
+      .roundRect(this.scoreAnchorX - plateW / 2, this.scoreAnchorY - this.scorePlateH / 2, plateW, this.scorePlateH, 9)
+      .fill({ color: this.ui.hudBannerBg, alpha: 0.88 }).stroke({ width: 1.2, color: this.ui.accentPrimary, alpha: 0.35 });
     this.pauseBtn.root.position.set(this.pauseX, this.pauseY);
     this.pauseBtn.root.hitArea = new Rectangle(-8, -8, PAUSE_W + 16, PAUSE_H + 16);
     this.pauseBtn.bg.clear().roundRect(0, 0, PAUSE_W, PAUSE_H, 6)

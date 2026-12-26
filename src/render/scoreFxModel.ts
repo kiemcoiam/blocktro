@@ -138,7 +138,7 @@ export class ScoreFlySimulation {
     this.boardSize = layout.boardRect.width;
     this.cellSize = layout.cellSize;
     this.targetX = layout.hudRect.x + Math.floor(layout.hudRect.width * 0.53);
-    this.targetY = layout.hudRect.y + Math.floor(layout.hudRect.height * 0.24);
+    this.targetY = layout.hudRect.y + Math.floor(layout.hudRect.height * 0.25);
   }
 
   setTarget(x: number, y: number): void {
