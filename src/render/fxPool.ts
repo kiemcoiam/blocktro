@@ -12,27 +12,19 @@ import {
 import { FxOverdriveLayer } from './fxOverdriveLayer';
 import { FxOverdriveSimulation } from './fxOverdriveModel';
 import { boardCellToPoint, type PortraitLayout } from './layout';
+import { MAX_SCORE_ORBS, ScoreFlySimulation, type ScoreOrbLandCallback } from './scoreFxModel';
 
 const TEX_SLOT = 20;
 const TEX_GUTTER = 2;
 
 export interface FxPoolOptions {
-  readonly renderer: Renderer;
-  readonly eventBus: EventBus<DomainEventMap>;
-  readonly theme: ThemeDefinition;
-  readonly language: Language;
-  readonly shakeTarget: Container;
-  readonly getCellValue?: (row: number, col: number) => CellValue;
-  readonly onChromaticFlash?: (intensity: number) => void;
-  readonly resolution?: number;
+  readonly renderer: Renderer; readonly eventBus: EventBus<DomainEventMap>; readonly theme: ThemeDefinition;
+  readonly language: Language; readonly shakeTarget: Container; readonly getCellValue?: (row: number, col: number) => CellValue;
+  readonly onChromaticFlash?: (intensity: number) => void; readonly onScoreOrbLand?: ScoreOrbLandCallback;
+  readonly deferStageClearFx?: boolean; readonly resolution?: number;
 }
-
 interface FxTextureSet {
-  readonly baseTexture: RenderTexture;
-  readonly shard: Texture;
-  readonly spark: Texture;
-  readonly flash: Texture;
-  readonly streak: Texture;
+  readonly baseTexture: RenderTexture; readonly shard: Texture; readonly spark: Texture; readonly flash: Texture; readonly streak: Texture;
   destroy(): void;
 }
 
@@ -63,25 +55,11 @@ function createFxTextures(renderer: Renderer, resolution: number): FxTextureSet 
   g.poly([s3x - 9.5, s3y, s3x + 2, s3y - 2.6, s3x + 9.5, s3y, s3x + 2, s3y + 2.6]).fill({ color: 0xffffff, alpha: 0.95 });
   g.roundRect(s3x - 5, s3y - 1.1, 12, 2.2, 1).fill({ color: 0xffffff, alpha: 1 });
 
-  const baseTexture = renderer.textureGenerator.generateTexture({
-    target: g, frame: new Rectangle(0, 0, stride * 4, stride), resolution, antialias: true,
-  });
+  const baseTexture = renderer.textureGenerator.generateTexture({ target: g, frame: new Rectangle(0, 0, stride * 4, stride), resolution, antialias: true });
   g.destroy();
-
-  const slice = (slot: number): Texture =>
-    new Texture({
-      source: baseTexture.source,
-      frame: new Rectangle(slot * stride + TEX_GUTTER, TEX_GUTTER, TEX_SLOT, TEX_SLOT),
-    });
-
+  const slice = (slot: number): Texture => new Texture({ source: baseTexture.source, frame: new Rectangle(slot * stride + TEX_GUTTER, TEX_GUTTER, TEX_SLOT, TEX_SLOT) });
   const shard = slice(0); const spark = slice(1); const flash = slice(2); const streak = slice(3);
-  return {
-    baseTexture, shard, spark, flash, streak,
-    destroy(): void {
-      shard.destroy(false); spark.destroy(false); flash.destroy(false); streak.destroy(false);
-      baseTexture.destroy(true);
-    },
-  };
+  return { baseTexture, shard, spark, flash, streak, destroy(): void { shard.destroy(false); spark.destroy(false); flash.destroy(false); streak.destroy(false); baseTexture.destroy(true); } };
 }
 
 /**
@@ -100,11 +78,16 @@ export class FxPool {
   private readonly textures: FxTextureSet;
   private readonly sim: FxSimulation;
   private readonly overdriveSim: FxOverdriveSimulation;
+  private readonly scoreFlySim: ScoreFlySimulation;
   private readonly shakeTarget: Container;
   private readonly onChromaticFlash?: (intensity: number) => void;
+  private readonly onScoreOrbLand?: ScoreOrbLandCallback;
+  private readonly deferStageClearFx: boolean;
   private readonly unsubscribers: Unsubscribe[] = [];
 
   private readonly particleSprites = new Array<Sprite>(MAX_PARTICLES);
+  private readonly orbSprites = new Array<Sprite>(MAX_SCORE_ORBS);
+  private readonly orbTrailSprites = new Array<Sprite>(MAX_SCORE_ORBS);
   private readonly cellFlashSprites = new Array<Sprite>(MAX_CELL_FLASHES);
   private readonly boardFlashSprite: Sprite;
   private readonly popupTexts = new Array<Text>(MAX_POPUPS);
@@ -115,29 +98,25 @@ export class FxPool {
   constructor(options: FxPoolOptions) {
     this.shakeTarget = options.shakeTarget;
     this.onChromaticFlash = options.onChromaticFlash;
+    this.onScoreOrbLand = options.onScoreOrbLand;
+    this.deferStageClearFx = Boolean(options.deferStageClearFx);
     const res = options.resolution ?? options.renderer.resolution;
     this.textures = createFxTextures(options.renderer, res);
     this.sim = new FxSimulation({ theme: options.theme, language: options.language, getCellValue: options.getCellValue });
     this.overdriveSim = new FxOverdriveSimulation(options.theme);
+    this.scoreFlySim = new ScoreFlySimulation(options.theme);
     this.overdriveLayer = new FxOverdriveLayer(options.renderer, res);
 
     this.boardFlashSprite = new Sprite(this.textures.flash);
     this.boardFlashSprite.visible = false;
     this.flashLayer.addChild(this.boardFlashSprite);
 
-    for (let i = 0; i < MAX_CELL_FLASHES; i += 1) {
-      const sp = new Sprite(this.textures.flash);
-      sp.visible = false;
-      this.cellFlashSprites[i] = sp;
-      this.flashLayer.addChild(sp);
-    }
-
-    for (let i = 0; i < MAX_PARTICLES; i += 1) {
-      const sp = new Sprite(this.textures.shard);
-      sp.anchor.set(0.5, 0.5);
-      sp.visible = false;
-      this.particleSprites[i] = sp;
-      this.particleLayer.addChild(sp);
+    for (let i = 0; i < MAX_CELL_FLASHES; i += 1) { const sp = new Sprite(this.textures.flash); sp.visible = false; this.cellFlashSprites[i] = sp; this.flashLayer.addChild(sp); }
+    for (let i = 0; i < MAX_PARTICLES; i += 1) { const sp = new Sprite(this.textures.shard); sp.anchor.set(0.5, 0.5); sp.visible = false; this.particleSprites[i] = sp; this.particleLayer.addChild(sp); }
+    for (let i = 0; i < MAX_SCORE_ORBS; i += 1) {
+      const trail = new Sprite(this.textures.streak); trail.anchor.set(0.85, 0.5); trail.blendMode = 'add'; trail.visible = false; this.orbTrailSprites[i] = trail;
+      const orb = new Sprite(this.textures.spark); orb.anchor.set(0.5, 0.5); orb.blendMode = 'add'; orb.visible = false; this.orbSprites[i] = orb;
+      this.particleLayer.addChild(trail, orb);
     }
 
     for (let i = 0; i < MAX_POPUPS; i += 1) {
@@ -162,6 +141,7 @@ export class FxPool {
     this.layout = layout;
     this.sim.applyLayout(layout);
     this.overdriveSim.applyLayout(layout);
+    this.scoreFlySim.applyLayout(layout);
 
     const { boardRect, cellSize } = layout;
     this.boardFlashSprite.position.set(boardRect.x, boardRect.y);
@@ -179,22 +159,26 @@ export class FxPool {
     }
   }
 
-  setTheme(theme: ThemeDefinition): void { this.sim.setTheme(theme); this.overdriveSim.setTheme(theme); }
+  setScoreTarget(x: number, y: number): void { this.scoreFlySim.setTarget(x, y); }
+  setTheme(theme: ThemeDefinition): void { this.sim.setTheme(theme); this.overdriveSim.setTheme(theme); this.scoreFlySim.setTheme(theme); }
   setLanguage(language: Language): void { this.sim.setLanguage(language); }
-  getActiveCount(): number { return this.sim.getActiveCount() + this.overdriveSim.getActiveCount(); }
+  getActiveCount(): number { return this.sim.getActiveCount() + this.overdriveSim.getActiveCount() + this.scoreFlySim.getActiveCount(); }
 
   reset(): void {
     this.sim.reset();
     this.overdriveSim.reset();
+    this.scoreFlySim.reset();
     this.overdriveLayer.hideAll();
     this.boardFlashSprite.visible = false;
     for (let i = 0; i < MAX_CELL_FLASHES; i += 1) this.cellFlashSprites[i]!.visible = false;
     for (let i = 0; i < MAX_PARTICLES; i += 1) this.particleSprites[i]!.visible = false;
+    for (let i = 0; i < MAX_SCORE_ORBS; i += 1) { this.orbSprites[i]!.visible = false; this.orbTrailSprites[i]!.visible = false; }
     for (let i = 0; i < MAX_POPUPS; i += 1) this.popupTexts[i]!.visible = false;
     if (this.wasShaking) { this.shakeTarget.position.set(0, 0); this.wasShaking = false; }
   }
 
   update(dtSeconds: number): void {
+    this.scoreFlySim.update(dtSeconds, this.handleOrbLand);
     this.sim.update(dtSeconds);
     this.overdriveSim.update(dtSeconds);
     this.overdriveLayer.sync(this.overdriveSim, this.layout);
@@ -238,6 +222,22 @@ export class FxPool {
       sp.alpha = Math.min(1, ratio * 1.5); sp.visible = true;
     }
 
+    for (let i = 0; i < MAX_SCORE_ORBS; i += 1) {
+      const orb = this.orbSprites[i]!; const trail = this.orbTrailSprites[i]!;
+      if (this.scoreFlySim.oActive[i] === 0 || this.scoreFlySim.oDelay[i]! > 0) { if (orb.visible) { orb.visible = false; trail.visible = false; } continue; }
+      const prog = this.scoreFlySim.oElapsed[i]! / this.scoreFlySim.oDuration[i]!;
+      const ox = this.scoreFlySim.oX[i]!; const oy = this.scoreFlySim.oY[i]!;
+      const dx = ox - this.scoreFlySim.oPrevX[i]!; const dy = oy - this.scoreFlySim.oPrevY[i]!;
+      const spd = Math.hypot(dx, dy); const sc = this.scoreFlySim.oScale[i]!;
+      const suctionShrink = prog > 0.78 ? Math.max(0.52, 1 - (prog - 0.78) * 1.9) : 1 + 0.35 * Math.sin(prog * Math.PI);
+      orb.position.set(ox, oy); orb.tint = this.scoreFlySim.oColor[i]!; orb.scale.set(sc * suctionShrink);
+      orb.rotation = prog * 7.5; orb.alpha = Math.min(1, 0.65 + prog * 0.6); orb.visible = true;
+      if (spd > 0.6) {
+        trail.position.set(ox, oy); trail.tint = this.scoreFlySim.oColor[i]!; trail.rotation = Math.atan2(dy, dx);
+        trail.scale.set(Math.min(3.4, 0.7 + spd * 0.14) * sc, sc * 0.68); trail.alpha = Math.min(0.88, 0.3 + prog * 0.7); trail.visible = true;
+      } else trail.visible = false;
+    }
+
     const maxPopupWidth = this.layout ? this.layout.stageRect.width - 28 : 340;
     for (let i = 0; i < MAX_POPUPS; i += 1) {
       const slot = this.sim.popups[i]!; const txt = this.popupTexts[i]!;
@@ -255,23 +255,27 @@ export class FxPool {
 
   destroy(): void {
     for (let i = 0; i < this.unsubscribers.length; i += 1) this.unsubscribers[i]!();
-    this.unsubscribers.length = 0;
-    if (this.wasShaking) this.shakeTarget.position.set(0, 0);
-    this.overdriveLayer.destroy();
-    this.textures.destroy();
-    this.container.destroy({ children: true });
+    this.unsubscribers.length = 0; if (this.wasShaking) this.shakeTarget.position.set(0, 0);
+    this.overdriveLayer.destroy(); this.textures.destroy(); this.container.destroy({ children: true });
+  }
+  private readonly handleOrbLand: ScoreOrbLandCallback = (pts, tier, x, y) => { this.sim.spawnHudImpactSparks(x, y, tier); this.onScoreOrbLand?.(pts, tier, x, y); };
+  triggerStageClearCelebration(stageClear: DomainEventMap['STAGE_CLEARED'], bonusEvent: DomainEventMap['SCORE_GAINED'] | null): void {
+    this.overdriveSim.onStageCleared(); const amp = this.sim.onStageCleared(stageClear);
+    if (amp > 0) this.onChromaticFlash?.(amp);
+    if (bonusEvent) { this.scoreFlySim.launch(bonusEvent); this.sim.onScoreGained(bonusEvent); }
   }
 
   private bindEvents(eventBus: EventBus<DomainEventMap>): void {
     const emitFlash = (amp: number): void => { if (amp > 0) this.onChromaticFlash?.(amp); };
     this.unsubscribers.push(
-      eventBus.on('RUN_STARTED', () => { this.overdriveSim.reset(); this.overdriveLayer.hideAll(); }),
+      eventBus.on('RUN_STARTED', () => { this.overdriveSim.reset(); this.scoreFlySim.reset(); this.overdriveLayer.hideAll(); }),
       eventBus.on('PIECE_PLACED', (p) => { this.overdriveSim.onPiecePlaced(p); emitFlash(this.sim.onPiecePlaced(p)); }),
       eventBus.on('LINES_CLEARED', (p) => { this.overdriveSim.onLinesCleared(p); emitFlash(this.sim.onLinesCleared(p)); }),
       eventBus.on('COMBO_HIT', (p) => emitFlash(this.sim.onComboHit(p))),
+      eventBus.on('SCORE_GAINED', (p) => { if (this.deferStageClearFx && p.source === 'STAGE_BONUS') return; this.scoreFlySim.launch(p); emitFlash(this.sim.onScoreGained(p)); }),
       eventBus.on('CORE_BROKEN', (p) => { this.overdriveSim.onCoreBroken(p); emitFlash(this.sim.onCoreBroken(p)); }),
       eventBus.on('BOMB_DETONATED', (p) => { this.overdriveSim.onBombDetonated(p); emitFlash(this.sim.onBombDetonated(p)); }),
-      eventBus.on('STAGE_CLEARED', (p) => { this.overdriveSim.onStageCleared(); emitFlash(this.sim.onStageCleared(p)); }),
+      eventBus.on('STAGE_CLEARED', (p) => { if (this.deferStageClearFx) return; this.overdriveSim.onStageCleared(); emitFlash(this.sim.onStageCleared(p)); }),
     );
   }
 }

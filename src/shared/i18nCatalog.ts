@@ -1,4 +1,4 @@
-import type { BuffId, DifficultyMode, ObjectiveType, RunFailReason, ThemeId } from './types';
+import type { BuffId, DifficultyMode, ObjectiveType, RunFailReason, StageIntensity, ThemeId } from './types';
 
 export type Language = 'en' | 'vi';
 
@@ -16,7 +16,7 @@ export interface UiStrings {
   readonly btnPlay: string; readonly btnSettings: string;
   readonly pauseHeading: string; readonly settingsHeading: string;
   readonly settingLanguage: string; readonly settingCrt: string;
-  readonly settingSfx: string; readonly settingBgm: string;
+  readonly settingSfx: string; readonly settingBgm: string; readonly settingVoice: string;
   readonly toggleOn: string; readonly toggleOff: string;
   readonly btnResume: string; readonly btnBack: string;
   readonly btnRestartRun: string; readonly btnTitleScreen: string;
@@ -48,7 +48,7 @@ export const UI_STRINGS: Readonly<Record<Language, UiStrings>> = Object.freeze({
     btnPlay: 'PLAY', btnSettings: 'SETTINGS',
     pauseHeading: 'PAUSED', settingsHeading: 'SETTINGS',
     settingLanguage: 'LANGUAGE', settingCrt: 'CRT SHADER',
-    settingSfx: 'SFX AUDIO', settingBgm: 'BGM MUSIC',
+    settingSfx: 'SFX AUDIO', settingBgm: 'BGM MUSIC', settingVoice: 'AI VOICE PRAISE',
     toggleOn: 'ON', toggleOff: 'OFF',
     btnResume: 'RESUME', btnBack: 'BACK',
     btnRestartRun: 'RESTART RUN', btnTitleScreen: 'TITLE SCREEN',
@@ -72,7 +72,7 @@ export const UI_STRINGS: Readonly<Record<Language, UiStrings>> = Object.freeze({
     btnPlay: 'CHƠI NGAY', btnSettings: 'CÀI ĐẶT',
     pauseHeading: 'TẠM DỪNG', settingsHeading: 'CÀI ĐẶT',
     settingLanguage: 'NGÔN NGỮ', settingCrt: 'HIỆU ỨNG CRT',
-    settingSfx: 'ÂM THANH SFX', settingBgm: 'NHẠC NỀN BGM',
+    settingSfx: 'ÂM THANH SFX', settingBgm: 'NHẠC NỀN BGM', settingVoice: 'GIỌNG KHEN AI',
     toggleOn: 'BẬT', toggleOff: 'TẮT',
     btnResume: 'TIẾP TỤC', btnBack: 'QUAY LẠI',
     btnRestartRun: 'CHƠI LẠI LƯỢT', btnTitleScreen: 'MÀN HÌNH CHÍNH',
@@ -96,6 +96,11 @@ export const DIFFICULTY_LABELS_I18N: Readonly<Record<Language, Readonly<Record<D
   vi: Object.freeze({ NORMAL: 'THƯỜNG', HARD: 'KHÓ' }),
 });
 
+export const STAGE_INTENSITY_LABELS_I18N: Readonly<Record<Language, Readonly<Record<StageIntensity, string>>>> = Object.freeze({
+  en: Object.freeze({ CHILL: 'CHILL', STANDARD: 'BALANCED', SPICY: 'SPICY' }),
+  vi: Object.freeze({ CHILL: 'NHẸ NHÀNG', STANDARD: 'CÂN BẰNG', SPICY: 'GAY CẤN' }),
+});
+
 export const DIFFICULTY_HINTS_I18N: Readonly<Record<Language, Readonly<Record<DifficultyMode, string>>>> = Object.freeze({
   en: Object.freeze({
     NORMAL: 'BALANCED RAMP  •  BOSS EVERY 3 STAGES',
@@ -115,10 +120,10 @@ export const OBJECTIVE_TITLES_I18N: Readonly<Record<Language, Readonly<Record<Ob
     SURVIVAL_WAVE: 'SURVIVAL WAVE',
   }),
   vi: Object.freeze({
-    SCORE_TARGET: 'ĐUA ĐIỂM', TIME_ATTACK: 'CHẠY ĐUA THỜI GIAN', COMBO_STREAK: 'CHUỖI COMBO',
-    BIG_BLAST: 'MỘT PHÁT BÙNG NỔ', LINE_HUNTER: 'THỢ SĂN HÀNG', CORE_BREAKER: 'PHÁ LÕI VÀNG',
-    DOUBLE_TROUBLE: 'ĐÒN KÉP', GOLD_RUSH: 'SĂN GẠCH VÀNG', CROSS_BLITZ: 'CHỮ THẬP',
-    SURVIVAL_WAVE: 'ÁP LỰC SINH TỒN',
+    SCORE_TARGET: 'ĐẠT ĐIỂM', TIME_ATTACK: 'ĐUA GIỜ', COMBO_STREAK: 'CHUỖI COMBO',
+    BIG_BLAST: 'CÚ NỔ LỚN', LINE_HUNTER: 'XÓA HÀNG NHANH', CORE_BREAKER: 'PHÁ Ô LÕI',
+    DOUBLE_TROUBLE: 'ĂN ĐÔI LIÊN HOÀN', GOLD_RUSH: 'XÓA Ô VÀNG', CROSS_BLITZ: 'NGANG & DỌC',
+    SURVIVAL_WAVE: 'VƯỢT GẠCH RƠI',
   }),
 });
 

@@ -28,7 +28,7 @@ import {
   isRewardCardId,
   isStageBoostId,
 } from './buffs';
-import { DEFAULT_DIFFICULTY, isDifficultyMode } from './difficulty';
+import { DEFAULT_DIFFICULTY, DEFAULT_STAGE_INTENSITY, isDifficultyMode, isStageIntensity } from './difficulty';
 import { isObjectiveType } from './objectives';
 import { getPieceById } from './pieces';
 import { normalizeSeed } from './rng';
@@ -210,12 +210,14 @@ export function parseRunSnapshotJson(rawJson: string): RunSnapshot {
   }
 
   const difficulty: DifficultyMode = isDifficultyMode(r.difficulty) ? r.difficulty : DEFAULT_DIFFICULTY;
+  const stageIntensity = isStageIntensity(r.stageIntensity) ? r.stageIntensity : DEFAULT_STAGE_INTENSITY;
 
   return {
     kind: RUN_SNAPSHOT_KIND,
     version: RUN_SNAPSHOT_VERSION,
     seed: normalizeSeed(r.seed),
     difficulty,
+    stageIntensity,
     rngState: normalizeSeed(r.rngState),
     nextPieceInstanceId: r.nextPieceInstanceId as number,
     stageNumber: r.stageNumber as number,

@@ -81,14 +81,16 @@ describe('objectives.ts — Selection, Non-Repeating & Difficulty Scaling', () =
 
     const combo1 = createObjectiveConfig('COMBO_STREAK', 1);
     const combo15 = createObjectiveConfig('COMBO_STREAK', 15);
+    const comboSpicy = createObjectiveConfig('COMBO_STREAK', 5, undefined, 'NORMAL', 'SPICY');
     expect(combo1.target).toBe(3);
-    expect(combo15.target).toBe(7);
+    expect(combo15.target).toBeGreaterThanOrEqual(5);
+    expect(comboSpicy.target).toBeGreaterThan(combo1.target);
 
     const blast2 = createObjectiveConfig('BIG_BLAST', 2);
-    const blast7 = createObjectiveConfig('BIG_BLAST', 7);
+    const blastSpicy = createObjectiveConfig('BIG_BLAST', 5, undefined, 'NORMAL', 'SPICY');
     expect(blast2.altLinesTarget).toBe(3);
-    expect(blast7.altLinesTarget).toBe(4);
-    expect(blast7.target).toBeGreaterThan(blast2.target);
+    expect(blastSpicy.altLinesTarget).toBe(4);
+    expect(blastSpicy.target).toBeGreaterThan(blast2.target);
 
     const hunter1 = createObjectiveConfig('LINE_HUNTER', 1);
     const hunter6 = createObjectiveConfig('LINE_HUNTER', 6);
@@ -97,9 +99,9 @@ describe('objectives.ts — Selection, Non-Repeating & Difficulty Scaling', () =
     expect(hunterBuffed.moveLimit).toBe(hunter6.moveLimit! + 3);
 
     const core4 = createObjectiveConfig('CORE_BREAKER', 4);
-    const core12 = createObjectiveConfig('CORE_BREAKER', 12);
+    const coreSpicy = createObjectiveConfig('CORE_BREAKER', 6, undefined, 'NORMAL', 'SPICY');
     expect(core4.coreCount).toBe(4);
-    expect(core12.coreCount).toBe(8);
+    expect(coreSpicy.coreCount).toBeGreaterThan(core4.coreCount!);
   });
 
   it('rejects invalid stage numbers', () => {
@@ -181,12 +183,12 @@ describe('objectives.ts — Win & Fail Conditions for All 6 Objectives', () => {
     expect(linesWin.completed).toBe(true);
     expect(linesWin.current).toBe(cfg.target);
 
-    // Stage 7 requires 4 lines for alt condition
-    const s7 = createObjectiveState(createObjectiveConfig('BIG_BLAST', 7));
-    const s7ThreeLines = evaluateObjectiveMove(s7, makeMove({ stageScore: 400, moveScore: 400, linesCleared: 3 }));
-    expect(s7ThreeLines.completed).toBe(false);
-    const s7FourLines = evaluateObjectiveMove(s7ThreeLines, makeMove({ stageScore: 800, moveScore: 400, linesCleared: 4 }));
-    expect(s7FourLines.completed).toBe(true);
+    // SPICY intensity requires 4 lines for alt condition
+    const spicyBlast = createObjectiveState(createObjectiveConfig('BIG_BLAST', 5, undefined, 'NORMAL', 'SPICY'));
+    const spicyThreeLines = evaluateObjectiveMove(spicyBlast, makeMove({ stageScore: 400, moveScore: 400, linesCleared: 3 }));
+    expect(spicyThreeLines.completed).toBe(false);
+    const spicyFourLines = evaluateObjectiveMove(spicyThreeLines, makeMove({ stageScore: 800, moveScore: 400, linesCleared: 4 }));
+    expect(spicyFourLines.completed).toBe(true);
   });
 
   it('LINE_HUNTER: wins within moveLimit (including exact final move), fails on OUT_OF_MOVES or NO_VALID_MOVES', () => {

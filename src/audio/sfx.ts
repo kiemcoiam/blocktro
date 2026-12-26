@@ -32,6 +32,8 @@ export class SfxController {
   private trackedCombo = 0;
   private movesSinceClear = 0;
   private clearPlayedInMove = false;
+  private lastScoreTickTime = -1;
+  private scoreTickStep = 0;
 
   constructor(engine: SynthEngine, themeId: ThemeId = DEFAULT_THEME_ID) {
     this.engine = engine;
@@ -41,7 +43,7 @@ export class SfxController {
   setTheme(themeId: ThemeId): void { this.scale = getThemeDefinition(themeId).audio.scale; }
   getScale(): ScaleKind { return this.scale; }
 
-  bindEvents(eventBus: EventBus<DomainEventMap>): Unsubscribe {
+  bindEvents(eventBus: EventBus<DomainEventMap>, deferStageClear = false): Unsubscribe {
     const unsubs: Unsubscribe[] = [
       eventBus.on('RUN_STARTED', () => this.resetComboTracking()),
       eventBus.on('STAGE_STARTED', () => this.resetComboTracking()),
@@ -67,7 +69,7 @@ export class SfxController {
       }),
       eventBus.on('CORE_BROKEN', (p) => this.playCoreBreak(p.clearedCount, p.remainingCount)),
       eventBus.on('BOMB_DETONATED', (p) => this.playBombDetonate(p.destroyedCells.length)),
-      eventBus.on('STAGE_CLEARED', (p) => this.playStageClear(p.stageNumber)),
+      eventBus.on('STAGE_CLEARED', (p) => { if (!deferStageClear) this.playStageClear(p.stageNumber); }),
       eventBus.on('BUFF_ACQUIRED', (p) => this.playBuffPick(p.level)),
       eventBus.on('REWARD_PICKED', (p) => { if (!p.summary.grantedBuffId) this.playBuffPick(p.summary.category === 'PACT' ? 3 : 2); }),
       eventBus.on('SHIELD_TRIGGERED', () => this.playComboAccent(4)),
@@ -276,18 +278,19 @@ export class SfxController {
 
   playReroll(): void {
     const freqs = [360, 450, 560];
-    for (let i = 0; i < freqs.length; i += 1) {
-      this.engine.playTone({
-        bus: 'sfx', waveform: 'triangle', startFreq: freqs[i]!,
-        gain: 0.13, durationSec: 0.055, delaySec: i * 0.03, attackSec: 0.003,
-      });
-    }
+    for (let i = 0; i < freqs.length; i += 1) this.engine.playTone({ bus: 'sfx', waveform: 'triangle', startFreq: freqs[i]!, gain: 0.13, durationSec: 0.055, delaySec: i * 0.03, attackSec: 0.003 });
   }
-
   playGoldSpawn(): void {
     this.engine.playTone({ bus: 'sfx', waveform: 'sine', startFreq: 1046, gain: 0.12, durationSec: 0.09, attackSec: 0.003 });
     this.engine.playTone({ bus: 'sfx', waveform: 'sine', startFreq: 1397, gain: 0.13, durationSec: 0.15, delaySec: 0.045, attackSec: 0.003 });
   }
-
-  private resetComboTracking(): void { this.trackedCombo = 0; this.movesSinceClear = 0; this.clearPlayedInMove = false; }
+  playScoreTick(tier = 1): void {
+    const now = this.engine.getCurrentTime();
+    if (now - this.lastScoreTickTime < 0.042) return;
+    if (now - this.lastScoreTickTime > 0.35) this.scoreTickStep = 0;
+    this.lastScoreTickTime = now;
+    const freq = midiToFreq(Math.min(104, getScaleMidi(this.scale, THEME_ROOT_MIDI[this.scale] + 24, Math.min(8, this.scoreTickStep++) + Math.max(0, tier - 1))));
+    this.engine.playTone({ bus: 'sfx', waveform: tier >= 4 ? 'triangle' : 'sine', startFreq: freq, endFreq: freq * 1.015, gain: 0.08 + Math.min(0.06, tier * 0.012), durationSec: 0.055, attackSec: 0.002 });
+  }
+  private resetComboTracking(): void { this.trackedCombo = 0; this.movesSinceClear = 0; this.clearPlayedInMove = false; this.scoreTickStep = 0; }
 }

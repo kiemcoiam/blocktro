@@ -8,7 +8,7 @@ import type { RunOverModel, StageIntroModel } from './hudModel';
 import { createStageIntroOverlay } from './stageIntroOverlay';
 import './overlays.css';
 
-export type BooleanSettingKey = 'crtEnabled' | 'sfxMuted' | 'bgmMuted';
+export type BooleanSettingKey = 'crtEnabled' | 'sfxMuted' | 'bgmMuted' | 'voiceMuted';
 export interface TitleOverlayPayload {
   readonly bestScore: number;
   readonly bestStage?: number;
@@ -147,8 +147,9 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
   const crtToggle = createToggle(() => callbacks.onToggleSetting('crtEnabled', !curSettings.crtEnabled), signal);
   const sfxToggle = createToggle(() => callbacks.onToggleSetting('sfxMuted', !curSettings.sfxMuted), signal);
   const bgmToggle = createToggle(() => callbacks.onToggleSetting('bgmMuted', !curSettings.bgmMuted), signal);
+  const voiceToggle = createToggle(() => callbacks.onToggleSetting('voiceMuted', !curSettings.voiceMuted), signal);
   const settingsBox = el('div', 'crt-settings');
-  settingsBox.append(langBtn, crtToggle.button, sfxToggle.button, bgmToggle.button);
+  settingsBox.append(langBtn, crtToggle.button, sfxToggle.button, bgmToggle.button, voiceToggle.button);
   const resumeBtn = makeBtn('crt-btn crt-btn--primary', '', callbacks.onResume, signal);
   const restartBtn = makeBtn('crt-btn crt-btn--secondary', '', callbacks.onRestartRun, signal);
   const pauseTitleBtn = makeBtn('crt-btn crt-btn--ghost', '', callbacks.onReturnTitle, signal);
@@ -192,6 +193,7 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
     crtToggle.setChecked(curSettings.crtEnabled, ui.toggleOn, ui.toggleOff);
     sfxToggle.setChecked(!curSettings.sfxMuted, ui.toggleOn, ui.toggleOff);
     bgmToggle.setChecked(!curSettings.bgmMuted, ui.toggleOn, ui.toggleOff);
+    voiceToggle.setChecked(!curSettings.voiceMuted, ui.toggleOn, ui.toggleOff);
   };
   const applyLanguage = (lang: Language): void => {
     currentLang = lang;
@@ -203,7 +205,7 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
     seedLabelEl.textContent = ui.seedLabel; seedInput.placeholder = ui.seedPlaceholder;
     playBtn.textContent = ui.btnPlay; settingsBtn.textContent = ui.btnSettings;
     langLabelSpan.textContent = ui.settingLanguage;
-    crtToggle.setLabel(ui.settingCrt); sfxToggle.setLabel(ui.settingSfx); bgmToggle.setLabel(ui.settingBgm);
+    crtToggle.setLabel(ui.settingCrt); sfxToggle.setLabel(ui.settingSfx); bgmToggle.setLabel(ui.settingBgm); voiceToggle.setLabel(ui.settingVoice);
     restartBtn.textContent = ui.btnRestartRun; pauseTitleBtn.textContent = ui.btnTitleScreen;
     if (lastPausePayload) {
       pauseHeading.textContent = lastPausePayload.fromTitle ? ui.settingsHeading : ui.pauseHeading;

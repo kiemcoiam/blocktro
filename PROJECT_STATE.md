@@ -3,11 +3,11 @@
 > File này là "bộ nhớ dài hạn" giúp mọi phiên chat mới nắm toàn cảnh trong 15 giây mà không cần đọc lại lịch sử chat cũ.
 
 - **Cập nhật lần cuối**: 2026-12-26
-- **Giai đoạn hiện tại**: `M4.6 — Đại Tu Kho Thẻ Thưởng Cuối Màn (4 Thẻ Lưới 2×2) + Màn Xem Mục Tiêu Đầu Màn Chờ Bấm Bắt Đầu` (Hoàn thành trên nhánh `feat/m4-6-reward-cards-pacts`, chờ user test trực tiếp trên PC/iPhone LAN và duyệt merge PR vào `main`)
-- **Nhánh Git hiện tại**: `feat/m4-6-reward-cards-pacts`
+- **Giai đoạn hiện tại**: `UI Polish — Header Điểm Tổng Nổi Bật, Hiệu Ứng Ăn Điểm Bay Lên Tổng, Độ Khó Ngẫu Nhiên & Giọng Người Khen AI Song Ngữ` (Hoàn thành trên nhánh `feat/ui-polish`, chờ user test trực tiếp trên PC/iPhone LAN và duyệt merge PR vào `main`)
+- **Nhánh Git hiện tại**: `feat/ui-polish`
 - **Quy ước nhánh đã chốt với User**: Khi bắt đầu Milestone mới mà PR trước đang `OPEN`, **luôn tự động merge PR cũ vào `main` trước rồi tách nhánh mới sạch từ `main`** (không cần hỏi lại).
 - **GitHub Repo**: `https://github.com/kiemcoiam/blocktro` (**Public** — không giới hạn phút GitHub Actions cho build `macos-latest` iOS; **TUYỆT ĐỐI KHÔNG** commit secret/key/`.p12`/`.p8`/`.mobileprovision`/`.env`, chỉ lưu trong GitHub Encrypted Secrets)
-- **Trạng thái Build / Test**: `npm run typecheck` (0 lỗi), `npm run test` (177/177 pass — 23 files), `npm run build` (pass — 0 lỗi, strip 100% mã debug khỏi bản Production)
+- **Trạng thái Build / Test**: `npm run typecheck` (0 lỗi), `npm run test` (182/182 pass — 24 files), `npm run build` (pass — 0 lỗi, strip 100% mã debug khỏi bản Production)
 
 ---
 
@@ -29,19 +29,18 @@
 - [x] `M4.3` *(đã merge PR #14 vào `main`)*: `src/audio/synthEngine.ts`, `src/audio/sfx.ts`, `src/audio/bgm.ts`, `src/platform/haptics.ts` + 10 unit tests.
 - [x] `M4.4` *(đã merge PR #15 vào `main`)*: `src/audio/sfxRecipes.ts`, nâng cấp SFX bùng nổ & 5 chủ đề BGM có nhịp trống êm, `src/render/fxOverdriveModel.ts`, `src/render/fxOverdriveLayer.ts`, `src/render/boardGlowView.ts` (dải sáng neon, sóng xung kích, tâm lóe Bom, `Combo Hype Aura`, 220 hạt tia lửa `SHAPE_STREAK`) + `tests/vfxOverdrive.test.ts`.
 - [x] `M4.5` *(đã merge PR #16 vào `main`)*: `src/core/difficulty.ts`, `src/core/objectiveCatalog.ts`, `src/core/objectives.ts` (2 chế độ `NORMAL / HARD`, Boss mỗi 3 màn, 10 loại mục tiêu xoay vòng vô tận, gạch cản đầu màn, kỷ lục `BEST SCORE` & `BEST STAGE` riêng theo chế độ) + `tests/difficulty.test.ts`.
-- [x] `M4.6` *(nhánh `feat/m4-6-reward-cards-pacts`)*:
-  - **Kho 18 thẻ thưởng 4 nhóm 100% xác định theo `seed`** (`src/shared/rewardTypes.ts`, `src/shared/rewardI18n.ts`, `src/core/rewardCatalog.ts`, `src/core/rewardEngine.ts`, `src/core/boardBuffs.ts`, `src/core/stageFlowHelper.ts`, `src/core/buffs.ts`):
-    1. **8 Relic vĩnh viễn**: 6 thẻ cũ + **`AEGIS SHIELD` (`Khiên Cứu Nguy`)** tự động cứu bàn `NO_VALID_MOVES` bằng nổ 3×3 tại cụm dày nhất + đổi khay & **`POCKET MAGNET` (`Nam Châm Nhỏ`)** tăng tỉ lệ ra mảnh 1–3 ô (`+35%/cấp`).
-    2. **4 Next-Stage Boosts**: `TARGET HACK` (-20% chỉ tiêu), `GOLD RAIN` (4 ô Vàng +250đ/ô), `TACTICAL KIT` (+2 Đổi Khay & +1 Bom dùng được ngay kể cả chưa có Relic), `BOARD SWEEP` (0 gạch cản +25% điểm & +1 Đổi Khay).
-    3. **2 Mystery `?` cards**: `MYSTERY BOX` & `WILD PRISM` bốc 7 kết quả có ích xác định theo `seed` kèm thông báo mở thưởng rõ ràng song ngữ `EN / VI`.
-    4. **4 Cursed Pacts (`+ LỢI / - GIÁ`)**: `GLASS CANNON`, `TITAN FORGE`, `ZERO GRACE`, `CURSED GOLD`.
-  - **Giao diện chọn thưởng 4 thẻ lưới 2×2** (`src/ui/buffPickerOverlay.ts` & `.css`): hiển thị sắc nét 4 góc 4 nhóm thẻ trên màn dọc iPhone (phím `[1]..[4]` + tap + `SKIP`, tách rõ khối `+ LỢI` xanh và `- GIÁ` đỏ cho Pact, song ngữ `EN / VI`).
-  - **Màn Xem Mục Tiêu Đầu Màn chờ bấm Bắt Đầu** (`src/ui/stageIntroModel.ts`, `src/ui/stageIntroOverlay.ts`, `src/ui/overlays.ts` & `.css`): bỏ hoàn toàn auto-close `1.35s`, hiển thị Số Màn / Boss / Độ Khó / Chủ đề / Luật hoàn thành 10 mục tiêu / số Lõi-Vàng-Gạch Cản-Khiên / kết quả mở Hộp Bí Ẩn `?` & chip Boost/Pact đang bật, giữ đồng hồ & bàn cờ tạm dừng cho tới khi người chơi bấm **`START STAGE / BẮT ĐẦU`** (hoặc chạm / `Space` / `Enter`).
-  - Nối đầy đủ `src/core/scoring.ts`, `src/core/objectiveCatalog.ts`, `src/core/spawner.ts`, `src/core/difficulty.ts`, `src/core/runSnapshot.ts`, `src/core/runController.ts`, `src/render/skillBarView.ts`, `src/render/app.ts`, `src/audio/sfx.ts`, `src/debug/debugOverlay.ts` & `src/debug/debugBridge.ts` (Debug Overlay cấp nhanh đủ 16 Relic/Boost/Pact). Mọi file `.ts` chỉnh sửa/tạo mới đều **≤ 300 dòng**.
-  - Bổ sung `tests/rewards.test.ts` (8 tests mới) — tổng **177/177 tests pass** (23 files).
+- [x] `M4.6` *(đã merge PR #17 vào `main`)*:
+  - **Kho 18 thẻ thưởng 4 nhóm 100% xác định theo `seed`** (`src/shared/rewardTypes.ts`, `src/shared/rewardI18n.ts`, `src/core/rewardCatalog.ts`, `src/core/rewardEngine.ts`, `src/core/boardBuffs.ts`, `src/core/stageFlowHelper.ts`, `src/core/buffs.ts`).
+  - **Giao diện chọn thưởng 4 thẻ lưới 2×2** (`src/ui/buffPickerOverlay.ts` & `.css`) + **Màn Xem Mục Tiêu Đầu Màn chờ bấm Bắt Đầu** (`src/ui/stageIntroModel.ts`, `src/ui/stageIntroOverlay.ts`) + `tests/rewards.test.ts` (8 tests).
+- [x] `UI Polish` *(nhánh `feat/ui-polish`)*:
+  - **Đại tu Header HUD gọn sạch & Điểm Tổng làm tâm điểm** (`src/render/layout.ts`, `src/ui/hudView.ts`, `src/render/skillBarView.ts`): bỏ hẳn nút âm thanh `[VOL]` nhỏ xíu ở header, giữ duy nhất 1 nút `II` gọn góc trên-phải, hiển thị **Điểm Tổng cỡ lớn (`28px bold`)** ngay giữa header với hiệu ứng đếm số trượt + nảy đàn hồi + vòng sáng halo, và dành toàn bộ chiều ngang đáy HUD cho huy hiệu Relic.
+  - **Hiệu ứng ăn điểm 5 bậc & 32 cầu điểm Zero-GC bay vào Điểm Tổng** (`src/render/scoreFxModel.ts`, `src/render/fxModel.ts`, `src/render/fxPool.ts`, `src/audio/sfx.ts`): mọi pha ghi điểm (đặt gạch, ăn 1–4+ hàng, combo, bom, thưởng qua màn) phát `SCORE_GAINED`, hiện popup tăng cấp 5 bậc và phóng các quả cầu sáng cong lên nhảy thẳng vào số Điểm Tổng kèm tia sáng & tiếng ting tăng tông kiểu Balatro.
+  - **Cơ chế độ khó ngẫu nhiên theo vòng** (`src/core/difficulty.ts`, `src/core/objectiveCatalog.ts`, `src/core/runController.ts`, `src/ui/stageIntroOverlay.ts`): Màn 1–2 êm ái, Màn 3+ bốc ngẫu nhiên xác định theo `seed` giữa 3 mức **`CHILL / NHẸ NHÀNG`**, **`STANDARD / CÂN BẰNG`**, **`SPICY / GAY CẤN`** (có pill màu trên màn Xem Mục Tiêu & thưởng Điểm Tổng lớn hơn cho màn khó).
+  - **Khen ngợi nước đi thông minh + Giọng Người Khen AI Song Ngữ (`EN / VI`)** (`src/audio/voiceAnnouncer.ts`, `public/audio/voice/{en,vi}/*.mp3`, `scripts/gen_voice_gemini.py`, `src/platform/storage.ts`, `src/ui/overlays.ts`): 16 clip giọng AI Neural hậu kỳ FFmpeg siêu nhẹ chạy offline 0ms trễ qua Web Audio API (có sẵn script 1 lệnh nâng lên Google AI Studio `gemini-2.5-flash-preview-tts` khi có `GEMINI_API_KEY`, fallback Web Speech API & công tắc `AI VOICE PRAISE / GIỌNG KHEN AI` trong Cài đặt).
+  - Bổ sung `tests/scorePolish.test.ts` (5 tests mới) — tổng **182/182 tests pass** (24 files).
 
 ## Đang Làm / Chờ Duyệt
-- [ ] Test trực tiếp `M4.6` trên PC & Safari iPhone qua `npm run dev:lan`: kiểm tra màn Xem Mục Tiêu đầu màn đứng chờ bấm **`START STAGE / BẮT ĐẦU`** (đồng hồ không chạy, bàn cờ khóa), qua màn (hoặc Debug `WIN STAGE`) xem lưới **4 thẻ 2×2** song ngữ `EN / VI` (thử chọn Mystery `?`, Next-Stage Boost `TACTICAL KIT` và Pact `+ LỢI / - GIÁ`), sau đó merge PR `feat/m4-6-reward-cards-pacts` vào `main`.
+- [ ] Test trực tiếp `feat/ui-polish` trên PC & Safari iPhone qua `npm run dev:lan`: kiểm tra Header mới (Điểm Tổng to giữa, bỏ nút nhỏ), hiệu ứng cầu điểm bay lên Điểm Tổng + tiếng ting + giọng người khen AI song ngữ `EN / VI`, và độ khó ngẫu nhiên qua nhiều màn, sau đó merge PR `feat/ui-polish` vào `main`.
 
 ## Lỗi Đã Biết / Nợ Kỹ Thuật
 - Chưa có.

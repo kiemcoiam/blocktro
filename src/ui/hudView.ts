@@ -1,69 +1,69 @@
 import { Container, Graphics, Rectangle, Text, type FederatedPointerEvent } from 'pixi.js';
-import type { PortraitLayout } from '../render/layout';
+import type { Point2D, PortraitLayout } from '../render/layout';
 import { UI_MONO_FONT } from '../shared/i18n';
 import { DEFAULT_THEME_ID, getThemeDefinition, type ThemeDefinition, type ThemeUiPalette } from '../themes/themeRegistry';
 import type { HudTone, HudViewModel } from './hudModel';
 
 const DEFAULT_UI = getThemeDefinition(DEFAULT_THEME_ID).ui;
-const BTN_H = 16;
-const PAUSE_W = 30;
-const AUDIO_W = 38;
-const BTN_GAP = 5;
+const HERO_SCORE_FONT = '"SF Pro Rounded", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI Black", "Arial Black", sans-serif';
+const PAUSE_W = 28;
+const PAUSE_H = 22;
 
 export interface HudViewCallbacks {
   readonly onPauseTap: () => void;
-  readonly onAudioToggleTap: () => void;
   readonly onStageTap?: () => void;
 }
 
 interface MiniButton { readonly root: Container; readonly bg: Graphics; readonly label: Text; }
 
 export function hudToneToColor(tone: HudTone, ui: ThemeUiPalette = DEFAULT_UI): number {
-  return tone === 'gold'
-    ? ui.accentGold
-    : tone === 'magenta'
-      ? ui.accentSecondary
-      : tone === 'muted'
-        ? ui.textMuted
-        : ui.accentPrimary;
+  return tone === 'gold' ? ui.accentGold : tone === 'magenta' ? ui.accentSecondary : tone === 'muted' ? ui.textMuted : ui.accentPrimary;
 }
-
-function createMonoText(text: string, fontSize: number, fill: number, anchorX = 0.5): Text {
+function formatNumber(n: number): string { return Math.max(0, Math.round(n)).toLocaleString('en-US'); }
+function createMonoText(text: string, fontSize: number, fill: number, anchorX = 0.5, strokeWidth = 0): Text {
+  const label = new Text({ text, style: { fontFamily: UI_MONO_FONT, fontSize, fontWeight: 'bold', letterSpacing: 0.6, padding: 4, fill, ...(strokeWidth > 0 ? { stroke: { color: 0x050814, width: strokeWidth, join: 'round' as const } } : {}) } });
+  label.anchor.set(anchorX, 0.5); return label;
+}
+function createHeroScoreText(): Text {
   const label = new Text({
-    text,
-    style: { fontFamily: UI_MONO_FONT, fontSize, fontWeight: 'bold', letterSpacing: 0.6, padding: 4, fill },
+    text: '0',
+    style: {
+      fontFamily: HERO_SCORE_FONT, fontSize: 36, fontWeight: '900', letterSpacing: 1.2, padding: 6, fill: 0xffffff,
+      stroke: { color: 0x050814, width: 4.5, join: 'round' as const },
+      dropShadow: { color: 0x000000, alpha: 0.72, blur: 6, distance: 2, angle: Math.PI / 2 },
+    },
   });
-  label.anchor.set(anchorX, 0.5);
-  return label;
+  label.anchor.set(0.5, 0.5); return label;
 }
-
-function createMiniButton(text: string): MiniButton {
+function createPauseButton(): MiniButton {
   const root = new Container({ eventMode: 'static', cursor: 'pointer' });
-  const bg = new Graphics();
-  const label = createMonoText(text, 9, DEFAULT_UI.textPrimary, 0.5);
-  root.addChild(bg, label);
-  return { root, bg, label };
+  const bg = new Graphics(); const label = createMonoText('II', 10.5, DEFAULT_UI.accentGold, 0.5);
+  root.addChild(bg, label); return { root, bg, label };
+}
+function fitWidth(node: Text, maxWidth: number, baseScale = 1): void {
+  node.scale.set(baseScale); if (node.width > maxWidth && node.width > 0) node.scale.set(baseScale * (maxWidth / node.width));
 }
 
-function fitWidth(node: Text, maxWidth: number): void {
-  node.scale.set(1);
-  if (node.width > maxWidth) node.scale.set(maxWidth / node.width);
-}
-
-/** Zero-GC PixiJS v8 Portrait HUD rendered inside `layout.hudRect`. */
+/**
+ * Zero-GC PixiJS v8 Portrait HUD rendered inside `layout.hudRect`.
+ * Uncluttered header with a prominent glowing Total Score centerpiece (rolling counter + spring pop),
+ * 1 minimal Pause icon button at top-right, Objective Progress/Timer bar, and full-width Relic strip.
+ */
 export class HudView {
   readonly container = new Container({ label: 'HudView' });
 
   private readonly panelBg = new Graphics();
+  private readonly scorePlate = new Graphics();
+  private readonly scoreHalo = new Graphics();
   private readonly bannerBg = new Graphics();
   private readonly progressBar = new Graphics();
   private readonly timerBar = new Graphics();
-  private readonly stageBadge = createMonoText('STAGE 1', 12, DEFAULT_UI.accentGold, 0);
-  private readonly scoreText = createMonoText('SCR 0  TOT 0  BEST 0', 10.5, DEFAULT_UI.textPrimary, 1);
+  private readonly stageBadge = createMonoText('STAGE 1', 10.5, DEFAULT_UI.accentGold, 0);
+  private readonly bestText = createMonoText('BEST 0', 8.5, DEFAULT_UI.textMuted, 0);
+  private readonly totalScoreText = createHeroScoreText();
   private readonly objectiveText = createMonoText('', 10.5, DEFAULT_UI.accentPrimary, 0.5);
-  private readonly hintText = createMonoText('', 9, DEFAULT_UI.textMuted, 0);
-  private readonly audioBtn = createMiniButton('VOL');
-  private readonly pauseBtn = createMiniButton('II');
+  private readonly hintText = createMonoText('', 9, DEFAULT_UI.textMuted, 0.5);
+  private readonly pauseBtn = createPauseButton();
   private readonly callbacks: HudViewCallbacks;
 
   private ui: ThemeUiPalette = DEFAULT_UI;
@@ -72,48 +72,74 @@ export class HudView {
   private hasBuffBadges = false;
   private elapsedSeconds = 0;
 
+  private scoreAnchorX = 180; private scoreAnchorY = 30; private scoreMaxW = 200; private scorePlateH = 40;
   private bannerX = 0; private bannerY = 0; private bannerW = 0; private bannerH = 0;
-  private pauseX = 0; private audioX = 0; private btnY = 0; private hintMaxW = 160;
+  private pauseX = 0; private pauseY = 0; private hintMaxW = 240;
+
+  private targetScore = 0; private displayedScore = 0; private renderedScoreInt = -1;
+  private scorePopScale = 1; private scorePopVel = 0; private scoreGlowAlpha = 0;
+  private scoreGlowColor = DEFAULT_UI.accentGold; private deferredCatchupTimer = 0;
   private lastBannerColor = -1; private lastProgressPx = -1; private lastProgressColor = -1;
-  private lastTimerPx = -1; private lastTimerColor = -1; private lastAudioMuted: boolean | null = null;
-  private lastAudioLabel = '';
+  private lastTimerPx = -1; private lastTimerColor = -1;
 
   constructor(callbacks: HudViewCallbacks) {
     this.callbacks = callbacks;
     if (callbacks.onStageTap) {
-      this.stageBadge.eventMode = 'static';
-      this.stageBadge.cursor = 'pointer';
-      this.stageBadge.hitArea = new Rectangle(-8, -16, 92, 32);
-      this.stageBadge.on('pointertap', this.handleStageTap);
+      this.stageBadge.eventMode = 'static'; this.stageBadge.cursor = 'pointer';
+      this.stageBadge.hitArea = new Rectangle(-8, -14, 96, 36); this.stageBadge.on('pointertap', this.handleStageTap);
     }
-    this.audioBtn.root.on('pointertap', this.handleAudioTap);
     this.pauseBtn.root.on('pointertap', this.handlePauseTap);
-    this.container.addChild(
-      this.panelBg, this.bannerBg, this.progressBar, this.timerBar,
-      this.stageBadge, this.scoreText, this.objectiveText, this.hintText,
-      this.audioBtn.root, this.pauseBtn.root,
-    );
+    this.container.addChild(this.panelBg, this.scorePlate, this.scoreHalo, this.bannerBg, this.progressBar, this.timerBar, this.stageBadge, this.bestText, this.totalScoreText, this.objectiveText, this.hintText, this.pauseBtn.root);
+  }
+
+  getTotalScoreAnchor(): Point2D { return { x: this.scoreAnchorX, y: this.scoreAnchorY }; }
+  snapScore(score: number): void {
+    const safe = Math.max(0, Math.round(score));
+    this.targetScore = safe; this.displayedScore = safe; this.deferredCatchupTimer = 0;
+    this.scorePopScale = 1; this.scorePopVel = 0; this.scoreGlowAlpha = 0; this.renderTotalScoreText();
+  }
+
+  /** Called when a flying score orb lands on the hero Total Score: pumps counter + elastic pop! */
+  absorbScorePulse(pointsDelta: number, tier: number): void {
+    if (pointsDelta > 0) {
+      this.displayedScore = Math.min(this.targetScore, this.displayedScore + pointsDelta);
+    }
+    const clampedTier = Math.min(5, Math.max(1, tier));
+    const impulse = 1.6 + clampedTier * 0.72;
+    this.scorePopVel = Math.max(this.scorePopVel + impulse * 0.6, impulse);
+    this.scorePopScale = Math.min(1.42, Math.max(this.scorePopScale, 1 + 0.055 * clampedTier));
+    this.scoreGlowAlpha = Math.min(0.95, Math.max(this.scoreGlowAlpha, 0.28 + clampedTier * 0.13));
+    this.scoreGlowColor = clampedTier >= 4 ? this.ui.accentGold : clampedTier >= 3 ? this.ui.accentSecondary : this.ui.accentPrimary;
+    this.redrawScoreHalo();
+    this.renderTotalScoreText();
   }
 
   applyLayout(layout: PortraitLayout): void {
     this.layout = layout;
     const { hudRect } = layout;
+    const compact = hudRect.height < 110;
 
-    const topRowY = hudRect.y + Math.floor(hudRect.height * 0.17);
-    this.stageBadge.position.set(hudRect.x + 10, topRowY);
-    this.scoreText.position.set(hudRect.x + hudRect.width - 10, topRowY);
+    const heroCenterY = hudRect.y + Math.floor(hudRect.height * 0.25);
+    this.stageBadge.position.set(hudRect.x + 10, heroCenterY - (compact ? 6 : 8));
+    this.bestText.position.set(hudRect.x + 10, heroCenterY + (compact ? 7 : 9));
+
+    this.scoreAnchorX = hudRect.x + Math.floor(hudRect.width * 0.53);
+    this.scoreAnchorY = heroCenterY;
+    this.scoreMaxW = Math.max(140, hudRect.width - 122);
+    this.scorePlateH = compact ? 34 : 42;
+    this.totalScoreText.style.fontSize = compact ? 31 : 38;
+    this.totalScoreText.position.set(this.scoreAnchorX, this.scoreAnchorY);
+
+    this.pauseX = hudRect.x + hudRect.width - 10 - PAUSE_W;
+    this.pauseY = heroCenterY - Math.floor(PAUSE_H / 2);
 
     this.bannerX = hudRect.x + 10;
     this.bannerW = Math.max(40, hudRect.width - 20);
-    this.bannerH = Math.max(22, Math.floor(hudRect.height * 0.34));
-    this.bannerY = hudRect.y + Math.floor(hudRect.height * 0.33);
+    this.bannerH = Math.max(20, Math.floor(hudRect.height * 0.25));
+    this.bannerY = hudRect.y + Math.floor(hudRect.height * 0.52);
 
-    this.btnY = hudRect.y + hudRect.height - BTN_H - 4;
-    this.pauseX = hudRect.x + hudRect.width - 10 - PAUSE_W;
-    this.audioX = this.pauseX - BTN_GAP - AUDIO_W;
-
-    this.hintMaxW = Math.max(60, this.audioX - (hudRect.x + 10) - 6);
-    this.hintText.position.set(hudRect.x + 10, this.btnY + BTN_H / 2);
+    this.hintMaxW = Math.max(100, hudRect.width - 20);
+    this.hintText.position.set(hudRect.x + hudRect.width / 2, hudRect.y + hudRect.height - 11);
 
     this.redrawThemeChrome();
   }
@@ -124,15 +150,26 @@ export class HudView {
     this.redrawThemeChrome();
   }
 
-  sync(model: HudViewModel, hasBuffBadges: boolean): void {
+  sync(model: HudViewModel, hasBuffBadges: boolean, deferScoreRoll = false): void {
     this.model = model;
     this.hasBuffBadges = hasBuffBadges;
 
     if (this.stageBadge.text !== model.stageLabel) this.stageBadge.text = model.stageLabel;
-    fitWidth(this.stageBadge, 76);
-    if (this.scoreText.text !== model.scoreLabel) this.scoreText.text = model.scoreLabel;
-    this.scoreText.style.fill = model.isBeatingBest ? this.ui.accentGold : this.ui.textPrimary;
-    if (this.layout) fitWidth(this.scoreText, Math.max(80, this.layout.hudRect.width - 96));
+    fitWidth(this.stageBadge, 74);
+    if (this.bestText.text !== model.bestLabel) this.bestText.text = model.bestLabel;
+    this.bestText.style.fill = model.isBeatingBest ? this.ui.accentGold : this.ui.textMuted;
+    fitWidth(this.bestText, 74);
+
+    const prevTarget = this.targetScore;
+    this.targetScore = model.runScore;
+    if (model.runScore < this.displayedScore || (!deferScoreRoll && prevTarget === model.runScore)) {
+      this.displayedScore = model.runScore;
+      this.deferredCatchupTimer = 0;
+    } else if (model.runScore > prevTarget) {
+      this.deferredCatchupTimer = deferScoreRoll ? 0.95 : 0;
+    }
+    this.totalScoreText.style.fill = model.isBeatingBest ? this.ui.accentGold : 0xffffff;
+    this.renderTotalScoreText();
 
     const bannerColor = hudToneToColor(model.bannerTone, this.ui);
     if (this.layout) {
@@ -154,55 +191,79 @@ export class HudView {
       this.hintText.style.fill = hudToneToColor(model.hintTone, this.ui);
       fitWidth(this.hintText, this.hintMaxW);
     }
-
-    if ((this.lastAudioMuted !== model.audioMuted || this.lastAudioLabel !== model.audioLabel) && this.layout) {
-      this.lastAudioMuted = model.audioMuted;
-      this.lastAudioLabel = model.audioLabel;
-      this.audioBtn.label.text = model.audioLabel;
-      this.drawMiniButton(this.audioBtn, this.audioX, this.btnY, AUDIO_W, model.audioMuted ? this.ui.accentSecondary : this.ui.accentPrimary);
-    }
   }
 
   update(dtSeconds: number): void {
-    if (!this.model?.isUrgent || !this.timerBar.visible) {
-      if (this.timerBar.alpha !== 1) this.timerBar.alpha = 1;
-      return;
+    if (this.model?.isUrgent && this.timerBar.visible) {
+      this.elapsedSeconds += dtSeconds; this.timerBar.alpha = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(this.elapsedSeconds * 11));
+    } else if (this.timerBar.alpha !== 1) this.timerBar.alpha = 1;
+    if (this.deferredCatchupTimer > 0) this.deferredCatchupTimer = Math.max(0, this.deferredCatchupTimer - dtSeconds);
+    if (this.displayedScore < this.targetScore && this.deferredCatchupTimer <= 0) {
+      const gap = this.targetScore - this.displayedScore;
+      this.displayedScore = Math.min(this.targetScore, this.displayedScore + Math.max(gap * Math.min(1, dtSeconds * 14), dtSeconds * 360));
+      this.renderTotalScoreText();
     }
-    this.elapsedSeconds += dtSeconds;
-    this.timerBar.alpha = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(this.elapsedSeconds * 11));
+    if (this.scorePopScale !== 1 || Math.abs(this.scorePopVel) > 0.005) {
+      this.scorePopVel += ((1 - this.scorePopScale) * 210 - this.scorePopVel * 14) * dtSeconds;
+      this.scorePopScale += this.scorePopVel * dtSeconds;
+      if (Math.abs(this.scorePopScale - 1) < 0.004 && Math.abs(this.scorePopVel) < 0.02) { this.scorePopScale = 1; this.scorePopVel = 0; }
+      fitWidth(this.totalScoreText, this.scoreMaxW, this.scorePopScale);
+    }
+    if (this.scoreGlowAlpha > 0) {
+      this.scoreGlowAlpha = Math.max(0, this.scoreGlowAlpha - dtSeconds * 2.2);
+      this.scoreHalo.alpha = this.scoreGlowAlpha; this.scoreHalo.visible = this.scoreGlowAlpha > 0.01;
+    }
   }
 
   destroy(): void {
     this.stageBadge.off('pointertap', this.handleStageTap);
-    this.audioBtn.root.off('pointertap', this.handleAudioTap);
     this.pauseBtn.root.off('pointertap', this.handlePauseTap);
     this.container.destroy({ children: true });
   }
 
   private readonly handleStageTap = (e: FederatedPointerEvent): void => { e.stopPropagation(); this.callbacks.onStageTap?.(); };
-  private readonly handleAudioTap = (e: FederatedPointerEvent): void => { e.stopPropagation(); this.callbacks.onAudioToggleTap(); };
   private readonly handlePauseTap = (e: FederatedPointerEvent): void => { e.stopPropagation(); this.callbacks.onPauseTap(); };
+
+  private renderTotalScoreText(): void {
+    const val = Math.round(this.displayedScore);
+    if (val !== this.renderedScoreInt) {
+      this.renderedScoreInt = val;
+      this.totalScoreText.text = formatNumber(val);
+    }
+    fitWidth(this.totalScoreText, this.scoreMaxW, this.scorePopScale);
+  }
+
+  private redrawScoreHalo(): void {
+    const plateW = Math.min(208, this.scoreMaxW + 14);
+    this.scoreHalo.clear()
+      .ellipse(this.scoreAnchorX, this.scoreAnchorY, Math.min(96, this.scoreMaxW * 0.48), this.scorePlateH * 0.58)
+      .fill({ color: this.scoreGlowColor, alpha: 0.36 })
+      .roundRect(this.scoreAnchorX - plateW / 2 - 1, this.scoreAnchorY - this.scorePlateH / 2 - 1, plateW + 2, this.scorePlateH + 2, 10)
+      .stroke({ width: 2.2, color: this.scoreGlowColor, alpha: 0.92 });
+    this.scoreHalo.alpha = this.scoreGlowAlpha;
+    this.scoreHalo.visible = this.scoreGlowAlpha > 0.01;
+  }
 
   private redrawThemeChrome(): void {
     if (!this.layout) return;
     const { hudRect } = this.layout;
     this.panelBg.clear().roundRect(hudRect.x, hudRect.y, hudRect.width, hudRect.height, 12)
-      .fill({ color: this.ui.hudPanelBg, alpha: 0.91 }).stroke({ width: 1.5, color: this.ui.hudPanelBorder, alpha: 0.48 });
-    this.drawMiniButton(this.pauseBtn, this.pauseX, this.btnY, PAUSE_W, this.ui.accentGold);
-    this.drawMiniButton(this.audioBtn, this.audioX, this.btnY, AUDIO_W, this.model?.audioMuted ? this.ui.accentSecondary : this.ui.accentPrimary);
+      .fill({ color: this.ui.hudPanelBg, alpha: 0.92 }).stroke({ width: 1.5, color: this.ui.hudPanelBorder, alpha: 0.48 });
+    const plateW = Math.min(208, this.scoreMaxW + 14);
+    this.scorePlate.clear()
+      .roundRect(this.scoreAnchorX - plateW / 2, this.scoreAnchorY - this.scorePlateH / 2, plateW, this.scorePlateH, 9)
+      .fill({ color: this.ui.hudBannerBg, alpha: 0.88 }).stroke({ width: 1.2, color: this.ui.accentPrimary, alpha: 0.35 });
+    this.pauseBtn.root.position.set(this.pauseX, this.pauseY);
+    this.pauseBtn.root.hitArea = new Rectangle(-8, -8, PAUSE_W + 16, PAUSE_H + 16);
+    this.pauseBtn.bg.clear().roundRect(0, 0, PAUSE_W, PAUSE_H, 6)
+      .fill({ color: this.ui.hudBannerBg, alpha: 0.92 }).stroke({ width: 1.2, color: this.ui.accentGold, alpha: 0.65 });
+    this.pauseBtn.label.style.fill = this.ui.accentGold;
+    this.pauseBtn.label.position.set(PAUSE_W / 2, PAUSE_H / 2);
+    this.redrawScoreHalo();
     this.lastBannerColor = -1; this.lastProgressPx = -1; this.lastProgressColor = -1;
-    this.lastTimerPx = -1; this.lastTimerColor = -1; this.lastAudioMuted = null; this.lastAudioLabel = '';
+    this.lastTimerPx = -1; this.lastTimerColor = -1;
     if (this.model) this.sync(this.model, this.hasBuffBadges);
     else this.redrawBannerChrome(this.ui.accentPrimary);
-  }
-
-  private drawMiniButton(btn: MiniButton, x: number, y: number, w: number, accent: number): void {
-    btn.root.position.set(x, y);
-    btn.root.hitArea = new Rectangle(-4, -6, w + 8, BTN_H + 12);
-    btn.bg.clear().roundRect(0, 0, w, BTN_H, 4).fill({ color: this.ui.hudBannerBg, alpha: 0.95 }).stroke({ width: 1.2, color: accent, alpha: 0.85 });
-    btn.label.style.fill = accent;
-    btn.label.position.set(w / 2, BTN_H / 2);
-    fitWidth(btn.label, Math.max(16, w - 6));
   }
 
   private redrawBannerChrome(borderColor: number): void {
@@ -217,7 +278,7 @@ export class HudView {
     if (fillPx === this.lastProgressPx && color === this.lastProgressColor) return;
     this.lastProgressPx = fillPx; this.lastProgressColor = color;
     this.progressBar.clear();
-    if (fillPx > 0) this.progressBar.roundRect(this.bannerX + 2, this.bannerY + 2, fillPx, this.bannerH - 4, 4).fill({ color, alpha: 0.24 });
+    if (fillPx > 0) this.progressBar.roundRect(this.bannerX + 2, this.bannerY + 2, fillPx, this.bannerH - 4, 4).fill({ color, alpha: 0.25 });
   }
 
   private redrawTimerBar(timerRatio: number | null, urgent: boolean): void {

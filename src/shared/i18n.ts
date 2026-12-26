@@ -4,13 +4,14 @@ import {
   DIFFICULTY_LABELS_I18N,
   FAIL_REASON_LABELS_I18N,
   OBJECTIVE_TITLES_I18N,
+  STAGE_INTENSITY_LABELS_I18N,
   THEME_NAMES_I18N,
   UI_STRINGS,
   type BuffLocalizedText,
   type Language,
   type UiStrings,
 } from './i18nCatalog';
-import type { BuffId, DifficultyMode, ObjectiveProgressState, ObjectiveType, RunFailReason, ThemeId } from './types';
+import type { BuffId, DifficultyMode, ObjectiveProgressState, ObjectiveType, RunFailReason, StageIntensity, ThemeId } from './types';
 
 export * from './i18nCatalog';
 export * from './rewardI18n';
@@ -30,6 +31,11 @@ export const getObjectiveTitle = (type: ObjectiveType, lang: Language): string =
 export const getThemeDisplayName = (id: ThemeId, lang: Language): string => THEME_NAMES_I18N[lang][id];
 export const getDifficultyLabel = (mode: DifficultyMode, lang: Language): string => DIFFICULTY_LABELS_I18N[lang][mode];
 export const getDifficultyHint = (mode: DifficultyMode, lang: Language): string => DIFFICULTY_HINTS_I18N[lang][mode];
+export const getStageIntensityLabel = (intensity: StageIntensity, lang: Language): string => STAGE_INTENSITY_LABELS_I18N[lang][intensity];
+export const formatBestLabel = (bestScore: number, lang: Language): string => {
+  const num = Math.max(0, Math.round(bestScore)).toLocaleString('en-US');
+  return lang === 'vi' ? `KỶ LỤC ${num}` : `BEST ${num}`;
+};
 export const getFailReasonLabel = (reason: RunFailReason | null, lang: Language): string =>
   FAIL_REASON_LABELS_I18N[lang][reason ?? 'NO_VALID_MOVES'];
 
@@ -53,43 +59,45 @@ export function formatObjectiveSummaryLocalized(state: ObjectiveProgressState, l
   const title = OBJECTIVE_TITLES_I18N[lang][config.type];
   switch (config.type) {
     case 'SCORE_TARGET':
-      return lang === 'vi' ? `${title}  ${current}/${config.target} ĐIỂM` : `${title}  ${current}/${config.target} PTS`;
+      return lang === 'vi' ? `${title}  ${current}/${config.target}đ` : `${title}  ${current}/${config.target} PTS`;
     case 'TIME_ATTACK': {
       const rem = Math.max(0, state.remainingTimeSeconds ?? 0);
-      return `${title}  ${current}/${config.target}  •  ${rem < 10 ? rem.toFixed(1) : Math.ceil(rem)}s`;
+      return lang === 'vi'
+        ? `${title}  ${current}/${config.target}đ • ${rem < 10 ? rem.toFixed(1) : Math.ceil(rem)}s`
+        : `${title}  ${current}/${config.target} • ${rem < 10 ? rem.toFixed(1) : Math.ceil(rem)}s`;
     }
     case 'COMBO_STREAK':
       return `${title}  x${current}/x${config.target}`;
     case 'BIG_BLAST':
       return lang === 'vi'
-        ? `${title}  ${current}/${config.target} (HOẶC ${config.altLinesTarget ?? 3} HÀNG)`
+        ? `${title}  ${current}/${config.target}đ (HOẶC ${config.altLinesTarget ?? 3} HÀNG)`
         : `${title}  ${current}/${config.target} (OR ${config.altLinesTarget ?? 3}L)`;
     case 'LINE_HUNTER':
       return lang === 'vi'
-        ? `${title}  ${current}/${config.target} HÀNG  •  CÒN ${state.remainingMoves ?? 0}`
-        : `${title}  ${current}/${config.target}L  •  ${state.remainingMoves ?? 0} LEFT`;
+        ? `${title}  ${current}/${config.target} HÀNG • CÒN ${state.remainingMoves ?? 0} LƯỢT`
+        : `${title}  ${current}/${config.target}L • ${state.remainingMoves ?? 0} MOVES`;
     case 'CORE_BREAKER':
-      return lang === 'vi' ? `${title}  ${current}/${config.target} LÕI` : `${title}  ${current}/${config.target} CORES`;
+      return lang === 'vi' ? `${title}  ${current}/${config.target} Ô LÕI` : `${title}  ${current}/${config.target} CORES`;
     case 'DOUBLE_TROUBLE':
       return lang === 'vi'
-        ? `${title}  ${current}/${config.target} ĐÔI+  •  CÒN ${state.remainingMoves ?? 0}`
-        : `${title}  ${current}/${config.target} ×2L  •  ${state.remainingMoves ?? 0} LEFT`;
+        ? `${title}  ${current}/${config.target} LẦN • CÒN ${state.remainingMoves ?? 0} LƯỢT`
+        : `${title}  ${current}/${config.target} ×2L • ${state.remainingMoves ?? 0} MOVES`;
     case 'GOLD_RUSH':
       return lang === 'vi'
-        ? `${title}  ${current}/${config.target} ★  •  CÒN ${state.remainingMoves ?? 0}`
-        : `${title}  ${current}/${config.target} ★  •  ${state.remainingMoves ?? 0} LEFT`;
+        ? `${title}  ${current}/${config.target} ★ • CÒN ${state.remainingMoves ?? 0} LƯỢT`
+        : `${title}  ${current}/${config.target} ★ • ${state.remainingMoves ?? 0} MOVES`;
     case 'CROSS_BLITZ': {
       const axis = config.crossAxisTarget ?? Math.max(1, Math.floor(config.target / 2));
       const r = Math.min(axis, state.rowsClearedCount);
       const c = Math.min(axis, state.colsClearedCount);
-      return lang === 'vi' ? `${title}  N${r}/${axis} • D${c}/${axis}` : `${title}  R${r}/${axis} • C${c}/${axis}`;
+      return lang === 'vi' ? `${title}  NGANG ${r}/${axis} • DỌC ${c}/${axis}` : `${title}  ROWS ${r}/${axis} • COLS ${c}/${axis}`;
     }
     case 'SURVIVAL_WAVE': {
       const interval = config.hazardIntervalMoves ?? 3;
       const inMoves = Math.max(1, interval - state.hazardMoveCounter);
       return lang === 'vi'
-        ? `${title}  ${current}/${config.target}H  •  RƠI SAU ${inMoves}`
-        : `${title}  ${current}/${config.target}L  •  DROP ${inMoves}`;
+        ? `${title}  ${current}/${config.target} HÀNG • RƠI SAU ${inMoves} LƯỢT`
+        : `${title}  ${current}/${config.target}L • DROP IN ${inMoves}`;
     }
   }
 }
@@ -98,31 +106,31 @@ export function formatStageIntroGoalLocalized(objective: ObjectiveProgressState,
   const { config } = objective;
   switch (config.type) {
     case 'SCORE_TARGET':
-      return lang === 'vi' ? `ĐẠT ${config.target} ĐIỂM` : `REACH ${config.target} PTS`;
+      return lang === 'vi' ? `GHI ĐỦ ${config.target} ĐIỂM` : `REACH ${config.target} PTS`;
     case 'TIME_ATTACK': {
       const sec = Math.ceil(config.timeLimitSeconds ?? 0);
-      return lang === 'vi' ? `ĐẠT ${config.target} ĐIỂM TRONG ${sec} GIÂY` : `SCORE ${config.target} PTS IN ${sec}s`;
+      return lang === 'vi' ? `GHI ${config.target} ĐIỂM TRONG ${sec} GIÂY` : `SCORE ${config.target} PTS IN ${sec}s`;
     }
     case 'COMBO_STREAK':
-      return lang === 'vi' ? `ĐẠT CHUỖI COMBO x${config.target}` : `HIT A x${config.target} COMBO STREAK`;
+      return lang === 'vi' ? `ĐẠT COMBO LIÊN TIẾP x${config.target}` : `HIT A x${config.target} COMBO STREAK`;
     case 'BIG_BLAST':
       return lang === 'vi'
-        ? `GHI ${config.target}+ ĐIỂM HOẶC ĂN ${config.altLinesTarget ?? 3} HÀNG`
-        : `SCORE ${config.target}+ OR CLEAR ${config.altLinesTarget ?? 3} LINES`;
+        ? `1 NƯỚC GHI ${config.target}+ ĐIỂM HOẶC ĂN ${config.altLinesTarget ?? 3} HÀNG`
+        : `1 MOVE: ${config.target}+ PTS OR ${config.altLinesTarget ?? 3} LINES`;
     case 'LINE_HUNTER':
       return lang === 'vi'
         ? `XÓA ${config.target} HÀNG TRONG ${config.moveLimit ?? 0} LƯỢT`
         : `CLEAR ${config.target} LINES IN ${config.moveLimit ?? 0} MOVES`;
     case 'CORE_BREAKER':
-      return lang === 'vi' ? `PHÁ SẠCH ${config.target} GẠCH LÕI VÀNG` : `SHATTER ALL ${config.target} CORE TILES`;
+      return lang === 'vi' ? `PHÁ SẠCH ${config.target} Ô LÕI PHÁT SÁNG` : `SHATTER ALL ${config.target} CORE TILES`;
     case 'DOUBLE_TROUBLE':
       return lang === 'vi'
-        ? `ĂN ĐÔI (2+ HÀNG) ${config.target} LẦN TRONG ${config.moveLimit ?? 0} LƯỢT`
-        : `LAND ${config.target} MULTI-CLEARS IN ${config.moveLimit ?? 0} MOVES`;
+        ? `ĂN 2+ HÀNG/LƯỢT (${config.target} LẦN TRONG ${config.moveLimit ?? 0} LƯỢT)`
+        : `CLEAR 2+ LINES AT ONCE ×${config.target} (${config.moveLimit ?? 0} MOVES)`;
     case 'GOLD_RUSH':
       return lang === 'vi'
-        ? `XÓA ${config.target} Ô VÀNG TRONG ${config.moveLimit ?? 0} LƯỢT`
-        : `CLEAR ${config.target} GOLD TILES IN ${config.moveLimit ?? 0} MOVES`;
+        ? `XÓA ${config.target} Ô VÀNG ★ TRONG ${config.moveLimit ?? 0} LƯỢT`
+        : `CLEAR ${config.target} GOLD ★ TILES IN ${config.moveLimit ?? 0} MOVES`;
     case 'CROSS_BLITZ': {
       const axis = config.crossAxisTarget ?? Math.max(1, Math.floor(config.target / 2));
       return lang === 'vi'
@@ -133,8 +141,8 @@ export function formatStageIntroGoalLocalized(objective: ObjectiveProgressState,
       const interval = config.hazardIntervalMoves ?? 3;
       const drop = config.hazardDropCount ?? 1;
       return lang === 'vi'
-        ? `XÓA ${config.target} HÀNG • RƠI +${drop} Ô MỖI ${interval} LƯỢT`
-        : `CLEAR ${config.target} LINES • +${drop} HAZARD EVERY ${interval} MOVES`;
+        ? `XÓA ${config.target} HÀNG • RƠI +${drop} GẠCH MỖI ${interval} LƯỢT`
+        : `CLEAR ${config.target} LINES • +${drop} BRICKS EVERY ${interval} MOVES`;
     }
   }
 }

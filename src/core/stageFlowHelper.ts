@@ -1,6 +1,7 @@
 import type { EventBus } from '../shared/eventBus';
 import type {
   BuffId,
+  CellCoord,
   DifficultyMode,
   DomainEventMap,
   MysteryCardId,
@@ -11,7 +12,9 @@ import type {
   RewardCardId,
   RewardResolutionSummary,
   RunPhase,
+  ScoreGainSource,
   StageBoostId,
+  StageIntensity,
 } from '../shared/types';
 import type { Board } from './board';
 import {
@@ -38,6 +41,40 @@ export interface RewardApplyContext {
   readonly getObjective: () => ObjectiveProgressState;
   readonly setObjective: (next: ObjectiveProgressState) => void;
   readonly emitObjectiveProgress: () => void;
+}
+
+export function emitScoreGained(
+  eventBus: EventBus<DomainEventMap>,
+  points: number,
+  source: ScoreGainSource,
+  newRunScore: number,
+  extra?: {
+    readonly placementPoints?: number;
+    readonly lineClearPoints?: number;
+    readonly comboCount?: number;
+    readonly linesCleared?: number;
+    readonly clearedRowsCount?: number;
+    readonly clearedColsCount?: number;
+    readonly isAllClear?: boolean;
+    readonly clearedGoldCount?: number;
+    readonly originCells?: readonly CellCoord[];
+  },
+): void {
+  if (points <= 0) return;
+  eventBus.emit('SCORE_GAINED', {
+    points,
+    placementPoints: extra?.placementPoints ?? 0,
+    lineClearPoints: extra?.lineClearPoints ?? 0,
+    comboCount: extra?.comboCount ?? 0,
+    linesCleared: extra?.linesCleared ?? 0,
+    clearedRowsCount: extra?.clearedRowsCount ?? 0,
+    clearedColsCount: extra?.clearedColsCount ?? 0,
+    isAllClear: extra?.isAllClear ?? false,
+    clearedGoldCount: extra?.clearedGoldCount ?? 0,
+    source,
+    originCells: extra?.originCells ?? [],
+    newRunScore,
+  });
 }
 
 /** Applies any of the 4 reward categories (Relic, Next-Stage Boost, Mystery ?, Pact) deterministically. */
@@ -75,7 +112,10 @@ export function applyRewardCardEffect(
     const summary = resolveMysteryCard(cardId as MysteryCardId, ctx.rng, {
       grantRandomRelic: (n, r) => ctx.buffs.grantRandomEligibleRelic(n, r),
     });
-    if (summary.bonusScore > 0) ctx.scoreTracker.addBonusPoints(summary.bonusScore);
+    if (summary.bonusScore > 0) {
+      ctx.scoreTracker.addBonusPoints(summary.bonusScore);
+      emitScoreGained(ctx.eventBus, summary.bonusScore, 'REWARD', ctx.scoreTracker.getState().runScore);
+    }
     if (summary.grantedBuffId) {
       ctx.eventBus.emit('BUFF_ACQUIRED', { buffId: summary.grantedBuffId, level: summary.grantedBuffLevel, viaDebug });
     }
@@ -89,6 +129,7 @@ export function applyRewardCardEffect(
     let grantedBuffLevel = 0;
     if (cardId === 'PACT_ALL_OR_NOTHING') {
       bonusScore = ctx.scoreTracker.addBonusPoints(450);
+      emitScoreGained(ctx.eventBus, bonusScore, 'REWARD', ctx.scoreTracker.getState().runScore);
     } else if (cardId === 'PACT_GREED_TAX') {
       const g = ctx.buffs.grantRandomEligibleRelic(1, ctx.rng);
       if (g) {
@@ -124,6 +165,7 @@ export function populateStageBoard(
   objectiveType: ObjectiveType,
   buffs: BuffManager,
   rng: Rng,
+  intensity?: StageIntensity,
 ): StageBoardSeedResult {
   const fx = buffs.getStageModifierEffects();
   const cores = config.coreCount ? board.spawnCoreTiles(config.coreCount, rng) : [];
@@ -131,7 +173,7 @@ export function populateStageBoard(
   const bonusGold = fx.extraGoldSeedCount > 0 ? spawnStageGoldTiles(board, fx.extraGoldSeedCount, rng) : [];
   const obsCount = fx.clearObstacles
     ? 0
-    : Math.max(0, getInitialObstacleCount(stageNumber, difficulty, objectiveType) + fx.obstacleCountDelta);
+    : Math.max(0, getInitialObstacleCount(stageNumber, difficulty, objectiveType, intensity) + fx.obstacleCountDelta);
   const obstacles = obsCount > 0 ? spawnStageObstacles(board, obsCount, rng) : [];
   const special = config.type === 'CORE_BREAKER' ? cores.length : config.type === 'GOLD_RUSH' ? gold.length : undefined;
   return {

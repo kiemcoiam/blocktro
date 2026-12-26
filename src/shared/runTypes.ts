@@ -12,6 +12,8 @@ import type { CellCoord, CellValue, PieceInstance, TileColorId } from './types';
 export * from './rewardTypes';
 
 export type DifficultyMode = 'NORMAL' | 'HARD';
+export type StageIntensity = 'CHILL' | 'STANDARD' | 'SPICY';
+export type ScoreGainSource = 'PLACE' | 'CLEAR' | 'BOMB' | 'STAGE_BONUS' | 'REWARD';
 
 export type ObjectiveType =
   | 'SCORE_TARGET'
@@ -123,6 +125,7 @@ export interface RunSnapshot {
   readonly version: typeof RUN_SNAPSHOT_VERSION;
   readonly seed: number;
   readonly difficulty: DifficultyMode;
+  readonly stageIntensity?: StageIntensity;
   readonly rngState: number;
   readonly nextPieceInstanceId: number;
   readonly stageNumber: number;
@@ -141,6 +144,7 @@ export interface RunSnapshot {
 export interface RunStateView {
   readonly seed: number;
   readonly difficulty: DifficultyMode;
+  readonly stageIntensity: StageIntensity;
   readonly stageNumber: number;
   readonly phase: RunPhase;
   readonly failReason: RunFailReason | null;
@@ -187,11 +191,26 @@ export interface DomainEventMap {
   STAGE_STARTED: {
     readonly stageNumber: number;
     readonly difficulty?: DifficultyMode;
+    readonly stageIntensity?: StageIntensity;
     readonly objectiveType: ObjectiveType;
     readonly target: number;
     readonly coreCount: number;
     readonly obstacleCount?: number;
     readonly goldCount?: number;
+  };
+  SCORE_GAINED: {
+    readonly points: number;
+    readonly placementPoints: number;
+    readonly lineClearPoints: number;
+    readonly comboCount: number;
+    readonly linesCleared: number;
+    readonly clearedRowsCount: number;
+    readonly clearedColsCount: number;
+    readonly isAllClear: boolean;
+    readonly clearedGoldCount: number;
+    readonly source: ScoreGainSource;
+    readonly originCells: readonly CellCoord[];
+    readonly newRunScore: number;
   };
   PIECE_PLACED: {
     readonly pieceId: string;

@@ -1,6 +1,7 @@
 import type { ScoreBreakdown } from '../core/scoring';
 import {
   DEFAULT_LANGUAGE,
+  formatBestLabel,
   formatFinalScoreHint,
   formatHudScoreLine,
   formatMoveHintText,
@@ -69,6 +70,7 @@ export interface HudViewModelInput {
 export interface HudViewModel {
   readonly stageLabel: string;
   readonly scoreLabel: string;
+  readonly bestLabel: string;
   readonly stageScore: number;
   readonly runScore: number;
   readonly bestScore: number;
@@ -224,6 +226,7 @@ export function buildHudViewModel(input: HudViewModelInput): HudViewModel {
   return {
     stageLabel: formatStageLabel(state.stageNumber, lang, false, state.difficulty),
     scoreLabel: formatHudScoreLine(state.stageScore, state.runScore, displayBest, lang),
+    bestLabel: formatBestLabel(displayBest, lang),
     stageScore: state.stageScore,
     runScore: state.runScore,
     bestScore: displayBest,

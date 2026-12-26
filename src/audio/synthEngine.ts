@@ -5,24 +5,13 @@ export type SynthWaveform = ThemeAudioHint['waveform'];
 export type ScaleKind = ThemeAudioHint['scale'];
 export type SynthFilterType = 'lowpass' | 'highpass' | 'bandpass';
 
-export const MASTER_GAIN = 0.9;
-export const SFX_BUS_GAIN = 0.85;
-export const BGM_BUS_GAIN = 0.26;
-export const BGM_DUCK_FACTOR = 0.45;
-export const MAX_CONCURRENT_SFX_VOICES = 24;
+export const MASTER_GAIN = 0.9; export const SFX_BUS_GAIN = 0.85; export const BGM_BUS_GAIN = 0.26;
+export const BGM_DUCK_FACTOR = 0.45; export const MAX_CONCURRENT_SFX_VOICES = 24;
 export const COMPRESSOR_PRESET = Object.freeze({ threshold: -13, knee: 16, ratio: 6, attack: 0.003, release: 0.11 });
-
-const GAIN_EPS = 0.0001;
-const MIN_RAMP_SEC = 0.003;
-const MUTE_RAMP_SEC = 0.022;
-const BG_FADE_SEC = 0.035;
-
+const GAIN_EPS = 0.0001; const MIN_RAMP_SEC = 0.003; const MUTE_RAMP_SEC = 0.022; const BG_FADE_SEC = 0.035;
 export const SCALE_INTERVALS: Readonly<Record<ScaleKind, readonly number[]>> = {
-  pentatonic_minor: [0, 3, 5, 7, 10],
-  phrygian_warm: [0, 1, 4, 5, 7, 8, 10],
-  dorian_aqua: [0, 2, 3, 5, 7, 9, 10],
-  lydian_night: [0, 2, 4, 6, 7, 9, 11],
-  chromatic_sci: [0, 2, 3, 6, 7, 10, 11],
+  pentatonic_minor: [0, 3, 5, 7, 10], phrygian_warm: [0, 1, 4, 5, 7, 8, 10], dorian_aqua: [0, 2, 3, 5, 7, 9, 10],
+  lydian_night: [0, 2, 4, 6, 7, 9, 11], chromatic_sci: [0, 2, 3, 6, 7, 10, 11],
 };
 
 export interface AudioParamLike {
@@ -55,6 +44,7 @@ export interface AudioContextLike {
   createGain(): GainNodeLike; createOscillator(): OscillatorNodeLike; createBiquadFilter(): BiquadFilterNodeLike;
   createDynamicsCompressor(): DynamicsCompressorNodeLike;
   createBuffer(ch: number, len: number, sr: number): AudioBufferLike; createBufferSource(): AudioBufferSourceNodeLike;
+  decodeAudioData?(audioData: ArrayBuffer): Promise<AudioBufferLike>;
   resume(): Promise<void> | void; suspend(): Promise<void> | void; close(): Promise<void> | void;
 }
 export interface ToneVoiceSpec {
@@ -225,6 +215,18 @@ export class SynthEngine {
     return true;
   }
 
+  async decodeAudio(data: ArrayBuffer): Promise<AudioBufferLike | null> {
+    if (this.destroyed || !this.ctx?.decodeAudioData) return null;
+    try { return await this.ctx.decodeAudioData(data); } catch { return null; }
+  }
+  playBuffer(buffer: AudioBufferLike, gain = 0.9, onEnded?: () => void): AudioBufferSourceNodeLike | null {
+    const dest = this.resolveTargetBus('sfx'); if (!dest || !this.ctx) return null;
+    const src = this.ctx.createBufferSource(); const env = this.ctx.createGain();
+    src.buffer = buffer; env.gain.value = clampGain(gain); src.connect(env); env.connect(dest);
+    this.activeSfxVoices += 1;
+    src.onended = () => { this.activeSfxVoices = Math.max(0, this.activeSfxVoices - 1); src.disconnect?.(); env.disconnect?.(); onEnded?.(); };
+    src.start(this.ctx.currentTime); return src;
+  }
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true; this.lifecycleAbort.abort();
