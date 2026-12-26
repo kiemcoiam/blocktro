@@ -102,7 +102,12 @@ export class SkillBarView {
 
   hasAnySkillButton(): boolean {
     if (!this.lastBuffs) return false;
-    return this.getOwnedLevel('REROLL_TRAY') > 0 || this.getOwnedLevel('SAFETY_BOMB') > 0;
+    return (
+      this.getOwnedLevel('REROLL_TRAY') > 0 ||
+      this.lastBuffs.rerollCharges > 0 ||
+      this.getOwnedLevel('SAFETY_BOMB') > 0 ||
+      this.lastBuffs.bombCharges > 0
+    );
   }
 
   applyLayout(layout: PortraitLayout): void {
@@ -219,7 +224,7 @@ export class SkillBarView {
     const btnH = Math.max(18, skillBarRect.height);
     const btnW = Math.min(104, Math.floor((skillBarRect.width - 12) / 2.6));
 
-    const hasReroll = this.getOwnedLevel('REROLL_TRAY') > 0;
+    const hasReroll = this.getOwnedLevel('REROLL_TRAY') > 0 || buffs.rerollCharges > 0;
     if (barVisible && hasReroll) {
       const usable = playing && buffs.rerollCharges > 0;
       this.drawSkillButton(
@@ -237,7 +242,7 @@ export class SkillBarView {
       this.rerollBtn.root.visible = false;
     }
 
-    const hasBomb = this.getOwnedLevel('SAFETY_BOMB') > 0;
+    const hasBomb = this.getOwnedLevel('SAFETY_BOMB') > 0 || buffs.bombCharges > 0;
     if (barVisible && hasBomb) {
       const usable = playing && buffs.bombCharges > 0;
       const label = formatSkillBombLabel(buffs.bombCharges, this.bombArmed, this.language);

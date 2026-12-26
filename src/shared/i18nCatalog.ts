@@ -20,7 +20,10 @@ export interface UiStrings {
   readonly toggleOn: string; readonly toggleOff: string;
   readonly btnResume: string; readonly btnBack: string;
   readonly btnRestartRun: string; readonly btnTitleScreen: string;
-  readonly introTapToPlay: string; readonly runOverHeading: string;
+  readonly introTapToPlay: string; readonly introStartBtn: string;
+  readonly introReadyHint: string; readonly introModifiersLabel: string;
+  readonly introProPrefix: string; readonly introConPrefix: string;
+  readonly runOverHeading: string;
   readonly badgeNewBest: string; readonly badgeNewBestStage: string;
   readonly statFinal: string; readonly statStage: string; readonly statBest: string;
   readonly btnNewRun: string; readonly buffAriaLabel: string;
@@ -29,7 +32,7 @@ export interface UiStrings {
   readonly hintDrag: string; readonly hintDebug: string;
   readonly hintChooseRelic: string; readonly hintTapBomb: string;
   readonly hintUseRescue: string; readonly hintTrayRerolled: string;
-  readonly hintEmptyBombZone: string; readonly hintHazardDrop: string;
+  readonly hintEmptyBombZone: string; readonly hintHazardDrop: string; readonly hintShieldSaved: string;
 }
 
 export interface BuffLocalizedText {
@@ -49,7 +52,9 @@ export const UI_STRINGS: Readonly<Record<Language, UiStrings>> = Object.freeze({
     toggleOn: 'ON', toggleOff: 'OFF',
     btnResume: 'RESUME', btnBack: 'BACK',
     btnRestartRun: 'RESTART RUN', btnTitleScreen: 'TITLE SCREEN',
-    introTapToPlay: 'TAP TO PLAY', runOverHeading: 'RUN OVER',
+    introTapToPlay: 'TAP OR PRESS SPACE / ENTER', introStartBtn: 'START STAGE',
+    introReadyHint: 'TIMER PAUSED UNTIL YOU START', introModifiersLabel: 'ACTIVE THIS STAGE',
+    introProPrefix: '+ PRO', introConPrefix: '- CON', runOverHeading: 'RUN OVER',
     badgeNewBest: 'NEW BEST!', badgeNewBestStage: 'NEW BEST STAGE!',
     statFinal: 'FINAL', statStage: 'STAGE', statBest: 'BEST',
     btnNewRun: 'NEW RUN', buffAriaLabel: 'Choose a Relic Buff',
@@ -58,7 +63,7 @@ export const UI_STRINGS: Readonly<Record<Language, UiStrings>> = Object.freeze({
     hintDrag: 'DRAG PIECES TO GRID', hintDebug: 'DEBUG [D] / 5×STAGE',
     hintChooseRelic: 'CHOOSE 1 RELIC TO ADVANCE', hintTapBomb: 'TAP BOARD 3×3',
     hintUseRescue: 'USE REROLL / BOMB!', hintTrayRerolled: 'TRAY REROLLED!',
-    hintEmptyBombZone: 'EMPTY 3×3 ZONE', hintHazardDrop: 'HAZARD DROP!',
+    hintEmptyBombZone: 'EMPTY 3×3 ZONE', hintHazardDrop: 'HAZARD DROP!', hintShieldSaved: 'AEGIS SHIELD SAVED YOU!',
   }),
   vi: Object.freeze({
     titleTagline: 'XẾP HÌNH 8×8 ROGUELITE CRT', titleBestLabel: 'ĐIỂM KỶ LỤC', titleBestStageLabel: 'MÀN CAO NHẤT',
@@ -71,7 +76,9 @@ export const UI_STRINGS: Readonly<Record<Language, UiStrings>> = Object.freeze({
     toggleOn: 'BẬT', toggleOff: 'TẮT',
     btnResume: 'TIẾP TỤC', btnBack: 'QUAY LẠI',
     btnRestartRun: 'CHƠI LẠI LƯỢT', btnTitleScreen: 'MÀN HÌNH CHÍNH',
-    introTapToPlay: 'CHẠM ĐỂ CHƠI', runOverHeading: 'KẾT THÚC LƯỢT',
+    introTapToPlay: 'CHẠM HOẶC NHẤN SPACE / ENTER', introStartBtn: 'BẮT ĐẦU',
+    introReadyHint: 'ĐỒNG HỒ & BÀN CỜ TẠM DỪNG TỚI KHI BẮT ĐẦU', introModifiersLabel: 'HIỆU ỨNG ĐANG BẬT MÀN NÀY',
+    introProPrefix: '+ LỢI', introConPrefix: '- GIÁ', runOverHeading: 'KẾT THÚC LƯỢT',
     badgeNewBest: 'KỶ LỤC ĐIỂM MỚI!', badgeNewBestStage: 'KỶ LỤC MÀN MỚI!',
     statFinal: 'ĐIỂM CUỐI', statStage: 'MÀN ĐẠT', statBest: 'KỶ LỤC',
     btnNewRun: 'LƯỢT MỚI', buffAriaLabel: 'Chọn Thẻ Buff',
@@ -80,7 +87,7 @@ export const UI_STRINGS: Readonly<Record<Language, UiStrings>> = Object.freeze({
     hintDrag: 'KÉO GẠCH VÀO LƯỚI', hintDebug: 'DEBUG [D] / 5×MÀN',
     hintChooseRelic: 'CHỌN 1 THẺ ĐỂ QUA MÀN', hintTapBomb: 'CHẠM LƯỚI NỔ 3×3',
     hintUseRescue: 'DÙNG ĐỔI KHAY / BOM!', hintTrayRerolled: 'ĐÃ ĐỔI KHAY MỚI!',
-    hintEmptyBombZone: 'VÙNG 3×3 TRỐNG', hintHazardDrop: 'GẠCH CẢN RƠI!',
+    hintEmptyBombZone: 'VÙNG 3×3 TRỐNG', hintHazardDrop: 'GẠCH CẢN RƠI!', hintShieldSaved: 'KHIÊN CỨU NGUY ĐÃ KÍCH HOẠT!',
   }),
 });
 
@@ -141,6 +148,14 @@ export const BUFF_TEXTS_I18N: Readonly<Record<Language, Readonly<Record<BuffId, 
       name: 'MIDAS CIRCUIT', shortTag: 'MDS',
       description: 'Every 5 moves, turns a tile Gold (+150 pts when cleared).', stackHint: '+1 Gold tile per trigger',
     }),
+    AEGIS_SHIELD: Object.freeze({
+      name: 'AEGIS SHIELD', shortTag: 'SHD',
+      description: 'Auto-saves 1 deadlock/stage with a 3×3 blast & fresh tray.', stackHint: '+1 save / stage',
+    }),
+    POCKET_MAGNET: Object.freeze({
+      name: 'POCKET MAGNET', shortTag: 'MAG',
+      description: '+35% spawn rate for compact 1–3 cell pieces.', stackHint: '+35% small pieces / lv',
+    }),
   }),
   vi: Object.freeze({
     COMBO_AMPLIFIER: Object.freeze({
@@ -166,6 +181,14 @@ export const BUFF_TEXTS_I18N: Readonly<Record<Language, Readonly<Record<BuffId, 
     GOLDEN_TOUCH: Object.freeze({
       name: 'MẠCH VÀNG MIDAS', shortTag: 'VÀNG',
       description: 'Mỗi 5 lượt đặt, hóa vàng 1 ô (+150 điểm khi xóa).', stackHint: '+1 ô vàng mỗi lần',
+    }),
+    AEGIS_SHIELD: Object.freeze({
+      name: 'KHIÊN CỨU NGUY', shortTag: 'KHIÊN',
+      description: 'Tự nổ 3×3 & đổi khay cứu bàn hết nước đi (1 lần/màn).', stackHint: '+1 lần cứu / màn',
+    }),
+    POCKET_MAGNET: Object.freeze({
+      name: 'NAM CHÂM NHỎ', shortTag: 'HÚT',
+      description: '+35% tỉ lệ ra mảnh gạch nhỏ 1–3 ô dễ xoay xở.', stackHint: '+35% mảnh nhỏ mỗi cấp',
     }),
   }),
 });

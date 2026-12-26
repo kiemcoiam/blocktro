@@ -22,8 +22,8 @@ import { createRng } from '../src/core/rng';
 import { CELL_CORE, CELL_EMPTY, CELL_GOLD } from '../src/shared/types';
 
 describe('Buff catalog & validation', () => {
-  it('defines all 6 Balatro buffs with valid metadata and type guards', () => {
-    expect(ALL_BUFF_IDS).toHaveLength(6);
+  it('defines all 8 Balatro Relic buffs with valid metadata and type guards', () => {
+    expect(ALL_BUFF_IDS).toHaveLength(8);
     for (const id of ALL_BUFF_IDS) {
       expect(isBuffId(id)).toBe(true);
       const def = getBuffDefinition(id);

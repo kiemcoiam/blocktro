@@ -3,23 +3,22 @@ import {
   RUN_SNAPSHOT_KIND, RUN_SNAPSHOT_VERSION, TRAY_SIZE,
   type BombResult, type BuffId, type DifficultyMode, type DomainEventMap, type ObjectiveModifiers,
   type ObjectiveProgressState, type ObjectiveType, type PieceDefinition, type PieceInstance, type PlaceResult,
-  type RunCommand, type RunFailReason, type RunPhase, type RunSnapshot, type RunStateView,
+  type RewardCardId, type RunCommand, type RunFailReason, type RunPhase, type RunSnapshot, type RunStateView,
 } from '../shared/types';
 import { Board } from './board';
-import { BuffManager, TIME_WARP_EXTRA_MOVES, TIME_WARP_EXTRA_SECONDS, detonateBoardArea } from './buffs';
+import { BuffManager, detonateBoardArea, isBuffId } from './buffs';
+import { DEFAULT_DIFFICULTY, getStageClearBonusMultiplier, getStageSpawnerConfig, spawnHazardDropTiles } from './difficulty';
 import {
-  DEFAULT_DIFFICULTY, getInitialObstacleCount, getStageClearBonusMultiplier, getStageSpawnerConfig,
-  spawnHazardDropTiles, spawnStageGoldTiles, spawnStageObstacles,
-} from './difficulty';
-import {
-  applyObjectiveTimeWarpBonus, createObjectiveConfig, createObjectiveState,
-  evaluateObjectiveExternalProgress, evaluateObjectiveMove, getObjectiveFailReason, selectObjectiveType,
+  createObjectiveConfig, createObjectiveState, evaluateObjectiveExternalProgress,
+  evaluateObjectiveMove, getObjectiveFailReason, selectObjectiveType,
 } from './objectives';
 import { getPieceById } from './pieces';
+import { findDensestBombCenter } from './rewardEngine';
 import { createRng, normalizeSeed, type Rng } from './rng';
 import { cloneObjectiveProgress, clonePieceInstance, parseRunSnapshotJson } from './runSnapshot';
 import { ScoreTracker, type ScoreBreakdown, type ScoringModifiers } from './scoring';
 import { PieceSpawner } from './spawner';
+import { applyRewardCardEffect, populateStageBoard } from './stageFlowHelper';
 
 export { RUN_SNAPSHOT_KIND, RUN_SNAPSHOT_VERSION, parseRunSnapshotJson, type RunSnapshot, type RunStateView };
 export interface RunControllerOptions {
@@ -82,9 +81,11 @@ export class RunController {
       case 'TICK_TIMER': return { ok: this.tickTimer(cmd.dtSeconds), phase: this.phase };
       case 'NEXT_STAGE': return { ok: this.advanceToNextStage(cmd), phase: this.phase };
       case 'PICK_BUFF': return { ok: this.pickBuff(cmd.buffId), phase: this.phase };
+      case 'PICK_REWARD': return { ok: this.pickReward(cmd.cardId), phase: this.phase };
       case 'USE_REROLL': return { ok: this.useReroll(), phase: this.phase };
       case 'USE_BOMB': return this.useBomb(cmd.row, cmd.col);
       case 'DEBUG_GRANT_BUFF': return { ok: this.debugGrantBuff(cmd.buffId), phase: this.phase };
+      case 'DEBUG_GRANT_REWARD': return { ok: this.debugGrantReward(cmd.cardId), phase: this.phase };
       case 'DEBUG_WIN_STAGE': return { ok: this.debugWinStage(), phase: this.phase };
       case 'DEBUG_TRIGGER_FAIL': return { ok: this.debugTriggerFail(cmd.reason), phase: this.phase };
       case 'DEBUG_SELECT_OBJECTIVE': return { ok: this.debugSelectObjective(cmd.objectiveType), phase: this.phase };
@@ -93,7 +94,6 @@ export class RunController {
       case 'DEBUG_SPAWN_CORE': return { ok: this.debugSpawnCoreTiles(cmd.count), phase: this.phase };
     }
   }
-
   startRun(seed: number | string, forcedObjective?: ObjectiveType, difficulty?: DifficultyMode): void {
     this.seed = normalizeSeed(seed); this.difficulty = difficulty ?? this.difficulty; this.rng = createRng(this.seed);
     this.board = new Board(); this.spawner = new PieceSpawner(getStageSpawnerConfig(1, this.difficulty));
@@ -101,7 +101,6 @@ export class RunController {
     this.stageNumber = 1; this.lastObjectiveType = null; this.moveCount = 0; this.lastStageBonus = 0;
     this.setupStage(1, forcedObjective, true);
   }
-
   placePiece(slotIndex: number, originRow: number, originCol: number): RunCommandResult {
     if (this.phase !== 'PLAYING') return { ok: false, phase: this.phase };
     const piece = this.tray[slotIndex];
@@ -112,12 +111,10 @@ export class RunController {
     this.moveCount += 1; this.tray[slotIndex] = null;
     const scoreBreakdown = this.scoreTracker.recordPlacement(placeResult, this.buffs.getScoringModifiers(this.baseScoringModifiers));
     const sc = this.scoreTracker.getState();
-
     this.eventBus.emit('PIECE_PLACED', { pieceId: def.id, originRow, originCol, colorId: piece.colorId, placedCells: placeResult.placedCells });
     if (placeResult.linesCleared > 0) this.eventBus.emit('LINES_CLEARED', { rows: placeResult.clearedRows, cols: placeResult.clearedCols, clearedCells: placeResult.clearedCells, linesCleared: placeResult.linesCleared, clearedCoreCount: placeResult.clearedCoreCount, clearedGoldCount: placeResult.clearedGoldCount, isAllClear: placeResult.isAllClear });
     if (placeResult.clearedCoreCount > 0) this.eventBus.emit('CORE_BROKEN', { clearedCount: placeResult.clearedCoreCount, remainingCount: placeResult.remainingCoreCount });
     if (scoreBreakdown.didTriggerComboHit) this.eventBus.emit('COMBO_HIT', { comboCount: scoreBreakdown.comboCount, multiplier: scoreBreakdown.comboMultiplier, pointsAwarded: scoreBreakdown.totalPoints });
-
     this.objective = toMutableObj(evaluateObjectiveMove(this.objective, {
       stageScore: sc.stageScore, moveScore: scoreBreakdown.totalPoints, linesCleared: placeResult.linesCleared,
       clearedRowsCount: placeResult.clearedRows.length, clearedColsCount: placeResult.clearedCols.length,
@@ -125,7 +122,6 @@ export class RunController {
       maxComboInStage: sc.maxComboInStage, clearedCoreCount: placeResult.clearedCoreCount, remainingCoreCount: placeResult.remainingCoreCount,
     }));
     this.emitObjectiveProgress();
-
     if (this.objective.completed) { this.completeCurrentStage(); return { ok: true, phase: this.phase, placeResult, scoreBreakdown }; }
     this.tickSurvivalHazard();
     const gilded = this.buffs.tickMidasAfterPlacement(this.board, this.rng);
@@ -134,8 +130,6 @@ export class RunController {
     this.evaluateFailCondition();
     return { ok: true, phase: this.phase, placeResult, scoreBreakdown };
   }
-
-  /** Zero-GC per-frame countdown for TIME_ATTACK stages. Returns true if run timed out. */
   tickTimer(dtSeconds: number): boolean {
     if (this.phase !== 'PLAYING' || this.objective.config.type !== 'TIME_ATTACK' || this.objective.completed || !Number.isFinite(dtSeconds) || dtSeconds <= 0) return false;
     const nextRemaining = Math.max(0, (this.objective.remainingTimeSeconds ?? 0) - dtSeconds);
@@ -143,71 +137,57 @@ export class RunController {
     if (nextRemaining <= 0) { this.failRun('TIME_UP'); return true; }
     return false;
   }
-
-  pickBuff(buffId: BuffId): boolean {
-    if (this.phase !== 'STAGE_CLEARED' || !this.buffs.getPendingChoices().includes(buffId)) return false;
-    const res = this.buffs.grantBuff(buffId);
-    if (!res.granted) return false;
-    this.buffs.clearPendingChoices(); this.eventBus.emit('BUFF_ACQUIRED', { buffId, level: res.level, viaDebug: false });
-    return this.advanceToNextStage();
+  pickBuff(buffId: BuffId): boolean { return this.pickReward(buffId); }
+  pickReward(cardId: RewardCardId): boolean {
+    if (this.phase !== 'STAGE_CLEARED') return false;
+    const offered = this.buffs.getPendingOffers().some((o) => o.cardId === cardId) || (isBuffId(cardId) && this.buffs.getPendingChoices().includes(cardId));
+    if (!offered) return false;
+    const summary = applyRewardCardEffect(this.makeRewardCtx(), cardId, false);
+    if (!summary) return false;
+    this.buffs.setLastRewardSummary(summary); this.buffs.clearPendingChoices();
+    this.eventBus.emit('REWARD_PICKED', { summary, viaDebug: false });
+    return this.advanceToNextStage({ preserveRewardSummary: true });
   }
-
   useReroll(): boolean {
     if (this.phase !== 'PLAYING' || !this.buffs.consumeReroll()) return false;
     this.eventBus.emit('REROLL_USED', { remainingCharges: this.buffs.getRerollCharges(), pieces: this.dealFreshTray() });
     this.evaluateFailCondition(); return true;
   }
-
   useBomb(centerRow: number, centerCol: number): RunCommandResult {
     if (this.phase !== 'PLAYING' || this.buffs.getBombCharges() <= 0) return { ok: false, phase: this.phase };
-    const bombResult = detonateBoardArea(this.board, centerRow, centerCol);
+    const bombResult = detonateBoardArea(this.board, centerRow, centerCol, 1, this.buffs.getStageModifierEffects().goldTileBonusExtra);
     if (!bombResult.detonated) return { ok: false, phase: this.phase, bombResult };
-    this.buffs.consumeBomb();
-    if (bombResult.bonusPoints > 0) this.scoreTracker.addBonusPoints(bombResult.bonusPoints);
-    this.eventBus.emit('BOMB_DETONATED', { centerRow, centerCol, destroyedCells: bombResult.destroyedCells, clearedCoreCount: bombResult.clearedCoreCount, clearedGoldCount: bombResult.clearedGoldCount, bonusPoints: bombResult.bonusPoints, remainingCharges: this.buffs.getBombCharges() });
-    if (bombResult.clearedCoreCount > 0) this.eventBus.emit('CORE_BROKEN', { clearedCount: bombResult.clearedCoreCount, remainingCount: bombResult.remainingCoreCount });
-    if (bombResult.clearedCoreCount > 0 || bombResult.clearedGoldCount > 0 || bombResult.bonusPoints > 0) {
-      this.objective = toMutableObj(evaluateObjectiveExternalProgress(this.objective, {
-        stageScore: this.scoreTracker.getState().stageScore, clearedCoreCount: bombResult.clearedCoreCount,
-        remainingCoreCount: bombResult.remainingCoreCount, clearedGoldCount: bombResult.clearedGoldCount,
-      }));
-      this.emitObjectiveProgress();
-      if (this.objective.completed) { this.completeCurrentStage(); return { ok: true, phase: this.phase, bombResult }; }
-    }
-    this.evaluateFailCondition(); return { ok: true, phase: this.phase, bombResult };
+    this.buffs.consumeBomb(); this.applyBlastResult(bombResult, this.buffs.getBombCharges());
+    if (this.phase === 'PLAYING') this.evaluateFailCondition();
+    return { ok: true, phase: this.phase, bombResult };
   }
-
-  advanceToNextStage(options?: { readonly forcedObjective?: ObjectiveType; readonly allowFromAnyPhase?: boolean }): boolean {
+  advanceToNextStage(options?: { readonly forcedObjective?: ObjectiveType; readonly allowFromAnyPhase?: boolean; readonly preserveRewardSummary?: boolean }): boolean {
     if (!options?.allowFromAnyPhase && this.phase !== 'STAGE_CLEARED') return false;
+    if (!options?.preserveRewardSummary) this.buffs.setLastRewardSummary(null);
     this.stageNumber += 1; this.setupStage(this.stageNumber, options?.forcedObjective, false); return true;
   }
-
-  debugGrantBuff(buffId: BuffId): boolean {
-    const res = this.buffs.grantBuff(buffId, { bypassSlotCap: true, grantImmediateCharge: this.phase === 'PLAYING' });
-    if (!res.granted) return false;
-    if (buffId === 'TIME_WARP' && this.phase === 'PLAYING') {
-      this.objective = toMutableObj(applyObjectiveTimeWarpBonus(this.objective, TIME_WARP_EXTRA_SECONDS, TIME_WARP_EXTRA_MOVES));
-      this.emitObjectiveProgress();
+  debugGrantBuff(buffId: BuffId): boolean { return this.debugGrantReward(buffId); }
+  debugGrantReward(cardId: RewardCardId): boolean {
+    const summary = applyRewardCardEffect(this.makeRewardCtx(), cardId, true);
+    if (!summary) return false;
+    if (this.phase === 'PLAYING' && cardId === 'POCKET_MAGNET') {
+      this.spawner = new PieceSpawner(getStageSpawnerConfig(this.stageNumber, this.difficulty, this.buffs.getSpawnerModifiers()), this.spawner.getNextInstanceId());
     }
-    this.eventBus.emit('BUFF_ACQUIRED', { buffId, level: res.level, viaDebug: true }); return true;
+    this.eventBus.emit('REWARD_PICKED', { summary, viaDebug: true }); return true;
   }
-
   debugWinStage(): boolean {
     if (this.phase !== 'PLAYING') return false;
     this.objective = { ...this.objective, current: this.objective.config.target, completed: true };
     this.emitObjectiveProgress(); this.completeCurrentStage(); return true;
   }
-
   debugTriggerFail(reason?: RunFailReason): boolean {
     if (this.phase === 'RUN_OVER') return false;
     const fb: RunFailReason = this.objective.config.timeLimitSeconds !== null ? 'TIME_UP' : this.objective.config.moveLimit !== null ? 'OUT_OF_MOVES' : 'NO_VALID_MOVES';
     this.failRun(reason ?? fb); return true;
   }
-
   debugSelectObjective(objectiveType: ObjectiveType): boolean { this.setupStage(this.stageNumber, objectiveType, false); return true; }
   debugRedealTray(): boolean { if (this.phase !== 'PLAYING') return false; this.dealFreshTray(); return true; }
   debugClearBoard(): boolean { if (this.phase !== 'PLAYING') return false; this.board.clear(); return true; }
-
   debugSpawnCoreTiles(count: number): boolean {
     if (this.phase !== 'PLAYING') return false;
     const spawned = this.board.spawnCoreTiles(count, this.rng);
@@ -218,7 +198,6 @@ export class RunController {
     }
     return true;
   }
-
   exportSnapshot(): RunSnapshot {
     return {
       kind: RUN_SNAPSHOT_KIND, version: RUN_SNAPSHOT_VERSION, seed: this.seed, difficulty: this.difficulty,
@@ -229,36 +208,47 @@ export class RunController {
     };
   }
   exportSnapshotJson(pretty = false): string { return JSON.stringify(this.exportSnapshot(), null, pretty ? 2 : undefined); }
-
   importSnapshot(snapshot: RunSnapshot): void {
     const v = parseRunSnapshotJson(JSON.stringify(snapshot));
     this.seed = v.seed; this.difficulty = v.difficulty; this.rng = createRng(v.seed); this.rng.setState(v.rngState);
-    this.spawner = new PieceSpawner(getStageSpawnerConfig(v.stageNumber, v.difficulty), v.nextPieceInstanceId);
+    this.buffs.importSnapshot(v.buffs);
+    this.spawner = new PieceSpawner(getStageSpawnerConfig(v.stageNumber, v.difficulty, this.buffs.getSpawnerModifiers()), v.nextPieceInstanceId);
     this.board = Board.fromArray(v.boardCells); this.scoreTracker = new ScoreTracker(); this.scoreTracker.setState(v.scoreState);
-    this.buffs.importSnapshot(v.buffs); this.stageNumber = v.stageNumber; this.phase = v.phase; this.failReason = v.failReason;
+    this.stageNumber = v.stageNumber; this.phase = v.phase; this.failReason = v.failReason;
     this.lastObjectiveType = v.lastObjectiveType; this.moveCount = v.moveCount; this.lastStageBonus = v.lastStageBonus;
     this.objective = toMutableObj(v.objective);
     for (let i = 0; i < TRAY_SIZE; i += 1) this.tray[i] = clonePieceInstance(v.tray[i]);
   }
-
+  private makeRewardCtx() {
+    return {
+      buffs: this.buffs, rng: this.rng, scoreTracker: this.scoreTracker, eventBus: this.eventBus, phase: this.phase,
+      getObjective: () => this.objective, setObjective: (next: ObjectiveProgressState) => { this.objective = toMutableObj(next); },
+      emitObjectiveProgress: () => this.emitObjectiveProgress(),
+    };
+  }
+  private applyBlastResult(bombResult: BombResult, remainingBombCharges: number): void {
+    if (bombResult.bonusPoints > 0) this.scoreTracker.addBonusPoints(bombResult.bonusPoints);
+    this.eventBus.emit('BOMB_DETONATED', { centerRow: bombResult.centerRow, centerCol: bombResult.centerCol, destroyedCells: bombResult.destroyedCells, clearedCoreCount: bombResult.clearedCoreCount, clearedGoldCount: bombResult.clearedGoldCount, bonusPoints: bombResult.bonusPoints, remainingCharges: remainingBombCharges });
+    if (bombResult.clearedCoreCount > 0) this.eventBus.emit('CORE_BROKEN', { clearedCount: bombResult.clearedCoreCount, remainingCount: bombResult.remainingCoreCount });
+    if (bombResult.clearedCoreCount > 0 || bombResult.clearedGoldCount > 0 || bombResult.bonusPoints > 0) {
+      this.objective = toMutableObj(evaluateObjectiveExternalProgress(this.objective, { stageScore: this.scoreTracker.getState().stageScore, clearedCoreCount: bombResult.clearedCoreCount, remainingCoreCount: bombResult.remainingCoreCount, clearedGoldCount: bombResult.clearedGoldCount }));
+      this.emitObjectiveProgress();
+      if (this.objective.completed) this.completeCurrentStage();
+    }
+  }
   private setupStage(stageNumber: number, forcedObjective: ObjectiveType | undefined, isRunStart: boolean): void {
     this.board.clear(); this.scoreTracker.startNewStage(); this.buffs.resetStageCharges();
-    this.spawner = new PieceSpawner(getStageSpawnerConfig(stageNumber, this.difficulty), this.spawner.getNextInstanceId());
+    this.spawner = new PieceSpawner(getStageSpawnerConfig(stageNumber, this.difficulty, this.buffs.getSpawnerModifiers()), this.spawner.getNextInstanceId());
     this.phase = 'PLAYING'; this.failReason = null; this.lastStageBonus = 0;
     const objectiveType = selectObjectiveType(stageNumber, this.lastObjectiveType, this.rng, forcedObjective);
     this.lastObjectiveType = objectiveType;
     const config = createObjectiveConfig(objectiveType, stageNumber, this.buffs.getObjectiveModifiers(this.baseObjectiveModifiers), this.difficulty);
-    const cores = config.coreCount ? this.board.spawnCoreTiles(config.coreCount, this.rng) : [];
-    const gold = config.goldSeedCount ? spawnStageGoldTiles(this.board, config.goldSeedCount, this.rng) : [];
-    const obsCount = getInitialObstacleCount(stageNumber, this.difficulty, objectiveType);
-    const obstacles = obsCount > 0 ? spawnStageObstacles(this.board, obsCount, this.rng) : [];
-    const special = config.type === 'CORE_BREAKER' ? cores.length : config.type === 'GOLD_RUSH' ? gold.length : undefined;
-    this.objective = toMutableObj(createObjectiveState(config, special));
+    const seeded = populateStageBoard(this.board, config, stageNumber, this.difficulty, objectiveType, this.buffs, this.rng);
+    this.objective = toMutableObj(seeded.objective);
     if (isRunStart) this.eventBus.emit('RUN_STARTED', { seed: this.seed, difficulty: this.difficulty, stageNumber, objectiveType });
-    this.eventBus.emit('STAGE_STARTED', { stageNumber, difficulty: this.difficulty, objectiveType, target: this.objective.config.target, coreCount: cores.length, obstacleCount: obstacles.length, goldCount: gold.length });
+    this.eventBus.emit('STAGE_STARTED', { stageNumber, difficulty: this.difficulty, objectiveType, target: this.objective.config.target, coreCount: seeded.coreCount, obstacleCount: seeded.obstacleCount, goldCount: seeded.goldCount });
     this.dealFreshTray(); this.emitObjectiveProgress();
   }
-
   private tickSurvivalHazard(): void {
     const interval = this.objective.config.hazardIntervalMoves; const drop = this.objective.config.hazardDropCount;
     if (!interval || !drop || this.objective.completed) return;
@@ -268,19 +258,34 @@ export class RunController {
     const cells = spawnHazardDropTiles(this.board, drop, this.rng);
     if (cells.length > 0) this.eventBus.emit('HAZARD_TILES_SPAWNED', { cells, triggerMoveCount: this.moveCount });
   }
-
   private dealFreshTray(): PieceInstance[] {
     const pieces = this.spawner.spawnTray(this.board, this.rng);
     for (let i = 0; i < TRAY_SIZE; i += 1) this.tray[i] = pieces[i] ?? null;
     this.eventBus.emit('TRAY_REFILLED', { pieces }); return pieces;
   }
-  private evaluateFailCondition(): void { const r = getObjectiveFailReason(this.objective, this.hasAnyValidMove() || this.buffs.hasRescueCharge()); if (r !== null) this.failRun(r); }
+  private evaluateFailCondition(): void {
+    const canContinueMoves = this.objective.config.moveLimit === null || (this.objective.remainingMoves ?? 1) > 0;
+    if (!this.hasAnyValidMove() && !this.objective.completed && canContinueMoves && this.buffs.getShieldCharges() > 0 && this.buffs.consumeShield()) {
+      const center = findDensestBombCenter(this.board);
+      const blast = detonateBoardArea(this.board, center.row, center.col, 1, this.buffs.getStageModifierEffects().goldTileBonusExtra);
+      this.eventBus.emit('SHIELD_TRIGGERED', { centerRow: center.row, centerCol: center.col, destroyedCells: blast.destroyedCells, remainingCharges: this.buffs.getShieldCharges() });
+      if (blast.detonated) this.applyBlastResult(blast, this.buffs.getBombCharges());
+      if (this.phase !== 'PLAYING') return;
+      this.dealFreshTray();
+    }
+    const r = getObjectiveFailReason(this.objective, this.hasAnyValidMove() || this.buffs.getRerollCharges() > 0 || this.buffs.getBombCharges() > 0);
+    if (r !== null) this.failRun(r);
+  }
   private completeCurrentStage(): void {
-    const summary = this.scoreTracker.completeStage(this.stageNumber, getStageClearBonusMultiplier(this.difficulty));
+    const summary = this.scoreTracker.completeStage(this.stageNumber, getStageClearBonusMultiplier(this.difficulty) * this.buffs.getStageBonusMultiplier());
     this.lastStageBonus = summary.stageBonus; this.phase = 'STAGE_CLEARED';
-    const choices = this.buffs.rollChoices(this.rng, 3);
+    const offers = this.buffs.rollOffers(this.rng);
     this.eventBus.emit('STAGE_CLEARED', summary);
-    if (choices.length > 0) this.eventBus.emit('BUFF_OFFERED', { stageNumber: this.stageNumber, choices });
+    if (offers.length > 0) {
+      this.eventBus.emit('REWARD_OFFERED', { stageNumber: this.stageNumber, offers });
+      const relicChoices = this.buffs.getPendingChoices();
+      if (relicChoices.length > 0) this.eventBus.emit('BUFF_OFFERED', { stageNumber: this.stageNumber, choices: relicChoices });
+    }
   }
   private failRun(reason: RunFailReason): void {
     this.phase = 'RUN_OVER'; this.failReason = reason;

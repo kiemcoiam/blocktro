@@ -20,6 +20,8 @@ export interface SpawnerConfig {
   readonly maxHeavyMid: number;
   readonly lineClearAssistMultiplier: number;
   readonly duplicateDefPenalty: number;
+  readonly smallPieceWeightMultiplier?: number;
+  readonly heavyPieceWeightMultiplier?: number;
 }
 
 export const DEFAULT_SPAWNER_CONFIG: SpawnerConfig = {
@@ -155,6 +157,8 @@ function pickWeightedCandidate(
 ): PieceDefinition {
   const weighted = candidates.map((piece) => {
     let weight = piece.weight;
+    if (piece.cellCount <= 3 && config.smallPieceWeightMultiplier) weight *= config.smallPieceWeightMultiplier;
+    if (piece.cellCount >= config.heavyPieceCellThreshold && config.heavyPieceWeightMultiplier) weight *= config.heavyPieceWeightMultiplier;
     if (chosenIds.has(piece.id)) weight *= config.duplicateDefPenalty;
     if (assistLineClear && canPieceClearAnyLine(board, piece, empty)) {
       weight *= config.lineClearAssistMultiplier;

@@ -69,6 +69,8 @@ export class SfxController {
       eventBus.on('BOMB_DETONATED', (p) => this.playBombDetonate(p.destroyedCells.length)),
       eventBus.on('STAGE_CLEARED', (p) => this.playStageClear(p.stageNumber)),
       eventBus.on('BUFF_ACQUIRED', (p) => this.playBuffPick(p.level)),
+      eventBus.on('REWARD_PICKED', (p) => { if (!p.summary.grantedBuffId) this.playBuffPick(p.summary.category === 'PACT' ? 3 : 2); }),
+      eventBus.on('SHIELD_TRIGGERED', () => this.playComboAccent(4)),
       eventBus.on('RUN_FAILED', (p) => this.playRunOver(p.reason)),
       eventBus.on('REROLL_USED', () => this.playReroll()),
       eventBus.on('GOLD_TILES_SPAWNED', () => this.playGoldSpawn()),

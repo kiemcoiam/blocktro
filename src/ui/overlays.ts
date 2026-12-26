@@ -5,9 +5,8 @@ import {
 } from '../shared/i18n';
 import type { DifficultyMode } from '../shared/types';
 import type { RunOverModel, StageIntroModel } from './hudModel';
+import { createStageIntroOverlay } from './stageIntroOverlay';
 import './overlays.css';
-
-const STAGE_INTRO_DURATION_MS = 1350;
 
 export type BooleanSettingKey = 'crtEnabled' | 'sfxMuted' | 'bgmMuted';
 export interface TitleOverlayPayload {
@@ -101,6 +100,8 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
   let lastRunOverSeed: number | null = null;
   let lastRunOverDiff: DifficultyMode = 'NORMAL';
 
+  const stageIntro = createStageIntroOverlay(callbacks.onStageIntroDone, mountParent);
+
   const modalBackdrop = el('div', 'crt-overlay');
   modalBackdrop.hidden = true;
   modalBackdrop.setAttribute('role', 'dialog'); modalBackdrop.setAttribute('aria-modal', 'true');
@@ -125,7 +126,7 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
   const seedLabelEl = el('span', 'crt-seed-label');
   const seedInput = el('input', 'crt-seed-input');
   seedInput.type = 'text'; seedInput.maxLength = 24; seedInput.autocomplete = 'off'; seedInput.spellcheck = false;
-  seedInput.addEventListener('keydown', (e: KeyboardEvent) => { if (e.code === 'Enter') { e.preventDefault(); callbacks.onPlay(seedInput.value); } }, { signal });
+  seedInput.addEventListener('keydown', (e: KeyboardEvent) => { if (e.code === 'Enter') { e.preventDefault(); e.stopPropagation(); callbacks.onPlay(seedInput.value); } }, { signal });
   seedRow.append(seedLabelEl, seedInput);
   const playBtn = makeBtn('crt-btn crt-btn--primary', '', () => callbacks.onPlay(seedInput.value), signal);
   const settingsBtn = makeBtn('crt-btn crt-btn--secondary', '', callbacks.onOpenSettingsFromTitle, signal);
@@ -170,28 +171,8 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
   const overActions = el('div', 'crt-actions'); overActions.append(newRunBtn, overTitleBtn);
   runOverView.append(runOverHeading, failBadge, newBestBadge, newBestStageBadge, overGrid, overSeedMeta, overActions);
   panel.append(titleView, pauseView, runOverView);
+  mountParent.appendChild(modalBackdrop);
 
-  // 4. Stage Intro Banner
-  const introBackdrop = el('div', 'stage-intro'); introBackdrop.hidden = true;
-  const introCard = el('div', 'stage-intro__card');
-  const introStageEl = el('div', 'stage-intro__stage');
-  const introThemeEl = el('div', 'stage-intro__theme');
-  const introTitleEl = el('div', 'stage-intro__title');
-  const introGoalEl = el('div', 'stage-intro__goal');
-  const introSkipEl = el('div', 'stage-intro__skip');
-  introCard.append(introStageEl, introThemeEl, introTitleEl, introGoalEl, introSkipEl);
-  introBackdrop.append(introCard);
-  mountParent.append(introBackdrop, modalBackdrop);
-
-  let introVisible = false;
-  let introTimerId: number | null = null;
-  const clearIntroTimer = (): void => { if (introTimerId !== null) { window.clearTimeout(introTimerId); introTimerId = null; } };
-  const dismissIntro = (notify: boolean): void => {
-    clearIntroTimer();
-    if (!introVisible) return;
-    introVisible = false; introBackdrop.hidden = true;
-    if (notify) callbacks.onStageIntroDone();
-  };
   const hideAllViews = (): void => {
     titleView.hidden = true; pauseView.hidden = true; runOverView.hidden = true;
     panel.classList.remove('crt-panel--danger');
@@ -214,6 +195,7 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
   };
   const applyLanguage = (lang: Language): void => {
     currentLang = lang;
+    stageIntro.setLanguage(lang);
     const ui = getUiStrings(lang);
     titleTagline.textContent = ui.titleTagline;
     titleBestScoreStat.labelEl.textContent = ui.titleBestLabel;
@@ -234,7 +216,7 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
     newBestStageBadge.textContent = ui.badgeNewBestStage;
     finalScoreStat.labelEl.textContent = ui.statFinal; stageReachedStat.labelEl.textContent = ui.statStage;
     bestScoreStat.labelEl.textContent = ui.statBest; newRunBtn.textContent = ui.btnNewRun;
-    overTitleBtn.textContent = ui.btnTitleScreen; introSkipEl.textContent = ui.introTapToPlay;
+    overTitleBtn.textContent = ui.btnTitleScreen;
     if (lastRunOverSeed !== null) overSeedMeta.textContent = formatSeedMeta(lastRunOverSeed, lang, lastRunOverDiff);
     syncDiffUI(); syncSettingsPills();
   };
@@ -245,35 +227,22 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
   };
 
   applyLanguage(DEFAULT_LANGUAGE);
-  introBackdrop.addEventListener('pointerdown', () => dismissIntro(true), { signal });
 
   return {
     setLanguage: applyLanguage,
     showTitle(payload: TitleOverlayPayload): void {
-      dismissIntro(false); hideAllViews();
+      stageIntro.dismiss(); hideAllViews();
       if (payload.difficulty) currentDiff = payload.difficulty;
       titleBestScoreStat.value.textContent = String(payload.bestScore);
       titleBestStageStat.value.textContent = payload.bestStage && payload.bestStage > 0 ? String(payload.bestStage) : '-';
       if (payload.seedValue !== undefined) seedInput.value = payload.seedValue;
       syncDiffUI(); titleView.hidden = false; modalBackdrop.hidden = false;
     },
-    showStageIntro(model: StageIntroModel): void {
-      clearIntroTimer();
-      introStageEl.textContent = model.stageLabel; introThemeEl.textContent = model.themeName;
-      introTitleEl.textContent = model.objectiveTitle; introGoalEl.textContent = model.objectiveGoal;
-      introCard.style.setProperty('--intro-accent', model.themeAccentHex);
-      introCard.style.setProperty('--intro-secondary', model.themeSecondaryHex);
-      introCard.style.setProperty('--intro-gold', model.themeGoldHex);
-      introCard.style.setProperty('--intro-bg-top', model.themeBgTopHex);
-      introCard.style.setProperty('--intro-bg-bottom', model.themeBgBottomHex);
-      introCard.className = model.isBossStage ? 'stage-intro__card stage-intro__card--boss' : 'stage-intro__card';
-      introVisible = true; introBackdrop.hidden = false;
-      introTimerId = window.setTimeout(() => dismissIntro(true), STAGE_INTRO_DURATION_MS);
-    },
-    dismissStageIntro: () => dismissIntro(false),
-    isStageIntroVisible: () => introVisible,
+    showStageIntro(model: StageIntroModel): void { stageIntro.show(model, currentLang); },
+    dismissStageIntro: () => stageIntro.dismiss(),
+    isStageIntroVisible: () => stageIntro.isVisible(),
     showPause(payload: PauseOverlayPayload): void {
-      dismissIntro(false); hideAllViews();
+      stageIntro.dismiss(); hideAllViews();
       lastPausePayload = payload; curSettings = payload.settings;
       applyLanguage(payload.settings.language);
       pauseMeta.hidden = payload.fromTitle;
@@ -282,7 +251,7 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
     },
     updatePauseSettings: applySettings,
     showRunOver(model: RunOverModel): void {
-      dismissIntro(false); hideAllViews(); lastRunOverSeed = model.seed; lastRunOverDiff = model.difficulty;
+      stageIntro.dismiss(); hideAllViews(); lastRunOverSeed = model.seed; lastRunOverDiff = model.difficulty;
       panel.classList.add('crt-panel--danger');
       failBadge.textContent = model.failReasonLabel; newBestBadge.hidden = !model.isNewBest;
       newBestStageBadge.hidden = !model.isNewBestStage;
@@ -293,6 +262,6 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
       runOverView.hidden = false; modalBackdrop.hidden = false;
     },
     hideModal(): void { modalBackdrop.hidden = true; hideAllViews(); },
-    destroy(): void { clearIntroTimer(); abort.abort(); introBackdrop.remove(); modalBackdrop.remove(); },
+    destroy(): void { stageIntro.destroy(); abort.abort(); modalBackdrop.remove(); },
   };
 }

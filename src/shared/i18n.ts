@@ -13,6 +13,7 @@ import {
 import type { BuffId, DifficultyMode, ObjectiveProgressState, ObjectiveType, RunFailReason, ThemeId } from './types';
 
 export * from './i18nCatalog';
+export * from './rewardI18n';
 
 export type MoveHintKind = 'gold' | 'allClear' | 'comboHit' | 'mega' | 'triple' | 'double' | 'line' | 'comboActive' | 'points';
 

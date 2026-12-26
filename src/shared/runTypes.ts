@@ -1,4 +1,15 @@
+import type {
+  BuffId,
+  MysteryOutcomeKind,
+  PactId,
+  RewardCardId,
+  RewardOffer,
+  RewardResolutionSummary,
+  StageBoostId,
+} from './rewardTypes';
 import type { CellCoord, CellValue, PieceInstance, TileColorId } from './types';
+
+export * from './rewardTypes';
 
 export type DifficultyMode = 'NORMAL' | 'HARD';
 
@@ -13,14 +24,6 @@ export type ObjectiveType =
   | 'GOLD_RUSH'
   | 'CROSS_BLITZ'
   | 'SURVIVAL_WAVE';
-
-export type BuffId =
-  | 'COMBO_AMPLIFIER'
-  | 'REROLL_TRAY'
-  | 'TIME_WARP'
-  | 'LINE_SHARPER'
-  | 'SAFETY_BOMB'
-  | 'GOLDEN_TOUCH';
 
 export type ThemeId =
   | 'DEEP_SPACE'
@@ -52,8 +55,17 @@ export interface BuffSnapshot {
   readonly stacks: readonly BuffStack[];
   readonly rerollCharges: number;
   readonly bombCharges: number;
+  readonly shieldCharges: number;
   readonly midasMoveCounter: number;
   readonly pendingChoices: readonly BuffId[];
+  readonly pendingOffers: readonly RewardOffer[];
+  readonly queuedStageBoosts: readonly StageBoostId[];
+  readonly activeStageBoosts: readonly StageBoostId[];
+  readonly queuedPacts: readonly PactId[];
+  readonly activePacts: readonly PactId[];
+  readonly queuedMysteryOutcome: MysteryOutcomeKind | null;
+  readonly activeMysteryOutcome: MysteryOutcomeKind | null;
+  readonly lastRewardSummary: RewardResolutionSummary | null;
 }
 
 export interface BombResult {
@@ -71,6 +83,7 @@ export interface BombResult {
 export interface ObjectiveModifiers {
   readonly extraTimeSeconds?: number;
   readonly extraMoves?: number;
+  readonly targetScaleMultiplier?: number;
 }
 
 export interface ObjectiveConfig {
@@ -152,9 +165,11 @@ export type RunCommand =
   | { readonly type: 'TICK_TIMER'; readonly dtSeconds: number }
   | { readonly type: 'NEXT_STAGE'; readonly forcedObjective?: ObjectiveType; readonly allowFromAnyPhase?: boolean }
   | { readonly type: 'PICK_BUFF'; readonly buffId: BuffId }
+  | { readonly type: 'PICK_REWARD'; readonly cardId: RewardCardId }
   | { readonly type: 'USE_REROLL' }
   | { readonly type: 'USE_BOMB'; readonly row: number; readonly col: number }
   | { readonly type: 'DEBUG_GRANT_BUFF'; readonly buffId: BuffId }
+  | { readonly type: 'DEBUG_GRANT_REWARD'; readonly cardId: RewardCardId }
   | { readonly type: 'DEBUG_WIN_STAGE' }
   | { readonly type: 'DEBUG_TRIGGER_FAIL'; readonly reason?: RunFailReason }
   | { readonly type: 'DEBUG_SELECT_OBJECTIVE'; readonly objectiveType: ObjectiveType }
@@ -216,7 +231,15 @@ export interface DomainEventMap {
   };
   TRAY_REFILLED: { readonly pieces: readonly PieceInstance[] };
   BUFF_OFFERED: { readonly stageNumber: number; readonly choices: readonly BuffId[] };
+  REWARD_OFFERED: { readonly stageNumber: number; readonly offers: readonly RewardOffer[] };
   BUFF_ACQUIRED: { readonly buffId: BuffId; readonly level: number; readonly viaDebug: boolean };
+  REWARD_PICKED: { readonly summary: RewardResolutionSummary; readonly viaDebug: boolean };
+  SHIELD_TRIGGERED: {
+    readonly centerRow: number;
+    readonly centerCol: number;
+    readonly destroyedCells: readonly CellCoord[];
+    readonly remainingCharges: number;
+  };
   REROLL_USED: { readonly remainingCharges: number; readonly pieces: readonly PieceInstance[] };
   BOMB_DETONATED: {
     readonly centerRow: number; readonly centerCol: number;

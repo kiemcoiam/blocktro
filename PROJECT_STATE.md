@@ -3,11 +3,11 @@
 > File này là "bộ nhớ dài hạn" giúp mọi phiên chat mới nắm toàn cảnh trong 15 giây mà không cần đọc lại lịch sử chat cũ.
 
 - **Cập nhật lần cuối**: 2026-12-26
-- **Giai đoạn hiện tại**: `M4.5 — Độ Khó Leo Thang (NORMAL / HARD), Boss Mỗi 3 Màn & 10 Loại Mục Tiêu Vô Tận` (Hoàn thành trên nhánh `feat/m4-5-difficulty-objectives`, chờ user test trực tiếp trên PC/iPhone LAN và duyệt merge PR vào `main`)
-- **Nhánh Git hiện tại**: `feat/m4-5-difficulty-objectives`
+- **Giai đoạn hiện tại**: `M4.6 — Đại Tu Kho Thẻ Thưởng Cuối Màn (4 Thẻ Lưới 2×2) + Màn Xem Mục Tiêu Đầu Màn Chờ Bấm Bắt Đầu` (Hoàn thành trên nhánh `feat/m4-6-reward-cards-pacts`, chờ user test trực tiếp trên PC/iPhone LAN và duyệt merge PR vào `main`)
+- **Nhánh Git hiện tại**: `feat/m4-6-reward-cards-pacts`
 - **Quy ước nhánh đã chốt với User**: Khi bắt đầu Milestone mới mà PR trước đang `OPEN`, **luôn tự động merge PR cũ vào `main` trước rồi tách nhánh mới sạch từ `main`** (không cần hỏi lại).
 - **GitHub Repo**: `https://github.com/kiemcoiam/blocktro` (**Public** — không giới hạn phút GitHub Actions cho build `macos-latest` iOS; **TUYỆT ĐỐI KHÔNG** commit secret/key/`.p12`/`.p8`/`.mobileprovision`/`.env`, chỉ lưu trong GitHub Encrypted Secrets)
-- **Trạng thái Build / Test**: `npm run typecheck` (0 lỗi), `npm run test` (169/169 pass — 22 files), `npm run build` (pass — 0 lỗi, strip 100% mã debug khỏi bản Production)
+- **Trạng thái Build / Test**: `npm run typecheck` (0 lỗi), `npm run test` (177/177 pass — 23 files), `npm run build` (pass — 0 lỗi, strip 100% mã debug khỏi bản Production)
 
 ---
 
@@ -28,21 +28,25 @@
 - [x] `M4.2b` *(đã merge PR #13 vào `main`)*: `src/render/brickPhysics.ts` (quán tính kéo, bóng đổ độ cao, nhún bàn cờ, sóng đẩy gạch hàng xóm, Hit-Stop 36–45ms) + `tests/brickPhysics.test.ts`.
 - [x] `M4.3` *(đã merge PR #14 vào `main`)*: `src/audio/synthEngine.ts`, `src/audio/sfx.ts`, `src/audio/bgm.ts`, `src/platform/haptics.ts` + 10 unit tests.
 - [x] `M4.4` *(đã merge PR #15 vào `main`)*: `src/audio/sfxRecipes.ts`, nâng cấp SFX bùng nổ & 5 chủ đề BGM có nhịp trống êm, `src/render/fxOverdriveModel.ts`, `src/render/fxOverdriveLayer.ts`, `src/render/boardGlowView.ts` (dải sáng neon, sóng xung kích, tâm lóe Bom, `Combo Hype Aura`, 220 hạt tia lửa `SHAPE_STREAK`) + `tests/vfxOverdrive.test.ts`.
-- [x] `M4.5` *(nhánh `feat/m4-5-difficulty-objectives` — tạm lùi `M5.1` Capacitor iOS xuống sau `M4.6` để tinh chỉnh gameplay trước)*:
-  - `src/core/difficulty.ts` (194 dòng): 2 chế độ độ khó `NORMAL` / `HARD` (`HARD`: +25% chỉ tiêu điểm, chặt thời gian/lượt hơn, thưởng **×1.5 Stage Clear Bonus**), **Boss Stage mỗi 3 màn** (`BOSS_STAGE_INTERVAL = 3`), tự động siết `Smart Spawner` theo số màn & chế độ, sinh cụm gạch cản đầu màn công bằng (Màn 4+ Normal / Màn 2+ Hard, không chặn giữa 2×2), hạt giống Gạch Vàng & rơi gạch cản không auto-clear.
-  - `src/core/objectiveCatalog.ts` (162 dòng) & `src/core/objectives.ts` (220 dòng): Mở rộng từ 6 -> **10 loại mục tiêu xoay vòng vô tận** (thêm `DOUBLE_TROUBLE` Đòn Kép, `GOLD_RUSH` Săn Gạch Vàng, `CROSS_BLITZ` Chữ Thập Ngang+Dọc, `SURVIVAL_WAVE` Áp Lực Sinh Tồn rơi gạch mỗi 2–3 lượt) + leo thang dốc hơn từ Màn 3+ & hỗ trợ `CHRONO CHIP` cho mọi mục tiêu giới hạn lượt.
-  - `src/core/runController.ts` (296 dòng) & `src/core/runSnapshot.ts` (171 dòng): tích hợp đầy đủ `difficulty`, gạch cản đầu màn, `HAZARD_TILES_SPAWNED`, bom phá ô vàng cho `GOLD_RUSH`, tương thích ngược Snapshot JSON.
-  - Chia nhỏ `src/shared/runTypes.ts` + `src/shared/i18nCatalog.ts` giữ mọi file `.ts` chỉnh sửa ≤ 298 dòng, đầy đủ song ngữ `EN / VI` cho cả 10 mục tiêu & `NORMAL / HARD`.
-  - `src/platform/storage.ts` (242 dòng), `src/ui/hudModel.ts`, `src/ui/overlays.ts` (268 dòng), `src/ui/overlays.css`, `src/render/app.ts` (298 dòng), `src/debug/debugOverlay.ts`: lưu bền vững **`BEST SCORE` & `BEST STAGE`** riêng cho `NORMAL` và `HARD`, bộ chọn `NORMAL / HARD` ngay màn hình chính, huy hiệu `NEW BEST STAGE!` ở Run Over, và menu Debug Cheat đủ 10 mục tiêu.
-  - Bổ sung `tests/difficulty.test.ts` (7 tests mới) & cập nhật tests liên quan — tổng **169/169 tests pass** (22 files).
+- [x] `M4.5` *(đã merge PR #16 vào `main`)*: `src/core/difficulty.ts`, `src/core/objectiveCatalog.ts`, `src/core/objectives.ts` (2 chế độ `NORMAL / HARD`, Boss mỗi 3 màn, 10 loại mục tiêu xoay vòng vô tận, gạch cản đầu màn, kỷ lục `BEST SCORE` & `BEST STAGE` riêng theo chế độ) + `tests/difficulty.test.ts`.
+- [x] `M4.6` *(nhánh `feat/m4-6-reward-cards-pacts`)*:
+  - **Kho 18 thẻ thưởng 4 nhóm 100% xác định theo `seed`** (`src/shared/rewardTypes.ts`, `src/shared/rewardI18n.ts`, `src/core/rewardCatalog.ts`, `src/core/rewardEngine.ts`, `src/core/boardBuffs.ts`, `src/core/stageFlowHelper.ts`, `src/core/buffs.ts`):
+    1. **8 Relic vĩnh viễn**: 6 thẻ cũ + **`AEGIS SHIELD` (`Khiên Cứu Nguy`)** tự động cứu bàn `NO_VALID_MOVES` bằng nổ 3×3 tại cụm dày nhất + đổi khay & **`POCKET MAGNET` (`Nam Châm Nhỏ`)** tăng tỉ lệ ra mảnh 1–3 ô (`+35%/cấp`).
+    2. **4 Next-Stage Boosts**: `TARGET HACK` (-20% chỉ tiêu), `GOLD RAIN` (4 ô Vàng +250đ/ô), `TACTICAL KIT` (+2 Đổi Khay & +1 Bom dùng được ngay kể cả chưa có Relic), `BOARD SWEEP` (0 gạch cản +25% điểm & +1 Đổi Khay).
+    3. **2 Mystery `?` cards**: `MYSTERY BOX` & `WILD PRISM` bốc 7 kết quả có ích xác định theo `seed` kèm thông báo mở thưởng rõ ràng song ngữ `EN / VI`.
+    4. **4 Cursed Pacts (`+ LỢI / - GIÁ`)**: `GLASS CANNON`, `TITAN FORGE`, `ZERO GRACE`, `CURSED GOLD`.
+  - **Giao diện chọn thưởng 4 thẻ lưới 2×2** (`src/ui/buffPickerOverlay.ts` & `.css`): hiển thị sắc nét 4 góc 4 nhóm thẻ trên màn dọc iPhone (phím `[1]..[4]` + tap + `SKIP`, tách rõ khối `+ LỢI` xanh và `- GIÁ` đỏ cho Pact, song ngữ `EN / VI`).
+  - **Màn Xem Mục Tiêu Đầu Màn chờ bấm Bắt Đầu** (`src/ui/stageIntroModel.ts`, `src/ui/stageIntroOverlay.ts`, `src/ui/overlays.ts` & `.css`): bỏ hoàn toàn auto-close `1.35s`, hiển thị Số Màn / Boss / Độ Khó / Chủ đề / Luật hoàn thành 10 mục tiêu / số Lõi-Vàng-Gạch Cản-Khiên / kết quả mở Hộp Bí Ẩn `?` & chip Boost/Pact đang bật, giữ đồng hồ & bàn cờ tạm dừng cho tới khi người chơi bấm **`START STAGE / BẮT ĐẦU`** (hoặc chạm / `Space` / `Enter`).
+  - Nối đầy đủ `src/core/scoring.ts`, `src/core/objectiveCatalog.ts`, `src/core/spawner.ts`, `src/core/difficulty.ts`, `src/core/runSnapshot.ts`, `src/core/runController.ts`, `src/render/skillBarView.ts`, `src/render/app.ts`, `src/audio/sfx.ts`, `src/debug/debugOverlay.ts` & `src/debug/debugBridge.ts` (Debug Overlay cấp nhanh đủ 16 Relic/Boost/Pact). Mọi file `.ts` chỉnh sửa/tạo mới đều **≤ 300 dòng**.
+  - Bổ sung `tests/rewards.test.ts` (8 tests mới) — tổng **177/177 tests pass** (23 files).
 
 ## Đang Làm / Chờ Duyệt
-- [ ] Test trực tiếp `M4.5` trên PC & Safari iPhone qua `npm run dev:lan`: thử đổi `NORMAL / HARD` ở Title (xem `BEST SCORE` & `BEST STAGE` riêng), trải nghiệm 4 mục tiêu mới (`DOUBLE TROUBLE`, `GOLD RUSH`, `CROSS BLITZ`, `SURVIVAL WAVE` — có thể nhảy nhanh qua Debug Cheat `SET OBJ`), Boss mỗi 3 màn và gạch cản đầu màn cao, sau đó merge PR `feat/m4-5-difficulty-objectives` vào `main`.
+- [ ] Test trực tiếp `M4.6` trên PC & Safari iPhone qua `npm run dev:lan`: kiểm tra màn Xem Mục Tiêu đầu màn đứng chờ bấm **`START STAGE / BẮT ĐẦU`** (đồng hồ không chạy, bàn cờ khóa), qua màn (hoặc Debug `WIN STAGE`) xem lưới **4 thẻ 2×2** song ngữ `EN / VI` (thử chọn Mystery `?`, Next-Stage Boost `TACTICAL KIT` và Pact `+ LỢI / - GIÁ`), sau đó merge PR `feat/m4-6-reward-cards-pacts` vào `main`.
 
 ## Lỗi Đã Biết / Nợ Kỹ Thuật
 - Chưa có.
 
 ## Bước Tiếp Theo (Phiên Chat Kế Tiếp)
-- **Mục tiêu**: `M4.6 — Đại Tu Kho Thẻ Thưởng Cuối Màn (4 Thẻ Lưới 2×2: Relic, Bổ Trợ Màn Sau, Ngẫu Nhiên ? & Đánh Đổi Cursed) + Màn Xem Mục Tiêu Đầu Màn Chờ Bấm Bắt Đầu` (`docs/ROADMAP.md` Mục `M4.6`)
-- **Nhánh dự kiến**: `feat/m4-6-reward-cards-pacts` (tự động merge PR `M4.5` vào `main` trước nếu đang mở, rồi tách từ `main`)
-- **Sau M4.6**: `M5.1 — Tích Hợp Capacitor iOS, Taptic Haptics, App Icon & Splash Screen` -> `M5.2 — GitHub Actions macOS Build Pipeline & TestFlight Readiness`
+- **Mục tiêu**: `M5.1 — Tích Hợp Capacitor iOS, Taptic Haptics, App Icon & Splash Screen` (`docs/ROADMAP.md` Mục `M5.1`)
+- **Nhánh dự kiến**: `feat/m5-1-capacitor-ios` (tự động merge PR `M4.6` vào `main` trước nếu đang mở, rồi tách từ `main`)
+- **Sau M5.1**: `M5.2 — GitHub Actions macOS Build Pipeline & TestFlight Readiness`
