@@ -254,8 +254,9 @@ export class ScoreTracker {
     return rounded;
   }
 
-  completeStage(stageNumber: number): StageCompletionSummary {
-    const stageBonus = calculateStageClearBonus(stageNumber, this.config);
+  completeStage(stageNumber: number, bonusMultiplier = 1): StageCompletionSummary {
+    const mult = Number.isFinite(bonusMultiplier) && bonusMultiplier > 0 ? bonusMultiplier : 1;
+    const stageBonus = Math.round(calculateStageClearBonus(stageNumber, this.config) * mult);
     this.runScore += stageBonus;
     return {
       stageNumber,

@@ -9,13 +9,14 @@ import {
   formatStageClearBanner,
   formatStageIntroGoalLocalized,
   formatStageLabel,
+  getDifficultyLabel,
   getFailReasonLabel,
   getObjectiveTitle,
   getThemeDisplayName,
   getUiStrings,
   type Language,
 } from '../shared/i18n';
-import type { ObjectiveProgressState, PlaceResult, RunFailReason, RunPhase, RunStateView } from '../shared/types';
+import type { DifficultyMode, ObjectiveProgressState, PlaceResult, RunFailReason, RunPhase, RunStateView } from '../shared/types';
 import { DEFAULT_THEME_ID, getThemeDefinition, toCssHex, type ThemeDefinition } from '../themes/themeRegistry';
 
 export type UiScreen = 'TITLE' | 'PLAYING' | 'PAUSED' | 'BUFF_PICKER' | 'RUN_OVER';
@@ -88,6 +89,7 @@ export interface HudViewModel {
 
 export interface StageIntroModel {
   readonly stageNumber: number;
+  readonly difficulty: DifficultyMode;
   readonly stageLabel: string;
   readonly themeName: string;
   readonly themeAccentHex: string;
@@ -104,8 +106,12 @@ export interface RunOverModel {
   readonly finalScore: number;
   readonly stageReached: number;
   readonly bestScore: number;
+  readonly bestStage: number;
   readonly isNewBest: boolean;
+  readonly isNewBestStage: boolean;
   readonly failReasonLabel: string;
+  readonly difficulty: DifficultyMode;
+  readonly difficultyLabel: string;
   readonly seed: number;
 }
 
@@ -135,6 +141,8 @@ export function isObjectiveUrgent(objective: ObjectiveProgressState): boolean {
   if (objective.completed) return false;
   if (objective.remainingTimeSeconds !== null && objective.remainingTimeSeconds < 10) return true;
   if (objective.remainingMoves !== null && objective.remainingMoves <= 2) return true;
+  const interval = objective.config.hazardIntervalMoves;
+  if (interval !== null && interval - objective.hazardMoveCounter <= 1) return true;
   return false;
 }
 
@@ -142,6 +150,12 @@ export function isNewBestScore(finalScore: number, bestBeforeRun: number): boole
   if (!Number.isFinite(finalScore) || finalScore <= 0) return false;
   const baseline = Number.isFinite(bestBeforeRun) && bestBeforeRun > 0 ? bestBeforeRun : 0;
   return finalScore > baseline;
+}
+
+export function isNewBestStage(stageReached: number, bestStageBeforeRun: number): boolean {
+  if (!Number.isFinite(stageReached) || stageReached <= 0) return false;
+  const baseline = Number.isFinite(bestStageBeforeRun) && bestStageBeforeRun > 0 ? bestStageBeforeRun : 0;
+  return stageReached > baseline;
 }
 
 export function canInteractWithBoard(screen: UiScreen, stageIntroActive: boolean, bombArmed: boolean): boolean {
@@ -177,7 +191,8 @@ export function buildStageIntroModel(
   const isBossStage = state.objective.config.type === 'CORE_BREAKER';
   return {
     stageNumber: state.stageNumber,
-    stageLabel: formatStageLabel(state.stageNumber, language, isBossStage),
+    difficulty: state.difficulty,
+    stageLabel: formatStageLabel(state.stageNumber, language, isBossStage, state.difficulty),
     themeName: getThemeDisplayName(theme.id, language),
     themeAccentHex: toCssHex(theme.ui.accentPrimary),
     themeSecondaryHex: toCssHex(theme.ui.accentSecondary),
@@ -195,13 +210,19 @@ export function buildRunOverModel(
   bestScore: number,
   isNewBest: boolean,
   language: Language = DEFAULT_LANGUAGE,
+  bestStage = 0,
+  isNewBestStageFlag = false,
 ): RunOverModel {
   return {
     finalScore: state.runScore,
     stageReached: state.stageNumber,
     bestScore: Math.max(bestScore, state.runScore),
+    bestStage: Math.max(bestStage, state.stageNumber),
     isNewBest,
+    isNewBestStage: isNewBestStageFlag,
     failReasonLabel: formatFailReasonLabel(state.failReason, language),
+    difficulty: state.difficulty,
+    difficultyLabel: getDifficultyLabel(state.difficulty, language),
     seed: state.seed,
   };
 }
@@ -235,7 +256,8 @@ export function buildHudViewModel(input: HudViewModelInput): HudViewModel {
     defaultHintTone = 'magenta';
   } else {
     objectiveText = formatObjectiveSummaryLocalized(state.objective, lang);
-    bannerTone = urgent ? 'magenta' : state.objective.config.type === 'CORE_BREAKER' ? 'gold' : 'cyan';
+    const isGoldObj = state.objective.config.type === 'CORE_BREAKER' || state.objective.config.type === 'GOLD_RUSH';
+    bannerTone = urgent ? 'magenta' : isGoldObj ? 'gold' : 'cyan';
     if (bombArmed) {
       defaultHint = ui.hintTapBomb;
       defaultHintTone = 'gold';
@@ -246,7 +268,7 @@ export function buildHudViewModel(input: HudViewModelInput): HudViewModel {
   }
 
   return {
-    stageLabel: formatStageLabel(state.stageNumber, lang),
+    stageLabel: formatStageLabel(state.stageNumber, lang, false, state.difficulty),
     scoreLabel: formatHudScoreLine(state.stageScore, state.runScore, displayBest, lang),
     stageScore: state.stageScore,
     runScore: state.runScore,

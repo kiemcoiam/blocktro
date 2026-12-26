@@ -200,7 +200,9 @@ describe('shared/i18n — bilingual EN / VI completeness & storage compatibility
     expect(parsePersistedState(legacyJson)).toEqual({
       version: STORAGE_SCHEMA_VERSION,
       bestScore: 4200,
-      settings: { crtEnabled: false, sfxMuted: true, bgmMuted: false, language: 'en' },
+      bestStage: 0,
+      records: { NORMAL: { bestScore: 4200, bestStage: 0 }, HARD: { bestScore: 0, bestStage: 0 } },
+      settings: { crtEnabled: false, sfxMuted: true, bgmMuted: false, language: 'en', difficulty: 'NORMAL' },
     });
 
     // Invalid language values safely fall back

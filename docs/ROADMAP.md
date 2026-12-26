@@ -94,6 +94,23 @@
   2. **Hiệu ứng hình ảnh bắt mắt hơn**: Dải sáng neon quét lóe dọc/ngang qua hàng & cột vừa ăn + vòng sóng xung kích (Shockwave Ring) + tâm lóe điện ảnh cho Bom 3×3; mảnh vỡ & tia lửa dài (`streak`) sắc nét theo đúng màu ô; hào quang viền bàn cờ rực sáng dần theo chuỗi Combo (Combo Hype Aura) và dải sáng làm rõ hàng/cột sắp ăn khi đang kéo gạch.
 - **Done khi**: Âm thanh dày lực không rè trên iPhone, hiệu ứng bùng nổ giữ cứng 60fps Zero-GC, mọi file `.ts` ≤ 300 dòng, đầy đủ unit tests xác định cho Audio & VFX.
 
+### `M4.5` — Độ Khó Leo Thang (`NORMAL / HARD`), Boss Mỗi 3 Màn & 10 Loại Mục Tiêu Vô Tận
+- **Nhánh**: `feat/m4-5-difficulty-objectives`
+- **Mục tiêu**: Tăng chiều sâu thử thách và giá trị chơi lại vô tận (Endless Roguelite):
+  1. **2 chế độ độ khó `NORMAL / HARD`** chọn trực tiếp tại màn hình chính, thưởng **Stage Clear Bonus ×1.5** ở `HARD`, lưu riêng kỷ lục **`BEST SCORE` & `BEST STAGE`** cho từng chế độ.
+  2. **Độ khó leo thang thật sự**: Đường cong mục tiêu dốc mạnh hơn từ Màn 3+, **Boss Stage mỗi 3 màn** (`Màn 3, 6, 9, 12...`), **cụm gạch cản đặt sẵn** trên bàn cờ màn cao (Màn 4+ `NORMAL` / Màn 2+ `HARD`) và `Smart Spawner` giảm dần độ nương tay theo số màn.
+  3. **Mở rộng từ 6 lên 10 loại mục tiêu xoay vòng không trùng**: Thêm `DOUBLE_TROUBLE` (Đòn Kép), `GOLD_RUSH` (Săn Gạch Vàng), `CROSS_BLITZ` (Chữ Thập Ngang + Dọc), `SURVIVAL_WAVE` (Áp Lực Sinh Tồn rơi gạch cản mỗi 2–3 lượt) + song ngữ `EN / VI` & Debug Cheat đủ 10 mục tiêu.
+- **Done khi**: Cả 10 mục tiêu & `NORMAL/HARD` hoạt động mượt 100% deterministic theo `seed`, lưu `BEST STAGE` bền vững, mọi file `.ts` ≤ 300 dòng, đầy đủ unit tests.
+
+### `M4.6` — Đại Tu Kho Thẻ Thưởng Cuối Màn (4 Thẻ Lưới 2×2: Relic, Màn Sau, Ngẫu Nhiên `?` & Đánh Đổi)
+- **Nhánh**: `feat/m4-6-reward-cards-pacts`
+- **Mục tiêu**: Nâng màn chọn thưởng cuối mỗi màn từ **3 thẻ lên 4 thẻ (lưới 2×2 rõ nét trên màn dọc iPhone)** với 4 chủng loại thẻ chuẩn chất Balatro:
+  1. **Thẻ Nâng Cấp Vĩnh Viễn (Relic)**: 6 thẻ hiện có + bổ sung Relic mới (vd: Khiên Cứu Nguy, Nam Châm Mảnh Nhỏ).
+  2. **Thẻ Bổ Trợ Màn Sau (Next-Stage Boost)**: Tác dụng tức thì cực mạnh cho màn kế tiếp (giảm chỉ tiêu màn sau, rải sẵn ô Vàng, tặng thêm Bom/Reroll).
+  3. **Thẻ Ngẫu Nhiên (`?` Mystery)**: Bốc thưởng bất ngờ xác định theo `seed` (nâng +2 cấp, combo kỹ năng hoặc thẻ Hiếm).
+  4. **Thẻ Xịn Phải Đánh Đổi (Pact / Cursed)**: Sức mạnh đột phá đi kèm cái giá rõ ràng (dòng `+ LỢI` / `- GIÁ` hiển thị trực quan trên thẻ).
+- **Done khi**: Lưới 4 thẻ 2×2 hiển thị sắc nét song ngữ `EN / VI` trên iPhone, cả 4 nhóm thẻ hoạt động chuẩn qua các màn, có unit test xác định.
+
 ---
 
 ## Milestone 5 — Đóng Gói iOS Native (Capacitor) & Xuất Bản App Store / TestFlight

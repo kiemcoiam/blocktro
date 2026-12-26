@@ -29,6 +29,7 @@ describe('platform/storage', () => {
       sfxMuted: false,
       bgmMuted: false,
       language: 'en',
+      difficulty: 'NORMAL',
     });
   });
 
@@ -36,17 +37,23 @@ describe('platform/storage', () => {
     expect(parsePersistedState(null)).toEqual({
       version: STORAGE_SCHEMA_VERSION,
       bestScore: 0,
+      bestStage: 0,
+      records: { NORMAL: { bestScore: 0, bestStage: 0 }, HARD: { bestScore: 0, bestStage: 0 } },
       settings: DEFAULT_SETTINGS,
     });
     expect(parsePersistedState('{not-json')).toEqual({
       version: STORAGE_SCHEMA_VERSION,
       bestScore: 0,
+      bestStage: 0,
+      records: { NORMAL: { bestScore: 0, bestStage: 0 }, HARD: { bestScore: 0, bestStage: 0 } },
       settings: DEFAULT_SETTINGS,
     });
     expect(parsePersistedState(JSON.stringify({ bestScore: 3450, settings: { bgmMuted: true } }))).toEqual({
       version: STORAGE_SCHEMA_VERSION,
       bestScore: 3450,
-      settings: { crtEnabled: true, sfxMuted: false, bgmMuted: true, language: 'en' },
+      bestStage: 0,
+      records: { NORMAL: { bestScore: 3450, bestStage: 0 }, HARD: { bestScore: 0, bestStage: 0 } },
+      settings: { crtEnabled: true, sfxMuted: false, bgmMuted: true, language: 'en', difficulty: 'NORMAL' },
     });
   });
 
@@ -68,14 +75,14 @@ describe('platform/storage', () => {
     expect(equal).toEqual({ bestScore: 1800, isNewBest: false });
 
     const updated = serviceA.updateSettings({ crtEnabled: false, sfxMuted: true });
-    expect(updated).toEqual({ crtEnabled: false, sfxMuted: true, bgmMuted: false, language: 'en' });
+    expect(updated).toEqual({ crtEnabled: false, sfxMuted: true, bgmMuted: false, language: 'en', difficulty: 'NORMAL' });
     await serviceA.flush();
 
     // Simulate page reload with a fresh service instance over the same storage.
     const serviceB = createStorageService(adapter);
     const reloaded = await serviceB.load();
     expect(reloaded.bestScore).toBe(1800);
-    expect(reloaded.settings).toEqual({ crtEnabled: false, sfxMuted: true, bgmMuted: false, language: 'en' });
+    expect(reloaded.settings).toEqual({ crtEnabled: false, sfxMuted: true, bgmMuted: false, language: 'en', difficulty: 'NORMAL' });
   });
 
   it('works asynchronously with Capacitor Preferences adapter contract', async () => {

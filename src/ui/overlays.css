@@ -103,6 +103,61 @@
   gap: 8px;
 }
 
+.crt-stat-grid--two {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.crt-diff-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.crt-diff-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.crt-diff-btn {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(142, 164, 210, 0.35);
+  background: rgba(9, 14, 34, 0.9);
+  color: #8ea4d2;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 1.4px;
+  cursor: pointer;
+}
+
+.crt-diff-btn--normal-active {
+  border-color: #3bf0ff;
+  background: rgba(59, 240, 255, 0.16);
+  color: #3bf0ff;
+  box-shadow: 0 0 12px rgba(59, 240, 255, 0.25);
+}
+
+.crt-diff-btn--hard-active {
+  border-color: #ff3d8b;
+  background: rgba(255, 61, 139, 0.2);
+  color: #ff6ba6;
+  box-shadow: 0 0 14px rgba(255, 61, 139, 0.34);
+}
+
+.crt-diff-hint {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  color: #8ea4d2;
+  line-height: 1.3;
+}
+
+.crt-diff-hint--hard {
+  color: #ff8ab8;
+}
+
 .crt-stat-box {
   padding: 9px 6px;
   border-radius: 8px;
@@ -128,6 +183,12 @@
   background: #ffc857;
   box-shadow: 0 0 16px rgba(255, 200, 87, 0.72);
   animation: crtPulse 1.3s ease-in-out infinite;
+}
+
+.crt-badge--stage {
+  color: #070913;
+  background: #3bf0ff;
+  box-shadow: 0 0 14px rgba(59, 240, 255, 0.65);
 }
 
 .crt-badge--reason {

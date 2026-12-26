@@ -6,6 +6,7 @@ import {
   type BuffId,
   type BuffSnapshot,
   type BuffStack,
+  type DifficultyMode,
   type ObjectiveProgressState,
   type ObjectiveType,
   type PieceInstance,
@@ -15,6 +16,7 @@ import {
 } from '../shared/types';
 import { Board } from './board';
 import { MAX_BUFF_LEVEL, isBuffId } from './buffs';
+import { DEFAULT_DIFFICULTY, isDifficultyMode } from './difficulty';
 import { isObjectiveType } from './objectives';
 import { getPieceById } from './pieces';
 import { normalizeSeed } from './rng';
@@ -22,13 +24,30 @@ import { normalizeSeed } from './rng';
 const isPhase = (v: unknown): v is RunPhase => v === 'PLAYING' || v === 'STAGE_CLEARED' || v === 'RUN_OVER';
 const isFailReason = (v: unknown): v is RunFailReason =>
   v === 'NO_VALID_MOVES' || v === 'TIME_UP' || v === 'OUT_OF_MOVES';
+const nonNegOrZero = (v: unknown): number =>
+  typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : 0;
 
 export function clonePieceInstance(piece: PieceInstance | null | undefined): PieceInstance | null {
   return piece ? { instanceId: piece.instanceId, defId: piece.defId, colorId: piece.colorId } : null;
 }
 
 export function cloneObjectiveProgress(state: ObjectiveProgressState): ObjectiveProgressState {
-  return { ...state, config: { ...state.config } };
+  const cfg = state.config;
+  return {
+    ...state,
+    multiClearsCount: nonNegOrZero(state.multiClearsCount),
+    goldClearedCount: nonNegOrZero(state.goldClearedCount),
+    rowsClearedCount: nonNegOrZero(state.rowsClearedCount),
+    colsClearedCount: nonNegOrZero(state.colsClearedCount),
+    hazardMoveCounter: nonNegOrZero(state.hazardMoveCounter),
+    config: {
+      ...cfg,
+      goldSeedCount: cfg.goldSeedCount ?? null,
+      crossAxisTarget: cfg.crossAxisTarget ?? null,
+      hazardIntervalMoves: cfg.hazardIntervalMoves ?? null,
+      hazardDropCount: cfg.hazardDropCount ?? null,
+    },
+  };
 }
 
 export function createEmptyBuffSnapshot(): BuffSnapshot {
@@ -129,17 +148,20 @@ export function parseRunSnapshotJson(rawJson: string): RunSnapshot {
     throw new Error('Snapshot scoreState is invalid');
   }
 
+  const difficulty: DifficultyMode = isDifficultyMode(r.difficulty) ? r.difficulty : DEFAULT_DIFFICULTY;
+
   return {
     kind: RUN_SNAPSHOT_KIND,
     version: RUN_SNAPSHOT_VERSION,
     seed: normalizeSeed(r.seed),
+    difficulty,
     rngState: normalizeSeed(r.rngState),
     nextPieceInstanceId: r.nextPieceInstanceId as number,
     stageNumber: r.stageNumber as number,
     phase: r.phase,
     failReason: r.failReason as RunFailReason | null,
     lastObjectiveType: r.lastObjectiveType as ObjectiveType | null,
-    moveCount: typeof r.moveCount === 'number' && Number.isInteger(r.moveCount) && r.moveCount >= 0 ? r.moveCount : 0,
+    moveCount: nonNegOrZero(r.moveCount),
     lastStageBonus: typeof r.lastStageBonus === 'number' && Number.isFinite(r.lastStageBonus) ? r.lastStageBonus : 0,
     boardCells: Board.fromArray(r.boardCells as number[]).toArray(),
     tray,
