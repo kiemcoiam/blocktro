@@ -40,14 +40,15 @@ flowchart LR
 | `core/pieces.ts` | Định nghĩa hình dạng các mảnh gạch & bảng trọng số xuất hiện | Pure TS |
 | `core/spawner.ts` | Thuật toán **Smart Piece Spawner** (chia 3 mảnh hợp lý với 1-step lookahead, tránh chết oan) | `board.ts`, `pieces.ts`, `rng.ts` |
 | `core/scoring.ts` | Tính điểm đặt, điểm ăn 1–4+ hàng, Combo Multiplier, All Clear, Stage Bonus | `shared/types.ts` (nhận `ScoringModifiers` thuần dữ liệu) |
-| `core/objectives.ts` | 6 loại Mục Tiêu màn (`SCORE_TARGET`, `TIME_ATTACK`, `COMBO_STREAK`, `BIG_BLAST`, `LINE_HUNTER`, `CORE_BREAKER`) | Pure TS |
+| `core/objectives.ts` | 6 loại Mục Tiêu màn (`SCORE_TARGET`, `TIME_ATTACK`, `COMBO_STREAK`, `BIG_BLAST`, `LINE_HUNTER`, `CORE_BREAKER`), chọn không trùng màn trước, Boss Stage mỗi 4 màn, scaling độ khó & format HUD | `shared/types.ts`, `rng.ts` |
 | `core/buffs.ts` | 6 Thẻ Buff kiểu Balatro + tính toán modifier & kỹ năng chủ động (Reroll, Bomb) | Pure TS |
-| `core/runController.ts` | Điều phối vòng đời Run/Stage, nhận Command, phát Domain Events, xuất/nhập JSON Snapshot | Chỉ trong `core/` + `shared/` |
+| `core/runSnapshot.ts` | Parse, validate & clone `RunSnapshot` JSON xác định theo `seed` (chống dữ liệu hỏng) | `board.ts`, `objectives.ts`, `pieces.ts`, `rng.ts`, `shared/types.ts` |
+| `core/runController.ts` | Điều phối trọn vòng đời `Run -> Stage -> Next Stage / Run Over`, nhận `RunCommand`, phát Domain Events qua `EventBus`, timer `TIME_ATTACK` Zero-GC, xuất/nhập Snapshot | Chỉ trong `core/` + `shared/` |
 | **`src/themes/`** | **Cấu hình 5 Chủ Đề CRT (Data-driven)** | Pure Data + Config |
 | `themes/themeRegistry.ts` | Registry 5 chủ đề (`DEEP_SPACE`, `SOLAR_DESERT`, `ABYSSAL_SEA`, `MIDNIGHT_SKY`, `ALIEN_PLANET`) | Pure TS |
 | `themes/tileTextures.ts` | Sinh 1 `RenderTexture` Atlas duy nhất (10 loại ô: `empty`, 6 màu, `CORE`, `GOLD`, `highlight`) cho 1 draw call | `pixi.js`, `shared/types.ts` |
 | **`src/render/`** | **PixiJS v8 WebGL Renderer (60fps GPU)** | Không sửa state của `core/` |
-| `render/app.ts` | Khởi tạo PixiJS Application, Safe Area + `visualViewport`, ghép `BoardView`, `TrayView`, `DragController` & nạp có điều kiện `debug/` (tree-shaken khi `VITE_ENABLE_DEBUG=false`), cap `resolution <= 2` | `pixi.js`, `themes/`, `core/`, `debug/` |
+| `render/app.ts` | Khởi tạo PixiJS Application, Safe Area + `visualViewport`, nối `RunController` với `BoardView`, `TrayView`, `DragController`, HUD Stage/Objective/Timer & các nút Debug Cheat M3.1 (tree-shaken khi Production), cap `resolution <= 2` | `pixi.js`, `themes/`, `core/`, `debug/` |
 | `render/layout.ts` | Tính toán tọa độ chuẩn xác (HUD, Board 8×8 sát 2 mép, `boardFrameRect`, 3 `traySlotRects`, `trayCellSize`, hit-test) | Pure math (`shared/types.ts`) |
 | `render/boardView.ts` | Vẽ lưới 8×8 bằng Sprite Pool Zero-GC (`3×64` sprites), viền CRT, gạch `CORE`/`GOLD`, Ghost & Clear-Line Preview | `pixi.js`, `tileTextures.ts`, `layout.ts` |
 | `render/trayView.ts` | Vẽ khay 3 mảnh bằng Sprite Pool Zero-GC (`3×9` sprites), căn giữa mảnh, `clearSlot`, pop-in spring & idle float | `pixi.js`, `tileTextures.ts`, `layout.ts` |
@@ -87,6 +88,8 @@ flowchart LR
 | `tests/scoring.test.ts` | Unit tests điểm đặt, 1–6+ line clear, Combo Multiplier & grace window, Buff modifiers, All Clear & Stage Bonus | `vitest`, `core/scoring.ts`, `core/board.ts`, `core/pieces.ts` |
 | `tests/spawner.test.ts` | Unit tests Smart Piece Spawner (determinism, heavy cap, tight boards) & simulation 500 ván so sánh Smart vs Naive | `vitest`, `core/spawner.ts`, `core/board.ts`, `core/scoring.ts`, `core/rng.ts` |
 | `tests/replayRecorder.test.ts` | Unit tests thuần Node (8 tests) cho Replay JSON round-trip 100% xác định, cheat commands, validation lỗi & `StageTapDetector` 5 lần chạm | `vitest`, `debug/replayRecorder.ts`, `debug/debugOverlay.ts` |
+| `tests/objectives.test.ts` | Unit tests thuần Node (12 tests) cho điều kiện thắng & thua của cả 6 mục tiêu, chọn không trùng màn trước (100 màn), Boss Stage mỗi 4 màn, scaling độ khó & `ObjectiveModifiers` | `vitest`, `core/objectives.ts`, `core/rng.ts` |
+| `tests/runController.test.ts` | Unit tests thuần Node (10 tests) cho vòng đời `Run -> Stage Clear -> Next Stage / Run Over`, thắng & thua end-to-end cả 6 mục tiêu, Domain Events, Snapshot xác định & Debug Cheats M3.1 | `vitest`, `core/runController.ts`, `core/board.ts`, `shared/eventBus.ts` |
 | `.github/workflows/ci.yml` | GitHub Actions CI (`npm ci` -> `typecheck` -> `test` -> `build`, Node 22) | GitHub Actions |
 
 ---
