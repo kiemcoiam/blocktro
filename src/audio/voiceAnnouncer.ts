@@ -17,28 +17,30 @@ export const ALL_VOICE_KEYS: readonly VoicePraiseKey[] = Object.freeze([
 
 const VOICE_FALLBACK_SPEECH: Readonly<Record<Language, Readonly<Record<VoicePraiseKey, string>>>> = Object.freeze({
   en: Object.freeze({
-    nice: 'Nice move!',
-    awesome: 'Awesome!',
-    brilliant: 'Brilliant move!',
-    combo: 'Sweet combo!',
-    unstoppable: 'Unstoppable!',
-    godlike: 'Unbelievable!',
-    perfection: 'Perfection!',
-    stage_clear: 'Stage clear! Well played!',
+    nice: 'Ooh, nice move!',
+    awesome: 'Whoa! Awesome clear!',
+    brilliant: 'Oh! Brilliant move!',
+    combo: 'Whoa! Sweet combo!',
+    unstoppable: 'Unbelievable! Unstoppable!',
+    godlike: 'Oh my gosh! Incredible!',
+    perfection: 'Whoa! Pure perfection!',
+    stage_clear: 'Yes! Stage clear!',
   }),
   vi: Object.freeze({
-    nice: 'Tuyệt vời!',
-    awesome: 'Xuất sắc!',
-    brilliant: 'Nước đi quá thông minh!',
-    combo: 'Combo quá đẹp!',
-    unstoppable: 'Không thể cản phá!',
-    godlike: 'Quá đỉnh cao!',
-    perfection: 'Hoàn hảo!',
-    stage_clear: 'Qua màn xuất sắc!',
+    nice: 'Ồ! Hay quá!',
+    awesome: 'Ôi trời ơi! Quá xuất sắc!',
+    brilliant: 'Woa! Nước đi quá thông minh!',
+    combo: 'Woa! Combo quá đẹp!',
+    unstoppable: 'Đỉnh thật sự! Không thể cản phá!',
+    godlike: 'Trời ơi! Quá đỉnh cao!',
+    perfection: 'Woa! Hoàn hảo tuyệt đối!',
+    stage_clear: 'Tuyệt vời! Qua màn quá đỉnh!',
   }),
 });
 
-const VOICE_COOLDOWN_MS = 1250;
+const VOICE_COOLDOWN_MS = 3500;
+const EPIC_OVERRIDE_MIN_GAP_MS = 1400;
+const EPIC_PRIORITY_THRESHOLD = 85;
 
 export interface VoiceAnnouncerOptions {
   readonly engine: SynthEngine;
@@ -110,7 +112,13 @@ export class VoiceAnnouncer {
     if (this.destroyed || this.muted || this.engine.isSfxMuted()) return false;
     const now = this.nowFn();
     const elapsed = now - this.lastPlayedMs;
-    if (elapsed < VOICE_COOLDOWN_MS && praise.priority <= this.lastPriority) return false;
+    if (elapsed < VOICE_COOLDOWN_MS) {
+      const canEpicOverride =
+        praise.priority >= EPIC_PRIORITY_THRESHOLD &&
+        praise.priority > this.lastPriority &&
+        (elapsed >= EPIC_OVERRIDE_MIN_GAP_MS || praise.key === 'stage_clear' || praise.key === 'perfection');
+      if (!canEpicOverride) return false;
+    }
 
     this.lastPlayedMs = now;
     this.lastPriority = praise.priority;

@@ -157,17 +157,21 @@ describe('feat/ui-polish — Randomized Stage Intensity, Score FX, Flying Orbs &
     const announcer = new VoiceAnnouncer({ engine, language: 'vi', muted: false, nowFn: () => now });
 
     const nicePraise = evaluateSmartMovePraise(makeScoreEvent({ linesCleared: 2, clearedRowsCount: 2, source: 'CLEAR', points: 350 }), 'vi')!;
+    const comboPraise = evaluateSmartMovePraise(makeScoreEvent({ linesCleared: 1, comboCount: 2, source: 'CLEAR', points: 240 }), 'vi')!;
     const perfectPraise = evaluateSmartMovePraise(makeScoreEvent({ linesCleared: 2, isAllClear: true, source: 'CLEAR', points: 1500 }), 'vi')!;
 
     expect(announcer.announcePraise(nicePraise)).toBe(true);
-    // Same priority within cooldown is suppressed
-    now += 400;
-    expect(announcer.announcePraise(nicePraise)).toBe(false);
-    // Higher priority overrides immediately
+    // Non-epic praise within 3.5s anti-spam cooldown is suppressed
+    now += 1800;
+    expect(announcer.announcePraise(comboPraise)).toBe(false);
+    // Epic perfection/stage_clear overrides immediately
     expect(announcer.announcePraise(perfectPraise)).toBe(true);
+    // After 3.6s cooldown, normal praise is allowed again
+    now += 3600;
+    expect(announcer.announcePraise(comboPraise)).toBe(true);
     // Muted blocks announcements
     announcer.setMuted(true);
-    now += 3000;
+    now += 4000;
     expect(announcer.announcePraise(perfectPraise)).toBe(false);
     announcer.destroy();
 
