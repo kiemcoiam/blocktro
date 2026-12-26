@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ALL_OBJECTIVE_TYPES,
+  BOSS_OBJECTIVE_TYPES,
   BOSS_STAGE_INTERVAL,
   advanceObjectiveTimer,
   createObjectiveConfig,
@@ -8,6 +9,7 @@ import {
   evaluateObjectiveMove,
   formatObjectiveSummary,
   getObjectiveFailReason,
+  isBossObjectiveType,
   isObjectiveType,
   selectObjectiveType,
   type ObjectiveMoveInput,
@@ -29,26 +31,33 @@ function makeMove(overrides: Partial<ObjectiveMoveInput> = {}): ObjectiveMoveInp
 }
 
 describe('objectives.ts — Selection, Non-Repeating & Difficulty Scaling', () => {
-  it('defaults Stage 1 to SCORE_TARGET and triggers CORE_BREAKER on every 3rd Boss Stage', () => {
+  it('defaults Stage 1 to SCORE_TARGET and rotates across 3 Boss types on every 3rd Boss Stage', () => {
     const rng = createRng(20261225);
     expect(BOSS_STAGE_INTERVAL).toBe(3);
     expect(selectObjectiveType(1, null, rng)).toBe('SCORE_TARGET');
-    expect(selectObjectiveType(BOSS_STAGE_INTERVAL, 'LINE_HUNTER', rng)).toBe('CORE_BREAKER');
-    expect(selectObjectiveType(BOSS_STAGE_INTERVAL * 2, 'BIG_BLAST', rng)).toBe('CORE_BREAKER');
+    const boss3 = selectObjectiveType(BOSS_STAGE_INTERVAL, 'LINE_HUNTER', rng, undefined, null);
+    const boss6 = selectObjectiveType(BOSS_STAGE_INTERVAL * 2, 'BIG_BLAST', rng, undefined, boss3);
+    expect(isBossObjectiveType(boss3)).toBe(true);
+    expect(isBossObjectiveType(boss6)).toBe(true);
+    expect(boss6).not.toBe(boss3);
+    expect(BOSS_OBJECTIVE_TYPES).toHaveLength(3);
   });
 
   it('never repeats the previous stage objective across 100 stages and multiple seeds', () => {
     for (const seed of [1, 42, 20261225, 'BLOCKTRO-RUN']) {
       const rng = createRng(seed);
       let prev: ObjectiveType | null = null;
+      let lastBoss: ObjectiveType | null = null;
       const seen = new Set<ObjectiveType>();
 
       for (let stage = 1; stage <= 100; stage += 1) {
-        const next = selectObjectiveType(stage, prev, rng);
+        const next = selectObjectiveType(stage, prev, rng, undefined, lastBoss);
         expect(isObjectiveType(next)).toBe(true);
         expect(next).not.toBe(prev);
         if (stage % BOSS_STAGE_INTERVAL === 0) {
-          expect(next).toBe('CORE_BREAKER');
+          expect(isBossObjectiveType(next)).toBe(true);
+          expect(next).not.toBe(lastBoss);
+          lastBoss = next;
         }
         seen.add(next);
         prev = next;
@@ -243,5 +252,7 @@ describe('objectives.ts — Win & Fail Conditions for All 6 Objectives', () => {
     expect(formatObjectiveSummary(createObjectiveState(createObjectiveConfig('GOLD_RUSH', 2)))).toContain('★');
     expect(formatObjectiveSummary(createObjectiveState(createObjectiveConfig('CROSS_BLITZ', 2)))).toContain('R0/');
     expect(formatObjectiveSummary(createObjectiveState(createObjectiveConfig('SURVIVAL_WAVE', 2)))).toContain('DROP');
+    expect(formatObjectiveSummary(createObjectiveState(createObjectiveConfig('BOSS_SCORE', 3)))).toContain('SCORE WALL');
+    expect(formatObjectiveSummary(createObjectiveState(createObjectiveConfig('BOSS_STORM', 3)))).toContain('BRICK STORM');
   });
 });

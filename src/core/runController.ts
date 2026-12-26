@@ -2,8 +2,8 @@ import { createDomainEventBus, type EventBus } from '../shared/eventBus';
 import { RUN_SNAPSHOT_KIND, RUN_SNAPSHOT_VERSION, TRAY_SIZE, type BombResult, type BuffId, type DifficultyMode, type DomainEventMap, type ObjectiveModifiers, type ObjectiveProgressState, type ObjectiveType, type PieceDefinition, type PieceInstance, type PlaceResult, type RewardCardId, type RunCommand, type RunFailReason, type RunPhase, type RunSnapshot, type RunStateView, type StageIntensity } from '../shared/types';
 import { Board } from './board';
 import { BuffManager, detonateBoardArea, isBuffId } from './buffs';
-import { DEFAULT_DIFFICULTY, DEFAULT_STAGE_INTENSITY, getStageClearBonusMultiplier, getStageIntensityBonusMultiplier, getStageSpawnerConfig, rollStageIntensity, spawnHazardDropTiles } from './difficulty';
-import { createObjectiveConfig, createObjectiveState, evaluateObjectiveExternalProgress, evaluateObjectiveMove, getObjectiveFailReason, selectObjectiveType } from './objectives';
+import { DEFAULT_DIFFICULTY, DEFAULT_STAGE_INTENSITY, getBossClearBonusMultiplier, getStageClearBonusMultiplier, getStageIntensityBonusMultiplier, getStageSpawnerConfig, rollStageIntensity, spawnHazardDropTiles } from './difficulty';
+import { createObjectiveConfig, createObjectiveState, evaluateObjectiveExternalProgress, evaluateObjectiveMove, getObjectiveFailReason, isBossObjectiveType, selectObjectiveType } from './objectives';
 import { getPieceById } from './pieces';
 import { findDensestBombCenter } from './rewardEngine';
 import { createRng, normalizeSeed, type Rng } from './rng';
@@ -25,13 +25,11 @@ export class RunController {
   private readonly eventBus: EventBus<DomainEventMap>;
   private readonly baseObjectiveModifiers?: ObjectiveModifiers;
   private readonly baseScoringModifiers?: ScoringModifiers;
-  private readonly tray: (PieceInstance | null)[] = [null, null, null];
-  private readonly trayDefsScratch: (PieceDefinition | null)[] = [null, null, null];
-  private readonly buffs = new BuffManager();
+  private readonly tray: (PieceInstance | null)[] = [null, null, null]; private readonly trayDefsScratch: (PieceDefinition | null)[] = [null, null, null]; private readonly buffs = new BuffManager();
   private seed = 0; private difficulty: DifficultyMode = DEFAULT_DIFFICULTY; private stageIntensity: StageIntensity = DEFAULT_STAGE_INTENSITY; private rng: Rng = createRng(0);
   private board = new Board(); private spawner = new PieceSpawner(); private scoreTracker = new ScoreTracker();
   private stageNumber = 1; private phase: RunPhase = 'PLAYING'; private failReason: RunFailReason | null = null;
-  private lastObjectiveType: ObjectiveType | null = null; private moveCount = 0; private lastStageBonus = 0;
+  private lastObjectiveType: ObjectiveType | null = null; private lastBossType: ObjectiveType | null = null; private lastStageIntensity: StageIntensity | null = null; private moveCount = 0; private lastStageBonus = 0;
   private objective: MutableObjectiveState = toMutableObj(createObjectiveState(createObjectiveConfig('SCORE_TARGET', 1)));
 
   constructor(options: RunControllerOptions = {}) {
@@ -90,7 +88,7 @@ export class RunController {
     this.seed = normalizeSeed(seed); this.difficulty = difficulty ?? this.difficulty; this.rng = createRng(this.seed);
     this.board = new Board(); this.spawner = new PieceSpawner(getStageSpawnerConfig(1, this.difficulty));
     this.scoreTracker = new ScoreTracker(); this.buffs.reset();
-    this.stageNumber = 1; this.lastObjectiveType = null; this.moveCount = 0; this.lastStageBonus = 0;
+    this.stageNumber = 1; this.lastObjectiveType = null; this.lastBossType = null; this.lastStageIntensity = null; this.moveCount = 0; this.lastStageBonus = 0;
     this.setupStage(1, forcedObjective, true);
   }
   placePiece(slotIndex: number, originRow: number, originCol: number): RunCommandResult {
@@ -118,6 +116,7 @@ export class RunController {
     }));
     this.emitObjectiveProgress();
     if (this.objective.completed) { this.completeCurrentStage(); return { ok: true, phase: this.phase, placeResult, scoreBreakdown }; }
+    if (this.objective.config.type === 'CORE_BREAKER' && placeResult.clearedCoreCount > 0) this.objective.hazardMoveCounter = 0;
     this.tickSurvivalHazard();
     const gilded = this.buffs.tickMidasAfterPlacement(this.board, this.rng);
     if (gilded.length > 0) this.eventBus.emit('GOLD_TILES_SPAWNED', { cells: gilded, triggerMoveCount: this.moveCount });
@@ -197,7 +196,7 @@ export class RunController {
     return {
       kind: RUN_SNAPSHOT_KIND, version: RUN_SNAPSHOT_VERSION, seed: this.seed, difficulty: this.difficulty, stageIntensity: this.stageIntensity,
       rngState: this.rng.getState(), nextPieceInstanceId: this.spawner.getNextInstanceId(), stageNumber: this.stageNumber,
-      phase: this.phase, failReason: this.failReason, lastObjectiveType: this.lastObjectiveType, moveCount: this.moveCount,
+      phase: this.phase, failReason: this.failReason, lastObjectiveType: this.lastObjectiveType, lastBossType: this.lastBossType, lastStageIntensity: this.lastStageIntensity, moveCount: this.moveCount,
       lastStageBonus: this.lastStageBonus, boardCells: this.board.toArray(), tray: this.tray.map(clonePieceInstance),
       scoreState: this.scoreTracker.getState(), objective: cloneObjectiveProgress(this.objective), buffs: this.buffs.exportSnapshot(),
     };
@@ -210,7 +209,7 @@ export class RunController {
     this.spawner = new PieceSpawner(getStageSpawnerConfig(v.stageNumber, v.difficulty, this.buffs.getSpawnerModifiers(), this.stageIntensity), v.nextPieceInstanceId);
     this.board = Board.fromArray(v.boardCells); this.scoreTracker = new ScoreTracker(); this.scoreTracker.setState(v.scoreState);
     this.stageNumber = v.stageNumber; this.phase = v.phase; this.failReason = v.failReason;
-    this.lastObjectiveType = v.lastObjectiveType; this.moveCount = v.moveCount; this.lastStageBonus = v.lastStageBonus;
+    this.lastObjectiveType = v.lastObjectiveType; this.lastBossType = v.lastBossType ?? null; this.lastStageIntensity = v.lastStageIntensity ?? null; this.moveCount = v.moveCount; this.lastStageBonus = v.lastStageBonus;
     this.objective = toMutableObj(v.objective);
     for (let i = 0; i < TRAY_SIZE; i += 1) this.tray[i] = clonePieceInstance(v.tray[i]);
   }
@@ -238,12 +237,12 @@ export class RunController {
   }
   private setupStage(stageNumber: number, forcedObjective: ObjectiveType | undefined, isRunStart: boolean): void {
     this.board.clear(); this.scoreTracker.startNewStage(); this.buffs.resetStageCharges();
-    this.stageIntensity = rollStageIntensity(stageNumber, this.difficulty, this.rng);
+    this.stageIntensity = rollStageIntensity(stageNumber, this.difficulty, this.rng, isRunStart ? null : this.lastStageIntensity);
+    this.lastStageIntensity = this.stageIntensity; this.phase = 'PLAYING'; this.failReason = null; this.lastStageBonus = 0;
     this.spawner = new PieceSpawner(getStageSpawnerConfig(stageNumber, this.difficulty, this.buffs.getSpawnerModifiers(), this.stageIntensity), this.spawner.getNextInstanceId());
-    this.phase = 'PLAYING'; this.failReason = null; this.lastStageBonus = 0;
-    const objectiveType = selectObjectiveType(stageNumber, this.lastObjectiveType, this.rng, forcedObjective);
-    this.lastObjectiveType = objectiveType;
-    const config = createObjectiveConfig(objectiveType, stageNumber, this.buffs.getObjectiveModifiers(this.baseObjectiveModifiers), this.difficulty, this.stageIntensity);
+    const objectiveType = selectObjectiveType(stageNumber, this.lastObjectiveType, this.rng, forcedObjective, this.lastBossType);
+    this.lastObjectiveType = objectiveType; if (isBossObjectiveType(objectiveType)) this.lastBossType = objectiveType;
+    const config = createObjectiveConfig(objectiveType, stageNumber, this.buffs.getObjectiveModifiers(this.baseObjectiveModifiers), this.difficulty, this.stageIntensity, this.rng);
     const seeded = populateStageBoard(this.board, config, stageNumber, this.difficulty, objectiveType, this.buffs, this.rng, this.stageIntensity);
     this.objective = toMutableObj(seeded.objective);
     if (isRunStart) this.eventBus.emit('RUN_STARTED', { seed: this.seed, difficulty: this.difficulty, stageNumber, objectiveType });
@@ -278,7 +277,7 @@ export class RunController {
     if (r !== null) this.failRun(r);
   }
   private completeCurrentStage(): void {
-    const bonusMult = getStageClearBonusMultiplier(this.difficulty) * getStageIntensityBonusMultiplier(this.stageIntensity) * this.buffs.getStageBonusMultiplier();
+    const bonusMult = getStageClearBonusMultiplier(this.difficulty) * getStageIntensityBonusMultiplier(this.stageIntensity) * getBossClearBonusMultiplier(isBossObjectiveType(this.objective.config.type)) * this.buffs.getStageBonusMultiplier();
     const summary = this.scoreTracker.completeStage(this.stageNumber, bonusMult);
     this.lastStageBonus = summary.stageBonus; this.phase = 'STAGE_CLEARED';
     const offers = this.buffs.rollOffers(this.rng);

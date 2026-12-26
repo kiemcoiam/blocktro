@@ -65,13 +65,9 @@ export class SkillBarView {
   private readonly callbacks: SkillBarCallbacks;
 
   private layout: PortraitLayout | null = null;
-  private ui: ThemeUiPalette = DEFAULT_UI;
-  private mode: ThemeMode = 'dark';
-  private language: Language = DEFAULT_LANGUAGE;
-  private lastBuffs: BuffSnapshot | null = null;
-  private lastPhase: RunPhase = 'PLAYING';
-  private bombArmed = false;
-  private elapsedSeconds = 0;
+  private ui: ThemeUiPalette = DEFAULT_UI; private mode: ThemeMode = 'dark'; private language: Language = DEFAULT_LANGUAGE;
+  private lastBuffs: BuffSnapshot | null = null; private lastPhase: RunPhase = 'PLAYING';
+  private bombArmed = false; private needsRescue = false; private elapsedSeconds = 0;
 
   constructor(callbacks: SkillBarCallbacks) {
     this.callbacks = callbacks;
@@ -111,28 +107,11 @@ export class SkillBarView {
     );
   }
 
-  applyLayout(layout: PortraitLayout): void {
-    this.layout = layout;
-    this.redraw();
-  }
-
-  setTheme(ui: ThemeUiPalette, mode: ThemeMode = 'dark'): void {
-    this.ui = ui;
-    this.mode = mode;
-    this.redraw();
-  }
-
-  setLanguage(language: Language): void {
-    if (this.language === language) return;
-    this.language = language;
-    this.redraw();
-  }
-
-  sync(buffs: BuffSnapshot, phase: RunPhase, bombArmed: boolean): void {
-    this.lastBuffs = buffs;
-    this.lastPhase = phase;
-    this.bombArmed = bombArmed;
-    this.redraw();
+  applyLayout(layout: PortraitLayout): void { this.layout = layout; this.redraw(); }
+  setTheme(ui: ThemeUiPalette, mode: ThemeMode = 'dark'): void { this.ui = ui; this.mode = mode; this.redraw(); }
+  setLanguage(language: Language): void { if (this.language !== language) { this.language = language; this.redraw(); } }
+  sync(buffs: BuffSnapshot, phase: RunPhase, bombArmed: boolean, needsRescue = false): void {
+    this.lastBuffs = buffs; this.lastPhase = phase; this.bombArmed = bombArmed; this.needsRescue = needsRescue; this.redraw();
   }
 
   syncHint(text: string, color: number, visible: boolean): void {
@@ -149,9 +128,13 @@ export class SkillBarView {
   }
 
   update(dtSeconds: number): void {
-    if (!this.bombArmed || !this.bombBtn.root.visible) return;
+    const pulseBomb = (this.bombArmed || (this.needsRescue && (this.lastBuffs?.bombCharges ?? 0) > 0)) && this.bombBtn.root.visible;
+    const pulseReroll = this.needsRescue && (this.lastBuffs?.rerollCharges ?? 0) > 0 && this.rerollBtn.root.visible;
+    if (!pulseBomb && !pulseReroll) return;
     this.elapsedSeconds += dtSeconds;
-    this.bombBtn.root.alpha = 0.72 + 0.28 * (0.5 + 0.5 * Math.sin(this.elapsedSeconds * 10));
+    const wave = 0.68 + 0.32 * (0.5 + 0.5 * Math.sin(this.elapsedSeconds * 10));
+    if (pulseBomb) this.bombBtn.root.alpha = wave;
+    if (pulseReroll) this.rerollBtn.root.alpha = wave;
   }
 
   destroy(): void {
@@ -231,6 +214,7 @@ export class SkillBarView {
     const hasReroll = this.getOwnedLevel('REROLL_TRAY') > 0 || buffs.rerollCharges > 0;
     if (barVisible && hasReroll) {
       const usable = playing && buffs.rerollCharges > 0;
+      const rescueHighlight = usable && this.needsRescue;
       this.drawSkillButton(
         this.rerollBtn,
         skillBarRect.x,
@@ -238,9 +222,9 @@ export class SkillBarView {
         btnW,
         btnH,
         formatSkillRerollLabel(buffs.rerollCharges, this.language),
-        usable ? this.ui.accentPrimary : this.ui.textMuted,
+        rescueHighlight ? this.ui.accentGold : usable ? this.ui.accentPrimary : this.ui.textMuted,
         usable ? 1 : 0.45,
-        false,
+        rescueHighlight,
       );
     } else {
       this.rerollBtn.root.visible = false;
@@ -249,8 +233,9 @@ export class SkillBarView {
     const hasBomb = this.getOwnedLevel('SAFETY_BOMB') > 0 || buffs.bombCharges > 0;
     if (barVisible && hasBomb) {
       const usable = playing && buffs.bombCharges > 0;
+      const rescueHighlight = usable && this.needsRescue;
       const label = formatSkillBombLabel(buffs.bombCharges, this.bombArmed, this.language);
-      const accent = this.bombArmed ? this.ui.accentGold : usable ? this.ui.accentSecondary : this.ui.textMuted;
+      const accent = this.bombArmed || rescueHighlight ? this.ui.accentGold : usable ? this.ui.accentSecondary : this.ui.textMuted;
       this.drawSkillButton(
         this.bombBtn,
         skillBarRect.x + skillBarRect.width - btnW,
@@ -260,7 +245,7 @@ export class SkillBarView {
         label,
         accent,
         usable || this.bombArmed ? 1 : 0.45,
-        this.bombArmed,
+        this.bombArmed || rescueHighlight,
       );
     } else {
       this.bombBtn.root.visible = false;

@@ -25,7 +25,9 @@ export type ObjectiveType =
   | 'DOUBLE_TROUBLE'
   | 'GOLD_RUSH'
   | 'CROSS_BLITZ'
-  | 'SURVIVAL_WAVE';
+  | 'SURVIVAL_WAVE'
+  | 'BOSS_SCORE'
+  | 'BOSS_STORM';
 
 export type ThemeId =
   | 'DEEP_SPACE'
@@ -132,6 +134,8 @@ export interface RunSnapshot {
   readonly phase: RunPhase;
   readonly failReason: RunFailReason | null;
   readonly lastObjectiveType: ObjectiveType | null;
+  readonly lastBossType?: ObjectiveType | null;
+  readonly lastStageIntensity?: StageIntensity | null;
   readonly moveCount: number;
   readonly lastStageBonus: number;
   readonly boardCells: readonly CellValue[];
@@ -149,6 +153,8 @@ export interface RunStateView {
   readonly phase: RunPhase;
   readonly failReason: RunFailReason | null;
   readonly lastObjectiveType: ObjectiveType | null;
+  readonly lastBossType?: ObjectiveType | null;
+  readonly lastStageIntensity?: StageIntensity | null;
   readonly moveCount: number;
   readonly lastStageBonus: number;
   readonly stageScore: number;

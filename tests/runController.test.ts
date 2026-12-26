@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Board } from '../src/core/board';
-import { getStageIntensityBonusMultiplier } from '../src/core/difficulty';
+import { getBossClearBonusMultiplier, getStageIntensityBonusMultiplier } from '../src/core/difficulty';
+import { isBossObjectiveType } from '../src/core/objectives';
 import { getPieceById } from '../src/core/pieces';
 import {
   RUN_SNAPSHOT_KIND,
@@ -88,9 +89,11 @@ describe('RunController — Full Lifecycle, Events & Multi-Stage Progression', (
     let expectedBonusTotal = 0;
 
     for (let stage = 1; stage <= 4; stage += 1) {
-      const stageIntensity = ctrl.getState().stageIntensity;
+      const stBefore = ctrl.getState();
+      const stageIntensity = stBefore.stageIntensity;
+      const bossMult = getBossClearBonusMultiplier(isBossObjectiveType(stBefore.objective.config.type));
       expect(ctrl.debugWinStage()).toBe(true);
-      const expectedStageBonus = Math.round(stage * 250 * getStageIntensityBonusMultiplier(stageIntensity));
+      const expectedStageBonus = Math.round(stage * 250 * getStageIntensityBonusMultiplier(stageIntensity) * bossMult);
       expectedBonusTotal += expectedStageBonus;
       const clearedState = ctrl.getState();
       expect(clearedState.phase).toBe('STAGE_CLEARED');
@@ -111,16 +114,15 @@ describe('RunController — Full Lifecycle, Events & Multi-Stage Progression', (
       }
     }
 
-    // Stage 3 is Boss Stage CORE_BREAKER with spawned golden CORE tiles (BOSS_STAGE_INTERVAL = 3)
-    expect(seenByStage[2]).toBe('CORE_BREAKER');
+    // Stage 3 is a rotating Boss Stage (BOSS_STAGE_INTERVAL = 3)
+    expect(isBossObjectiveType(seenByStage[2]!)).toBe(true);
     const bossCtrl = new RunController({ seed: 20261225 });
     for (let s = 1; s < 3; s += 1) {
       bossCtrl.debugWinStage();
       bossCtrl.advanceToNextStage();
     }
-    expect(bossCtrl.getState().objective.config.type).toBe('CORE_BREAKER');
-    expect(bossCtrl.getState().coreCount).toBe(4);
-    expect(bossCtrl.getState().objective.config.target).toBe(4);
+    expect(isBossObjectiveType(bossCtrl.getState().objective.config.type)).toBe(true);
+    expect(bossCtrl.getState().stageIntensity).not.toBe('CHILL');
   });
 });
 
@@ -554,14 +556,14 @@ describe('RunController — M3.2 Buff / Relic Integration (All 6 Cards)', () => 
     expect(ctrl.useBomb(6, 6).ok).toBe(false);
     expect(ctrl.getState().buffs.bombCharges).toBe(1);
 
-    // Detonate at (0,0) destroys CORE + GOLD -> clears stage + 150 gold + 250 stage bonus
+    // Detonate at (0,0) destroys CORE + GOLD -> clears Boss stage + 150 gold + 375 Boss stage bonus (250 * 1.5)
     const blast = ctrl.dispatch({ type: 'USE_BOMB', row: 0, col: 0 });
     expect(blast.ok).toBe(true);
     expect(blast.phase).toBe('STAGE_CLEARED');
     expect(blast.bombResult?.clearedCoreCount).toBe(1);
     expect(blast.bombResult?.bonusPoints).toBe(150);
     expect(ctrl.getState().stageScore).toBe(150);
-    expect(ctrl.getState().runScore).toBe(400);
+    expect(ctrl.getState().runScore).toBe(525);
     expect(bombEvents).toBe(1);
 
     // 2) Bomb does NOT consume LINE_HUNTER moves and rescues from NO_VALID_MOVES

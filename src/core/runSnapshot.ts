@@ -224,6 +224,8 @@ export function parseRunSnapshotJson(rawJson: string): RunSnapshot {
     phase: r.phase,
     failReason: r.failReason as RunFailReason | null,
     lastObjectiveType: r.lastObjectiveType as ObjectiveType | null,
+    lastBossType: isObjectiveType(r.lastBossType) ? r.lastBossType : null,
+    lastStageIntensity: isStageIntensity(r.lastStageIntensity) ? r.lastStageIntensity : null,
     moveCount: nonNegOrZero(r.moveCount),
     lastStageBonus: typeof r.lastStageBonus === 'number' && Number.isFinite(r.lastStageBonus) ? r.lastStageBonus : 0,
     boardCells: Board.fromArray(r.boardCells as number[]).toArray(),

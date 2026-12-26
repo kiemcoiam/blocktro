@@ -6,10 +6,12 @@ import type {
 
 export {
   ALL_OBJECTIVE_TYPES,
+  BOSS_OBJECTIVE_TYPES,
   BOSS_STAGE_INTERVAL,
   OBJECTIVE_TITLES,
   STANDARD_OBJECTIVE_TYPES,
   createObjectiveConfig,
+  isBossObjectiveType,
   isObjectiveType,
   selectObjectiveType,
 } from './objectiveCatalog';
@@ -92,6 +94,7 @@ export function evaluateObjectiveMove(
   switch (config.type) {
     case 'SCORE_TARGET':
     case 'TIME_ATTACK':
+    case 'BOSS_SCORE':
       current = Math.min(config.target, input.stageScore);
       completed = completed || input.stageScore >= config.target;
       break;
@@ -107,6 +110,7 @@ export function evaluateObjectiveMove(
     }
     case 'LINE_HUNTER':
     case 'SURVIVAL_WAVE':
+    case 'BOSS_STORM':
       current = Math.min(config.target, linesClearedTotal);
       completed = completed || linesClearedTotal >= config.target;
       break;
@@ -157,7 +161,7 @@ export function evaluateObjectiveExternalProgress(
   let current = state.current;
   let completed = state.completed;
 
-  if (config.type === 'SCORE_TARGET' || config.type === 'TIME_ATTACK') {
+  if (config.type === 'SCORE_TARGET' || config.type === 'TIME_ATTACK' || config.type === 'BOSS_SCORE') {
     current = Math.min(config.target, input.stageScore);
     completed = completed || input.stageScore >= config.target;
   } else if (config.type === 'CORE_BREAKER') {
@@ -239,10 +243,13 @@ export function formatObjectiveSummary(state: ObjectiveProgressState): string {
       const axis = config.crossAxisTarget ?? Math.max(1, Math.floor(config.target / 2));
       return `${config.title}  R${Math.min(axis, state.rowsClearedCount)}/${axis} • C${Math.min(axis, state.colsClearedCount)}/${axis}`;
     }
-    case 'SURVIVAL_WAVE': {
+    case 'SURVIVAL_WAVE':
+    case 'BOSS_STORM': {
       const interval = config.hazardIntervalMoves ?? 3;
       const inMoves = Math.max(1, interval - state.hazardMoveCounter);
       return `${config.title}  ${current}/${config.target}L  •  DROP ${inMoves}`;
     }
+    case 'BOSS_SCORE':
+      return `${config.title}  ${current}/${config.target}  •  ${state.remainingMoves ?? 0} LEFT`;
   }
 }
