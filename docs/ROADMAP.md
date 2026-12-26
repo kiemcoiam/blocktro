@@ -102,14 +102,15 @@
   3. **Mở rộng từ 6 lên 10 loại mục tiêu xoay vòng không trùng**: Thêm `DOUBLE_TROUBLE` (Đòn Kép), `GOLD_RUSH` (Săn Gạch Vàng), `CROSS_BLITZ` (Chữ Thập Ngang + Dọc), `SURVIVAL_WAVE` (Áp Lực Sinh Tồn rơi gạch cản mỗi 2–3 lượt) + song ngữ `EN / VI` & Debug Cheat đủ 10 mục tiêu.
 - **Done khi**: Cả 10 mục tiêu & `NORMAL/HARD` hoạt động mượt 100% deterministic theo `seed`, lưu `BEST STAGE` bền vững, mọi file `.ts` ≤ 300 dòng, đầy đủ unit tests.
 
-### `M4.6` — Đại Tu Kho Thẻ Thưởng Cuối Màn (4 Thẻ Lưới 2×2: Relic, Màn Sau, Ngẫu Nhiên `?` & Đánh Đổi)
+### `M4.6` — Đại Tu Kho Thẻ Thưởng Cuối Màn (4 Thẻ Lưới 2×2: Relic, Màn Sau, Ngẫu Nhiên `?` & Đánh Đổi) + Màn Giới Thiệu Mục Tiêu Đầu Màn
 - **Nhánh**: `feat/m4-6-reward-cards-pacts`
-- **Mục tiêu**: Nâng màn chọn thưởng cuối mỗi màn từ **3 thẻ lên 4 thẻ (lưới 2×2 rõ nét trên màn dọc iPhone)** với 4 chủng loại thẻ chuẩn chất Balatro:
+- **Mục tiêu**: Nâng màn chọn thưởng cuối mỗi màn từ **3 thẻ lên 4 thẻ (lưới 2×2 rõ nét trên màn dọc iPhone)** với 4 chủng loại thẻ chuẩn chất Balatro, đồng thời tối ưu trải nghiệm đọc mục tiêu đầu mỗi màn:
   1. **Thẻ Nâng Cấp Vĩnh Viễn (Relic)**: 6 thẻ hiện có + bổ sung Relic mới (vd: Khiên Cứu Nguy, Nam Châm Mảnh Nhỏ).
   2. **Thẻ Bổ Trợ Màn Sau (Next-Stage Boost)**: Tác dụng tức thì cực mạnh cho màn kế tiếp (giảm chỉ tiêu màn sau, rải sẵn ô Vàng, tặng thêm Bom/Reroll).
   3. **Thẻ Ngẫu Nhiên (`?` Mystery)**: Bốc thưởng bất ngờ xác định theo `seed` (nâng +2 cấp, combo kỹ năng hoặc thẻ Hiếm).
   4. **Thẻ Xịn Phải Đánh Đổi (Pact / Cursed)**: Sức mạnh đột phá đi kèm cái giá rõ ràng (dòng `+ LỢI` / `- GIÁ` hiển thị trực quan trên thẻ).
-- **Done khi**: Lưới 4 thẻ 2×2 hiển thị sắc nét song ngữ `EN / VI` trên iPhone, cả 4 nhóm thẻ hoạt động chuẩn qua các màn, có unit test xác định.
+  5. **Xem rõ mục tiêu đầu màn trước khi vào chơi (Manual Stage Intro Ready)**: Màn giới thiệu đầu mỗi màn hiển thị đầy đủ **Số Màn / Boss / Độ khó + Mục tiêu chi tiết + Các hiệu ứng Màn Sau / Đánh Đổi đang áp dụng** và **KHÔNG tự tắt vội sau 1.35s** — giữ nguyên đồng hồ & bàn cờ ở trạng thái chờ cho tới khi người chơi bấm nút **`PLAY / BẮT ĐẦU`** (hoặc chạm / nhấn `Space`/`Enter`) mới chính thức vào màn chơi.
+- **Done khi**: Lưới 4 thẻ 2×2 và màn giới thiệu mục tiêu chờ bấm Bắt Đầu hiển thị sắc nét song ngữ `EN / VI` trên iPhone, cả 4 nhóm thẻ hoạt động chuẩn qua các màn, có unit test xác định.
 
 ---
 

@@ -43,6 +43,6 @@
 - Chưa có.
 
 ## Bước Tiếp Theo (Phiên Chat Kế Tiếp)
-- **Mục tiêu**: `M4.6 — Đại Tu Kho Thẻ Thưởng Cuối Màn (4 Thẻ Lưới 2×2: Relic, Bổ Trợ Màn Sau, Ngẫu Nhiên ? & Đánh Đổi Cursed)` (`docs/ROADMAP.md` Mục `M4.6`)
+- **Mục tiêu**: `M4.6 — Đại Tu Kho Thẻ Thưởng Cuối Màn (4 Thẻ Lưới 2×2: Relic, Bổ Trợ Màn Sau, Ngẫu Nhiên ? & Đánh Đổi Cursed) + Màn Xem Mục Tiêu Đầu Màn Chờ Bấm Bắt Đầu` (`docs/ROADMAP.md` Mục `M4.6`)
 - **Nhánh dự kiến**: `feat/m4-6-reward-cards-pacts` (tự động merge PR `M4.5` vào `main` trước nếu đang mở, rồi tách từ `main`)
 - **Sau M4.6**: `M5.1 — Tích Hợp Capacitor iOS, Taptic Haptics, App Icon & Splash Screen` -> `M5.2 — GitHub Actions macOS Build Pipeline & TestFlight Readiness`
