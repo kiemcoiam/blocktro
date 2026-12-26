@@ -1,13 +1,13 @@
 import type { EventBus, Unsubscribe } from '../shared/eventBus';
 import { BOARD_CELL_COUNT, BOARD_SIZE, type DomainEventMap } from '../shared/types';
 
-export const MAX_DRAG_TILT_RAD = 0.24; export const MAX_CELL_RIPPLE_RATIO = 0.26;
+export const MAX_DRAG_TILT_RAD = 0.1; export const MAX_CELL_RIPPLE_RATIO = 0.26;
 export const HITSTOP_TRIPLE_SECONDS = 0.036; export const HITSTOP_QUAD_SECONDS = 0.042;
 export const HITSTOP_ALL_CLEAR_SECONDS = 0.045; export const HITSTOP_BOMB_SECONDS = 0.04;
 export const HITSTOP_MAX_SECONDS = 0.045;
 
 const MAX_DT = 0.05; const SUBSTEP_LIMIT = 1 / 60;
-const TILT_STIFFNESS = 240; const TILT_DAMPING = 17; const TILT_VEL_GAIN = 0.00038; const VEL_SMOOTH_RATE = 28;
+const TILT_STIFFNESS = 210; const TILT_DAMPING = 26; const TILT_VEL_GAIN = 0.00016; const VEL_SMOOTH_RATE = 28;
 const CELL_SQUASH_STIFFNESS = 380; const CELL_SQUASH_DAMPING = 21;
 const CELL_RIPPLE_STIFFNESS = 300; const CELL_RIPPLE_DAMPING = 19;
 const BOARD_THUD_STIFFNESS = 340; const BOARD_THUD_DAMPING = 21;
@@ -58,7 +58,7 @@ export class DragPhysics {
       this.tiltRad += this.tiltVel * h;
     }
 
-    this.tiltRad = clamp(this.tiltRad, -MAX_DRAG_TILT_RAD * 1.35, MAX_DRAG_TILT_RAD * 1.35);
+    this.tiltRad = clamp(this.tiltRad, -MAX_DRAG_TILT_RAD * 1.15, MAX_DRAG_TILT_RAD * 1.15);
     if (Math.abs(targetTilt) < 0.0005 && Math.abs(this.tiltRad) < 0.0006 && Math.abs(this.tiltVel) < 0.002) {
       this.tiltRad = 0; this.tiltVel = 0;
     }

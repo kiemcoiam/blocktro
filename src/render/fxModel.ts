@@ -6,8 +6,8 @@ import {
 import { DEFAULT_THEME_ID, getThemeDefinition, type ThemeDefinition, type TileSwatch } from '../themes/themeRegistry';
 import type { PortraitLayout } from './layout';
 
-export const MAX_PARTICLES = 160; export const MAX_CELL_FLASHES = 64; export const MAX_POPUPS = 16;
-export const WHITE_CLEAR_FLASH_SECONDS = 0.05; export const SHAPE_SHARD = 0; export const SHAPE_SPARK = 1;
+export const MAX_PARTICLES = 220; export const MAX_CELL_FLASHES = 64; export const MAX_POPUPS = 16;
+export const WHITE_CLEAR_FLASH_SECONDS = 0.05; export const SHAPE_SHARD = 0; export const SHAPE_SPARK = 1; export const SHAPE_STREAK = 2;
 const PLACE_FLASH_SECONDS = 0.065; const POPUP_DURATION = 0.92; const POPUP_STAGGER_PX = 28; const SHAKE_DECAY_RATE = 11.5;
 
 export interface PopupSlot {
@@ -97,11 +97,11 @@ export class FxSimulation {
     for (let i = 0; i < payload.placedCells.length; i += 1) {
       const c = payload.placedCells[i]!; const idx = c.row * BOARD_SIZE + c.col;
       if (idx >= 0 && idx < BOARD_CELL_COUNT) { this.placedOverlay[idx] = payload.colorId; this.placedIndices[this.placedOverlayCount++] = idx; }
-      this.spawnCellFlash(c.row, c.col, swatch.light, PLACE_FLASH_SECONDS, 0.36);
+      this.spawnCellFlash(c.row, c.col, swatch.light, PLACE_FLASH_SECONDS, 0.42);
       const cx = this.cellCenterX(c.col); const cy = this.cellCenterY(c.row);
       for (let k = 0; k < 2; k += 1) {
-        const ang = this.nextUnit() * Math.PI * 2; const spd = 24 + this.nextUnit() * 52;
-        this.spawnParticle(cx, cy, Math.cos(ang) * spd, Math.sin(ang) * spd - 14, 90, 0.45 + this.nextUnit() * 0.35, 0.24 + this.nextUnit() * 0.14, swatch.light, SHAPE_SPARK);
+        const ang = this.nextUnit() * Math.PI * 2; const spd = 28 + this.nextUnit() * 58;
+        this.spawnParticle(cx, cy, Math.cos(ang) * spd, Math.sin(ang) * spd - 16, 95, 0.48 + this.nextUnit() * 0.36, 0.24 + this.nextUnit() * 0.14, swatch.light, k === 0 ? SHAPE_SPARK : SHAPE_STREAK);
       }
     }
     this.updateFocalFromCells(payload.placedCells);
@@ -110,27 +110,31 @@ export class FxSimulation {
 
   onLinesCleared(payload: DomainEventMap['LINES_CLEARED']): number {
     const cells = payload.clearedCells;
-    const perCell = cells.length <= 8 ? 5 : cells.length <= 16 ? 4 : 3;
+    const perCell = cells.length <= 8 ? 6 : cells.length <= 16 ? 5 : 4;
+    const speedBoost = payload.isAllClear ? 1.25 : payload.linesCleared >= 3 ? 1.14 : 1.0;
+    const flashAlpha = payload.isAllClear ? 0.86 : payload.linesCleared >= 3 ? 0.76 : payload.linesCleared === 2 ? 0.6 : 0.42;
     for (let i = 0; i < cells.length; i += 1) {
       const c = cells[i]!; const sw = this.resolveCellSwatch(c.row, c.col);
-      this.spawnCellFlash(c.row, c.col, 0xffffff, WHITE_CLEAR_FLASH_SECONDS, 0.96);
+      this.spawnCellFlash(c.row, c.col, 0xffffff, WHITE_CLEAR_FLASH_SECONDS, flashAlpha);
       const cx = this.cellCenterX(c.col); const cy = this.cellCenterY(c.row);
       for (let k = 0; k < perCell; k += 1) {
-        const ang = this.nextUnit() * Math.PI * 2; const spd = 70 + this.nextUnit() * 175;
-        const tint = k === 0 ? sw.light : k === perCell - 1 ? sw.core : sw.base;
-        this.spawnParticle(cx + (this.nextUnit() - 0.5) * this.cellSize * 0.5, cy + (this.nextUnit() - 0.5) * this.cellSize * 0.5, Math.cos(ang) * spd, Math.sin(ang) * spd - 55, 360, 0.72 + this.nextUnit() * 0.65, 0.42 + this.nextUnit() * 0.28, tint, k === 0 ? SHAPE_SPARK : SHAPE_SHARD);
+        const ang = this.nextUnit() * Math.PI * 2; const isStreak = k === 1;
+        const spd = (isStreak ? 135 + this.nextUnit() * 205 : 75 + this.nextUnit() * 180) * speedBoost;
+        const tint = k === 0 ? sw.light : k === 1 ? sw.core : k === perCell - 1 ? sw.light : sw.base;
+        const shape = k === 0 ? SHAPE_SPARK : isStreak ? SHAPE_STREAK : SHAPE_SHARD;
+        this.spawnParticle(cx + (this.nextUnit() - 0.5) * this.cellSize * 0.46, cy + (this.nextUnit() - 0.5) * this.cellSize * 0.46, Math.cos(ang) * spd, Math.sin(ang) * spd - (isStreak ? 32 : 58), isStreak ? 210 : 370, (isStreak ? 0.85 : 0.78) + this.nextUnit() * 0.65, (isStreak ? 0.34 : 0.44) + this.nextUnit() * 0.28, tint, shape);
       }
     }
     this.updateFocalFromCells(cells);
     const n = payload.linesCleared;
-    this.addShake(payload.isAllClear ? 11.5 : n >= 4 ? 10.0 : n === 3 ? 7.0 : n === 2 ? 4.5 : 2.5);
+    this.addShake(payload.isAllClear ? 11.5 : n >= 4 ? 10.0 : n === 3 ? 7.2 : n === 2 ? 4.6 : 2.6);
     if (payload.isAllClear) {
-      this.triggerBoardFlash(this.theme.ui.accentGold, 0.15, 0.45);
+      this.triggerBoardFlash(this.theme.ui.accentGold, 0.16, 0.48);
       this.spawnPopup(this.language === 'vi' ? 'DỌN SẠCH BÀN!' : 'ALL CLEAR!', this.lastFocalX, this.lastFocalY, this.theme.ui.accentGold, 1.28);
     } else if (n >= 2) {
       const label = n >= 4 ? (this.language === 'vi' ? `SIÊU NỔ x${n}!` : `MEGA x${n}!`) : n === 3 ? (this.language === 'vi' ? 'ĂN BA!' : 'TRIPLE!') : (this.language === 'vi' ? 'ĂN ĐÔI!' : 'DOUBLE!');
       const tone = n >= 3 ? this.theme.ui.accentSecondary : this.theme.ui.accentPrimary;
-      if (n >= 3) this.triggerBoardFlash(tone, 0.09, 0.24);
+      if (n >= 3) this.triggerBoardFlash(tone, 0.1, 0.26);
       this.spawnPopup(label, this.lastFocalX, this.lastFocalY, tone, n >= 4 ? 1.24 : n === 3 ? 1.14 : 1.02);
     }
     return payload.isAllClear ? 1.0 : n >= 4 ? 0.85 : n === 3 ? 0.55 : n === 2 ? 0.28 : 0;
@@ -140,9 +144,10 @@ export class FxSimulation {
     const c = payload.comboCount;
     const color = c >= 4 ? this.theme.ui.accentGold : c >= 3 ? this.theme.ui.accentSecondary : this.theme.ui.accentPrimary;
     this.spawnPopup(`COMBO x${c}!  +${payload.pointsAwarded}`, this.lastFocalX, this.lastFocalY, color, Math.min(1.42, 0.98 + c * 0.08));
-    for (let i = 0; i < 8; i += 1) {
-      const ang = (i / 8) * Math.PI * 2 + this.nextUnit() * 0.35; const spd = 85 + this.nextUnit() * 95;
-      this.spawnParticle(this.lastFocalX, this.lastFocalY, Math.cos(ang) * spd, Math.sin(ang) * spd - 35, 190, 0.6 + this.nextUnit() * 0.45, 0.45 + this.nextUnit() * 0.2, color, SHAPE_SPARK);
+    const rays = Math.min(16, 8 + c * 2);
+    for (let i = 0; i < rays; i += 1) {
+      const ang = (i / rays) * Math.PI * 2 + this.nextUnit() * 0.25; const spd = 110 + this.nextUnit() * 145;
+      this.spawnParticle(this.lastFocalX, this.lastFocalY, Math.cos(ang) * spd, Math.sin(ang) * spd - 35, 180, 0.68 + this.nextUnit() * 0.5, 0.4 + this.nextUnit() * 0.2, i % 2 === 0 ? color : 0xffffff, i % 2 === 0 ? SHAPE_STREAK : SHAPE_SPARK);
     }
     if (c >= 3) this.addShake(Math.min(8.5, 2.5 + c * 0.9));
     return c >= 5 ? 0.72 : c >= 3 ? 0.45 : c >= 2 ? 0.25 : 0;
@@ -150,13 +155,14 @@ export class FxSimulation {
 
   onCoreBroken(payload: DomainEventMap['CORE_BROKEN']): number {
     const label = payload.clearedCount > 1 ? (this.language === 'vi' ? `PHÁ LÕI x${payload.clearedCount}!` : `CORE x${payload.clearedCount}!`) : (this.language === 'vi' ? 'PHÁ LÕI!' : 'CORE SHATTERED!');
-    this.spawnPopup(label, this.lastFocalX, this.lastFocalY, this.theme.ui.accentGold, 1.12); this.addShake(3.5);
-    const burst = Math.min(18, payload.clearedCount * 9);
+    this.spawnPopup(label, this.lastFocalX, this.lastFocalY, this.theme.ui.accentGold, 1.12); this.addShake(4.2);
+    const burst = Math.min(24, payload.clearedCount * 12);
     for (let i = 0; i < burst; i += 1) {
-      const ang = this.nextUnit() * Math.PI * 2; const spd = 90 + this.nextUnit() * 140;
-      this.spawnParticle(this.lastFocalX, this.lastFocalY, Math.cos(ang) * spd, Math.sin(ang) * spd - 50, 260, 0.75 + this.nextUnit() * 0.5, 0.45 + this.nextUnit() * 0.25, i % 2 === 0 ? 0xfff7cf : this.theme.palette.core.base, SHAPE_SPARK);
+      const ang = this.nextUnit() * Math.PI * 2; const spd = 115 + this.nextUnit() * 175;
+      const shape = i % 3 === 0 ? SHAPE_STREAK : i % 3 === 1 ? SHAPE_SPARK : SHAPE_SHARD;
+      this.spawnParticle(this.lastFocalX, this.lastFocalY, Math.cos(ang) * spd, Math.sin(ang) * spd - 52, 260, 0.8 + this.nextUnit() * 0.55, 0.44 + this.nextUnit() * 0.24, i % 2 === 0 ? 0xfff7cf : this.theme.palette.core.base, shape);
     }
-    return 0.42;
+    return 0.46;
   }
 
   onBombDetonated(payload: DomainEventMap['BOMB_DETONATED']): number {
@@ -165,15 +171,18 @@ export class FxSimulation {
     this.lastFocalX = ox; this.lastFocalY = oy;
     for (let i = 0; i < payload.destroyedCells.length; i += 1) {
       const c = payload.destroyedCells[i]!; const sw = this.resolveCellSwatch(c.row, c.col);
-      this.spawnCellFlash(c.row, c.col, 0xffd1e6, WHITE_CLEAR_FLASH_SECONDS, 0.96);
+      this.spawnCellFlash(c.row, c.col, 0xffd1e6, WHITE_CLEAR_FLASH_SECONDS, 0.98);
       const cx = this.cellCenterX(c.col); const cy = this.cellCenterY(c.row);
       const baseAng = cx === ox && cy === oy ? this.nextUnit() * Math.PI * 2 : Math.atan2(cy - oy, cx - ox);
-      for (let k = 0; k < 6; k += 1) {
-        const ang = baseAng + (this.nextUnit() - 0.5) * 1.15; const spd = 115 + this.nextUnit() * 195;
-        this.spawnParticle(cx, cy, Math.cos(ang) * spd, Math.sin(ang) * spd - 45, 340, 0.8 + this.nextUnit() * 0.7, 0.45 + this.nextUnit() * 0.28, k < 2 ? 0xff3d8b : sw.base, k === 0 ? SHAPE_SPARK : SHAPE_SHARD);
+      for (let k = 0; k < 7; k += 1) {
+        const ang = baseAng + (this.nextUnit() - 0.5) * 1.05; const isStreak = k < 2;
+        const spd = (isStreak ? 185 : 120) + this.nextUnit() * 215;
+        const tint = k === 0 ? 0xffffff : k === 1 ? 0xff3d8b : k === 2 ? sw.light : sw.base;
+        const shape = isStreak ? SHAPE_STREAK : k === 2 ? SHAPE_SPARK : SHAPE_SHARD;
+        this.spawnParticle(cx, cy, Math.cos(ang) * spd, Math.sin(ang) * spd - 45, isStreak ? 200 : 350, 0.85 + this.nextUnit() * 0.72, 0.42 + this.nextUnit() * 0.28, tint, shape);
       }
     }
-    this.triggerBoardFlash(this.theme.ui.accentSecondary, 0.12, 0.36); this.addShake(9.5);
+    this.triggerBoardFlash(this.theme.ui.accentSecondary, 0.13, 0.4); this.addShake(10.0);
     const base = this.language === 'vi' ? 'BOM 3×3!' : 'NOVA BLAST!';
     this.spawnPopup(payload.bonusPoints > 0 ? `${base}  +${payload.bonusPoints}` : base, ox, oy, this.theme.ui.accentSecondary, 1.24);
     return 0.88;
@@ -184,10 +193,11 @@ export class FxSimulation {
     this.triggerBoardFlash(this.theme.ui.accentGold, 0.16, 0.34); this.addShake(5.5);
     this.spawnPopup(this.language === 'vi' ? `QUA MÀN!  +${payload.stageBonus}` : `STAGE CLEAR!  +${payload.stageBonus}`, cx, cy, this.theme.ui.accentGold, 1.32);
     const { accentGold, accentPrimary, accentSecondary } = this.theme.ui;
-    for (let i = 0; i < 36; i += 1) {
-      const ang = -Math.PI * 0.85 + this.nextUnit() * Math.PI * 0.7; const spd = 120 + this.nextUnit() * 210;
+    for (let i = 0; i < 42; i += 1) {
+      const ang = -Math.PI * 0.85 + this.nextUnit() * Math.PI * 0.7; const spd = 130 + this.nextUnit() * 225;
       const tint = i % 3 === 0 ? accentGold : i % 3 === 1 ? accentPrimary : accentSecondary;
-      this.spawnParticle(cx + (this.nextUnit() - 0.5) * this.boardSize * 0.55, cy, Math.cos(ang) * spd, Math.sin(ang) * spd - 65, 290, 0.75 + this.nextUnit() * 0.65, 0.62 + this.nextUnit() * 0.38, tint, i % 2 === 0 ? SHAPE_SPARK : SHAPE_SHARD);
+      const shape = i % 3 === 0 ? SHAPE_STREAK : i % 3 === 1 ? SHAPE_SPARK : SHAPE_SHARD;
+      this.spawnParticle(cx + (this.nextUnit() - 0.5) * this.boardSize * 0.55, cy, Math.cos(ang) * spd, Math.sin(ang) * spd - 65, 285, 0.78 + this.nextUnit() * 0.65, 0.62 + this.nextUnit() * 0.38, tint, shape);
     }
     return 0.78;
   }
@@ -218,14 +228,10 @@ export class FxSimulation {
       else { const r = this.boardFlash.life / this.boardFlash.maxLife; this.boardFlash.alpha = this.boardFlash.peakAlpha * r * r; }
     }
     for (let i = 0; i < MAX_POPUPS; i += 1) {
-      const s = this.popups[i]!;
-      if (!s.active) continue;
-      s.life -= dt;
-      if (s.life <= 0) { s.active = false; s.alpha = 0; continue; }
-      const t = 1 - s.life / s.maxLife;
-      s.y += s.vy * dt; s.vy *= Math.exp(-2.4 * dt);
-      s.scale = s.baseScale * computePopupSpringScale(t);
-      s.alpha = t > 0.65 ? Math.max(0, 1 - (t - 0.65) / 0.35) : 1; popCount += 1;
+      const s = this.popups[i]!; if (!s.active) continue;
+      s.life -= dt; if (s.life <= 0) { s.active = false; s.alpha = 0; continue; }
+      const t = 1 - s.life / s.maxLife; s.y += s.vy * dt; s.vy *= Math.exp(-2.4 * dt);
+      s.scale = s.baseScale * computePopupSpringScale(t); s.alpha = t > 0.65 ? Math.max(0, 1 - (t - 0.65) / 0.35) : 1; popCount += 1;
     }
     this.activePopupCount = popCount;
     if (this.shakeAmp > 0) {
@@ -262,7 +268,7 @@ export class FxSimulation {
     if (this.pActive[idx] === 0) this.activeParticleCount += 1;
     this.pActive[idx] = 1; this.pShape[idx] = shape; this.pX[idx] = x; this.pY[idx] = y;
     this.pVx[idx] = vx; this.pVy[idx] = vy; this.pGravity[idx] = gravity; this.pScale[idx] = scale;
-    this.pRot[idx] = this.nextUnit() * Math.PI * 2; this.pVrot[idx] = (this.nextUnit() - 0.5) * 12;
+    this.pRot[idx] = this.nextUnit() * Math.PI * 2; this.pVrot[idx] = (this.nextUnit() - 0.5) * 14;
     this.pLife[idx] = life; this.pMaxLife[idx] = life; this.pColor[idx] = color;
   }
 
