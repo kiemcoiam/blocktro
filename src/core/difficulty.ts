@@ -19,6 +19,11 @@ export const ALL_DIFFICULTY_MODES: readonly DifficultyMode[] = Object.freeze(['N
 export const DEFAULT_STAGE_INTENSITY: StageIntensity = 'STANDARD';
 export const ALL_STAGE_INTENSITIES: readonly StageIntensity[] = Object.freeze(['CHILL', 'STANDARD', 'SPICY']);
 export const BOSS_STAGE_INTERVAL = 3;
+export const BOSS_STAGE_BONUS_MULTIPLIER = 1.5;
+
+export function getBossClearBonusMultiplier(isBoss: boolean): number {
+  return isBoss ? BOSS_STAGE_BONUS_MULTIPLIER : 1;
+}
 
 export interface StageIntensityProfile {
   readonly intensity: StageIntensity;
@@ -57,68 +62,43 @@ export interface DifficultyProfile {
 }
 
 export const DIFFICULTY_PROFILES: Readonly<Record<DifficultyMode, DifficultyProfile>> = Object.freeze({
-  NORMAL: Object.freeze({
-    mode: 'NORMAL',
-    scoreMultiplier: 1.0,
-    timeDeltaSeconds: 0,
-    moveDelta: 0,
-    obstacleStartStage: 4,
-    stageBonusMultiplier: 1.0,
-    spawnerTensionShift: 0,
-  }),
-  HARD: Object.freeze({
-    mode: 'HARD',
-    scoreMultiplier: 1.25,
-    timeDeltaSeconds: -8,
-    moveDelta: -2,
-    obstacleStartStage: 2,
-    stageBonusMultiplier: 1.5,
-    spawnerTensionShift: 0.08,
-  }),
+  NORMAL: Object.freeze({ mode: 'NORMAL', scoreMultiplier: 1.0, timeDeltaSeconds: 0, moveDelta: 0, obstacleStartStage: 4, stageBonusMultiplier: 1.0, spawnerTensionShift: 0 }),
+  HARD: Object.freeze({ mode: 'HARD', scoreMultiplier: 1.25, timeDeltaSeconds: -8, moveDelta: -2, obstacleStartStage: 2, stageBonusMultiplier: 1.5, spawnerTensionShift: 0.08 }),
 });
 
-export function isDifficultyMode(value: unknown): value is DifficultyMode {
-  return value === 'NORMAL' || value === 'HARD';
-}
+export const isDifficultyMode = (value: unknown): value is DifficultyMode => value === 'NORMAL' || value === 'HARD';
+export const isStageIntensity = (value: unknown): value is StageIntensity => value === 'CHILL' || value === 'STANDARD' || value === 'SPICY';
+export const getStageIntensityProfile = (intensity: StageIntensity): StageIntensityProfile => STAGE_INTENSITY_PROFILES[intensity];
+export const getStageIntensityBonusMultiplier = (intensity: StageIntensity): number => STAGE_INTENSITY_PROFILES[intensity].stageBonusMultiplier;
+export const getDifficultyProfile = (mode: DifficultyMode): DifficultyProfile => DIFFICULTY_PROFILES[mode];
+export const isBossStage = (stageNumber: number): boolean => Number.isInteger(stageNumber) && stageNumber >= BOSS_STAGE_INTERVAL && stageNumber % BOSS_STAGE_INTERVAL === 0;
+export const getStageClearBonusMultiplier = (mode: DifficultyMode): number => DIFFICULTY_PROFILES[mode].stageBonusMultiplier;
 
-export function isStageIntensity(value: unknown): value is StageIntensity {
-  return value === 'CHILL' || value === 'STANDARD' || value === 'SPICY';
-}
-
-export function getStageIntensityProfile(intensity: StageIntensity): StageIntensityProfile {
-  return STAGE_INTENSITY_PROFILES[intensity];
-}
-
-export function getStageIntensityBonusMultiplier(intensity: StageIntensity): number {
-  return STAGE_INTENSITY_PROFILES[intensity].stageBonusMultiplier;
-}
-
-/**
- * Deterministically rolls a varied per-stage intensity tier instead of monotonic difficulty walls.
- * Stage 1 is always CHILL, Stage 2 leans gentle, and Stage 3+ oscillates randomly by seed.
- */
-export function rollStageIntensity(stageNumber: number, difficulty: DifficultyMode, rng: Rng): StageIntensity {
+/** Wave-paced intensity across 3-stage cycles (Post-Boss breather -> Mid-cycle ramp -> Boss climax). */
+export function rollStageIntensity(
+  stageNumber: number,
+  difficulty: DifficultyMode,
+  rng: Rng,
+  previousIntensity: StageIntensity | null = null,
+): StageIntensity {
   const safeStage = Math.max(1, Math.floor(stageNumber));
   if (safeStage === 1) return 'CHILL';
   const r = rng.next();
   if (safeStage === 2) {
-    if (difficulty === 'HARD') return r < 0.3 ? 'CHILL' : r < 0.85 ? 'STANDARD' : 'SPICY';
-    return r < 0.65 ? 'CHILL' : 'STANDARD';
+    return difficulty === 'HARD' ? (r < 0.3 ? 'CHILL' : r < 0.85 ? 'STANDARD' : 'SPICY') : (r < 0.65 ? 'CHILL' : 'STANDARD');
   }
-  if (difficulty === 'HARD') return r < 0.15 ? 'CHILL' : r < 0.6 ? 'STANDARD' : 'SPICY';
-  return r < 0.3 ? 'CHILL' : r < 0.75 ? 'STANDARD' : 'SPICY';
-}
-
-export function getDifficultyProfile(mode: DifficultyMode): DifficultyProfile {
-  return DIFFICULTY_PROFILES[mode];
-}
-
-export function isBossStage(stageNumber: number): boolean {
-  return Number.isInteger(stageNumber) && stageNumber >= BOSS_STAGE_INTERVAL && stageNumber % BOSS_STAGE_INTERVAL === 0;
-}
-
-export function getStageClearBonusMultiplier(mode: DifficultyMode): number {
-  return DIFFICULTY_PROFILES[mode].stageBonusMultiplier;
+  const cyclePos = safeStage % BOSS_STAGE_INTERVAL;
+  let rolled: StageIntensity;
+  if (cyclePos === 0) {
+    rolled = difficulty === 'HARD' || safeStage >= 9 ? 'SPICY' : r < 0.45 ? 'STANDARD' : 'SPICY';
+  } else if (cyclePos === 1) {
+    rolled = difficulty === 'HARD' ? (r < 0.35 ? 'CHILL' : r < 0.9 ? 'STANDARD' : 'SPICY') : (r < 0.6 ? 'CHILL' : 'STANDARD');
+  } else {
+    rolled = difficulty === 'HARD' ? (r < 0.4 ? 'STANDARD' : 'SPICY') : (r < 0.15 ? 'CHILL' : r < 0.6 ? 'STANDARD' : 'SPICY');
+  }
+  if (safeStage >= 4 && previousIntensity === 'CHILL' && rolled === 'CHILL') rolled = 'STANDARD';
+  else if (difficulty === 'NORMAL' && cyclePos !== 0 && previousIntensity === 'SPICY' && rolled === 'SPICY') rolled = 'STANDARD';
+  return rolled;
 }
 
 /**
@@ -134,18 +114,18 @@ export function getStageSpawnerConfig(
   const safeStage = Math.max(1, Math.floor(stageNumber));
   const profile = DIFFICULTY_PROFILES[difficulty];
   const intProfile = STAGE_INTENSITY_PROFILES[intensity];
-  const gentleShift = safeStage === 1 ? 0 : Math.min(0.05, (safeStage - 1) * 0.012);
+  const gentleShift = safeStage === 1 ? 0 : Math.min(0.11, (safeStage - 1) * 0.011);
   const shift = Math.max(0, profile.spawnerTensionShift + (safeStage === 1 ? 0 : intProfile.spawnerShift) + gentleShift);
 
   return {
-    earlyOccupancyMax: Math.max(0.28, Number((DEFAULT_SPAWNER_CONFIG.earlyOccupancyMax - shift).toFixed(3))),
-    midOccupancyMax: Math.max(0.56, Number((DEFAULT_SPAWNER_CONFIG.midOccupancyMax - shift).toFixed(3))),
-    highPressureOccupancyMax: Math.max(0.68, Number((DEFAULT_SPAWNER_CONFIG.highPressureOccupancyMax - shift).toFixed(3))),
+    earlyOccupancyMax: Math.max(0.24, Number((DEFAULT_SPAWNER_CONFIG.earlyOccupancyMax - shift).toFixed(3))),
+    midOccupancyMax: Math.max(0.5, Number((DEFAULT_SPAWNER_CONFIG.midOccupancyMax - shift).toFixed(3))),
+    highPressureOccupancyMax: Math.max(0.64, Number((DEFAULT_SPAWNER_CONFIG.highPressureOccupancyMax - shift).toFixed(3))),
     heavyPieceCellThreshold: DEFAULT_SPAWNER_CONFIG.heavyPieceCellThreshold,
     maxHeavyEarly: difficulty === 'HARD' && intensity === 'SPICY' ? 3 : DEFAULT_SPAWNER_CONFIG.maxHeavyEarly,
     maxHeavyMid: intensity === 'SPICY' || (difficulty === 'HARD' && safeStage >= 3) ? 2 : DEFAULT_SPAWNER_CONFIG.maxHeavyMid,
     lineClearAssistMultiplier: Math.max(
-      1.2,
+      1.15,
       Number((DEFAULT_SPAWNER_CONFIG.lineClearAssistMultiplier - shift * 2.1 - (difficulty === 'HARD' ? 0.12 : 0)).toFixed(3)),
     ),
     duplicateDefPenalty: DEFAULT_SPAWNER_CONFIG.duplicateDefPenalty,
@@ -164,14 +144,14 @@ export function getInitialObstacleCount(
   if (safeStage === 1) return 0;
   if (safeStage === 2 && difficulty === 'NORMAL') return 0;
   const intProfile = STAGE_INTENSITY_PROFILES[intensity];
-  let count = intProfile.obstacleBase + (difficulty === 'HARD' ? 2 : 0);
-  if (safeStage >= 4 && intensity !== 'CHILL') count += 1;
+  const depthBonus = intensity === 'CHILL' ? 0 : Math.min(3, Math.floor(safeStage / 4));
+  let count = intProfile.obstacleBase + (difficulty === 'HARD' ? 2 : 0) + depthBonus;
   if (objectiveType === 'CORE_BREAKER') {
     count = Math.min(count, difficulty === 'HARD' ? 6 : 4);
-  } else if (objectiveType === 'GOLD_RUSH' || objectiveType === 'SURVIVAL_WAVE') {
+  } else if (objectiveType === 'GOLD_RUSH' || objectiveType === 'SURVIVAL_WAVE' || objectiveType === 'BOSS_STORM') {
     count = Math.min(count, difficulty === 'HARD' ? 4 : 3);
   }
-  return Math.min(intProfile.obstacleMax + (difficulty === 'HARD' ? 2 : 0), count);
+  return Math.min(intProfile.obstacleMax + (difficulty === 'HARD' ? 3 : 2), count);
 }
 
 function computeLineCounts(board: Board): { readonly rowCounts: Uint8Array; readonly colCounts: Uint8Array } {

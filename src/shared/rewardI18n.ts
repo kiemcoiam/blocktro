@@ -164,6 +164,8 @@ export const OBJECTIVE_RULES_I18N: Readonly<Record<Language, Readonly<Record<Obj
     GOLD_RUSH: 'Clear the seeded Gold ★ tiles before moves run out.',
     CROSS_BLITZ: 'Clear both horizontal rows AND vertical columns equally.',
     SURVIVAL_WAVE: 'Hazard bricks drop periodically — clear enough lines to escape.',
+    BOSS_SCORE: 'BOSS: Break a massive score wall within limited moves (×1.5 bonus).',
+    BOSS_STORM: 'BOSS: Heavy brick storm drops every 2 moves — clear lines to win (×1.5 bonus).',
   }),
   vi: Object.freeze({
     SCORE_TARGET: 'Xếp gạch và ăn hàng/cột để ghi đủ điểm mục tiêu của màn.',
@@ -171,11 +173,13 @@ export const OBJECTIVE_RULES_I18N: Readonly<Record<Language, Readonly<Record<Obj
     COMBO_STREAK: 'Ăn hàng liên tục để tăng bậc Combo (được phép nghỉ tối đa 1 lượt giữa chừng).',
     BIG_BLAST: 'Chỉ trong 1 lần đặt: ghi đủ điểm mục tiêu HOẶC xóa liền nhiều hàng cùng lúc!',
     LINE_HUNTER: 'Xóa đủ số hàng/cột yêu cầu trước khi dùng hết lượt đặt gạch.',
-    CORE_BREAKER: 'MÀN BOSS: Xóa hàng đi qua hoặc thả Bom 3×3 để phá hết mọi ô LÕI phát sáng.',
+    CORE_BREAKER: 'MÀN BOSS: Xóa hàng đi qua hoặc thả Bom 3×3 để phá hết mọi ô LÕI phát sáng (×1.5 thưởng).',
     DOUBLE_TROUBLE: 'Trong 1 lần đặt, xóa cùng lúc từ 2 hàng/cột trở lên đủ số lần yêu cầu.',
     GOLD_RUSH: 'Ăn hàng đi qua hoặc dùng Bom để xóa đủ số ô Vàng ★ trước khi hết lượt.',
     CROSS_BLITZ: 'Xóa đủ cả số hàng ngang lẫn số cột dọc yêu cầu (không cần xóa cùng 1 lượt).',
     SURVIVAL_WAVE: 'Cứ vài lượt sẽ có gạch cản rơi xuống — xóa đủ số hàng để vượt màn!',
+    BOSS_SCORE: 'MÀN BOSS: Vượt mốc điểm lớn trong số lượt giới hạn — thử thách sức mạnh Combo (×1.5 thưởng).',
+    BOSS_STORM: 'MÀN BOSS: Bão gạch cản rơi dày mỗi 2 lượt — xóa đủ hàng để hạ Boss (×1.5 thưởng).',
   }),
 });
 

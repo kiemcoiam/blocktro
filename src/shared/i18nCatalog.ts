@@ -64,7 +64,7 @@ export const UI_STRINGS: Readonly<Record<Language, UiStrings>> = Object.freeze({
     hudAudioOn: 'VOL', hudAudioMuted: 'MUTE',
     hintDrag: 'DRAG PIECES TO GRID', hintDebug: 'DEBUG [D] / 5×STAGE',
     hintChooseRelic: 'CHOOSE 1 RELIC TO ADVANCE', hintTapBomb: 'TAP BOARD 3×3',
-    hintUseRescue: 'USE REROLL / BOMB!', hintTrayRerolled: 'TRAY REROLLED!',
+    hintUseRescue: 'DEADLOCK! USE REROLL / BOMB!', hintTrayRerolled: 'TRAY REROLLED!',
     hintEmptyBombZone: 'EMPTY 3×3 ZONE', hintHazardDrop: 'HAZARD DROP!', hintShieldSaved: 'AEGIS SHIELD SAVED YOU!',
   }),
   vi: Object.freeze({
@@ -89,7 +89,7 @@ export const UI_STRINGS: Readonly<Record<Language, UiStrings>> = Object.freeze({
     hudAudioOn: 'LOA', hudAudioMuted: 'TẮT',
     hintDrag: 'KÉO GẠCH VÀO LƯỚI', hintDebug: 'DEBUG [D] / 5×MÀN',
     hintChooseRelic: 'CHỌN 1 THẺ ĐỂ QUA MÀN', hintTapBomb: 'CHẠM LƯỚI NỔ 3×3',
-    hintUseRescue: 'DÙNG ĐỔI KHAY / BOM!', hintTrayRerolled: 'ĐÃ ĐỔI KHAY MỚI!',
+    hintUseRescue: 'BÍ ĐƯỜNG! DÙNG ĐỔI KHAY / BOM!', hintTrayRerolled: 'ĐÃ ĐỔI KHAY MỚI!',
     hintEmptyBombZone: 'VÙNG 3×3 TRỐNG', hintHazardDrop: 'GẠCH CẢN RƠI!', hintShieldSaved: 'KHIÊN CỨU NGUY ĐÃ KÍCH HOẠT!',
   }),
 });
@@ -106,11 +106,11 @@ export const STAGE_INTENSITY_LABELS_I18N: Readonly<Record<Language, Readonly<Rec
 
 export const DIFFICULTY_HINTS_I18N: Readonly<Record<Language, Readonly<Record<DifficultyMode, string>>>> = Object.freeze({
   en: Object.freeze({
-    NORMAL: 'BALANCED RAMP  •  BOSS EVERY 3 STAGES',
+    NORMAL: 'WAVE PACING  •  3 ROTATING BOSSES',
     HARD: '+25% GOALS • EARLY OBSTACLES • ×1.5 STAGE BONUS',
   }),
   vi: Object.freeze({
-    NORMAL: 'TĂNG ĐỘ KHÓ ĐỀU  •  BOSS MỖI 3 MÀN',
+    NORMAL: 'ĐỘ KHÓ LƯỢN SÓNG  •  XOAY 3 LOẠI BOSS',
     HARD: '+25% CHỈ TIÊU • GẠCH CẢN SỚM • ×1.5 THƯỞNG MÀN',
   }),
 });
@@ -120,13 +120,13 @@ export const OBJECTIVE_TITLES_I18N: Readonly<Record<Language, Readonly<Record<Ob
     SCORE_TARGET: 'SCORE RUSH', TIME_ATTACK: 'BEAT THE CLOCK', COMBO_STREAK: 'COMBO FEVER',
     BIG_BLAST: 'ONE BIG SHOT', LINE_HUNTER: 'LINE HUNTER', CORE_BREAKER: 'CORE BREAKER',
     DOUBLE_TROUBLE: 'DOUBLE TROUBLE', GOLD_RUSH: 'GOLD RUSH', CROSS_BLITZ: 'CROSS BLITZ',
-    SURVIVAL_WAVE: 'SURVIVAL WAVE',
+    SURVIVAL_WAVE: 'SURVIVAL WAVE', BOSS_SCORE: 'SCORE WALL', BOSS_STORM: 'BRICK STORM',
   }),
   vi: Object.freeze({
     SCORE_TARGET: 'ĐẠT ĐIỂM', TIME_ATTACK: 'ĐUA GIỜ', COMBO_STREAK: 'CHUỖI COMBO',
     BIG_BLAST: 'CÚ NỔ LỚN', LINE_HUNTER: 'XÓA HÀNG NHANH', CORE_BREAKER: 'PHÁ Ô LÕI',
     DOUBLE_TROUBLE: 'ĂN ĐÔI LIÊN HOÀN', GOLD_RUSH: 'XÓA Ô VÀNG', CROSS_BLITZ: 'NGANG & DỌC',
-    SURVIVAL_WAVE: 'VƯỢT GẠCH RƠI',
+    SURVIVAL_WAVE: 'VƯỢT GẠCH RƠI', BOSS_SCORE: 'BỨC TƯỜNG ĐIỂM', BOSS_STORM: 'BÃO GẠCH RƠI',
   }),
 });
 

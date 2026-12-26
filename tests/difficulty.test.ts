@@ -1,21 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { Board } from '../src/core/board';
 import {
+  BOSS_STAGE_BONUS_MULTIPLIER,
   BOSS_STAGE_INTERVAL,
+  getBossClearBonusMultiplier,
   getInitialObstacleCount,
   getStageClearBonusMultiplier,
   getStageSpawnerConfig,
   isBossStage,
+  rollStageIntensity,
   spawnHazardDropTiles,
   spawnStageObstacles,
 } from '../src/core/difficulty';
 import {
   ALL_OBJECTIVE_TYPES,
+  BOSS_OBJECTIVE_TYPES,
   applyObjectiveTimeWarpBonus,
   createObjectiveConfig,
   createObjectiveState,
   evaluateObjectiveMove,
   getObjectiveFailReason,
+  isBossObjectiveType,
+  selectObjectiveType,
 } from '../src/core/objectives';
 import { createRng } from '../src/core/rng';
 import { RunController } from '../src/core/runController';
@@ -38,18 +44,45 @@ function setBoardAndTray(ctrl: RunController, rows: readonly string[], defIds: r
   ctrl.importSnapshot({ ...snap, boardCells: cells, tray });
 }
 
-describe('M4.5 — Difficulty Scaling (NORMAL / HARD), Obstacles & 10 Objectives', () => {
-  it('enforces Boss Stage every 3 stages, steeper Stage 3+ ramp, HARD multipliers & tighter spawner', () => {
-    expect(ALL_OBJECTIVE_TYPES).toHaveLength(10);
+describe('M4.5 + Gameplay Wave — Difficulty Scaling (NORMAL / HARD), Wave Pacing & 12 Objectives (3 Bosses)', () => {
+  it('enforces rotating 3 Boss types every 3 stages, uncapped Stage 6+ growth, HARD multipliers & tighter spawner', () => {
+    expect(ALL_OBJECTIVE_TYPES).toHaveLength(12);
+    expect(BOSS_OBJECTIVE_TYPES).toEqual(['CORE_BREAKER', 'BOSS_SCORE', 'BOSS_STORM']);
     expect(BOSS_STAGE_INTERVAL).toBe(3);
+    expect(BOSS_STAGE_BONUS_MULTIPLIER).toBe(1.5);
+    expect(getBossClearBonusMultiplier(true)).toBe(1.5);
+    expect(getBossClearBonusMultiplier(false)).toBe(1);
     expect(isBossStage(3)).toBe(true);
     expect(isBossStage(6)).toBe(true);
     expect(isBossStage(4)).toBe(false);
 
-    // HARD raises score targets, trims timer/moves, increases stage bonus, and starts obstacles earlier
+    // Uncapped Stage 6+ continuous growth: Stage 10 > Stage 5 and Stage 15 > Stage 10
     const scoreN5 = createObjectiveConfig('SCORE_TARGET', 5, undefined, 'NORMAL');
+    const scoreN10 = createObjectiveConfig('SCORE_TARGET', 10, undefined, 'NORMAL');
+    const scoreN15 = createObjectiveConfig('SCORE_TARGET', 15, undefined, 'NORMAL');
+    expect(scoreN10.target).toBeGreaterThan(scoreN5.target);
+    expect(scoreN15.target).toBeGreaterThan(scoreN10.target);
+
+    // HARD raises score targets, trims timer/moves, increases stage bonus, and starts obstacles earlier
     const scoreH5 = createObjectiveConfig('SCORE_TARGET', 5, undefined, 'HARD');
     expect(scoreH5.target).toBeGreaterThan(scoreN5.target);
+
+    // Seeded ±10% target jitter stays deterministic and within bounds
+    const jA = createObjectiveConfig('SCORE_TARGET', 6, undefined, 'NORMAL', 'STANDARD', createRng(77));
+    const jB = createObjectiveConfig('SCORE_TARGET', 6, undefined, 'NORMAL', 'STANDARD', createRng(77));
+    expect(jA.target).toBe(jB.target);
+
+    // 3-stage wave pacing: Boss never CHILL, no back-to-back CHILL on Stage 4+, no back-to-back SPICY on NORMAL non-Boss
+    const waveRng = createRng(2026);
+    let prevInt = rollStageIntensity(1, 'NORMAL', waveRng, null);
+    expect(prevInt).toBe('CHILL');
+    for (let s = 2; s <= 30; s += 1) {
+      const next = rollStageIntensity(s, 'NORMAL', waveRng, prevInt);
+      if (s % BOSS_STAGE_INTERVAL === 0) expect(next).not.toBe('CHILL');
+      if (s >= 4 && prevInt === 'CHILL') expect(next).not.toBe('CHILL');
+      if (s % BOSS_STAGE_INTERVAL !== 0 && prevInt === 'SPICY') expect(next).not.toBe('SPICY');
+      prevInt = next;
+    }
 
     const timeN3 = createObjectiveConfig('TIME_ATTACK', 3, undefined, 'NORMAL');
     const timeH3 = createObjectiveConfig('TIME_ATTACK', 3, undefined, 'HARD');
@@ -225,5 +258,44 @@ describe('M4.5 — Difficulty Scaling (NORMAL / HARD), Obstacles & 10 Objectives
     expect(over.difficulty).toBe('HARD');
     expect(over.difficultyLabel).toBe('KHÓ');
     expect(over.isNewBestStage).toBe(true);
+  });
+
+  it('rotates BOSS_SCORE, BOSS_STORM & CORE_BREAKER without repeating back-to-back and enforces Boss rules + ×1.5 bonus', () => {
+    const rng = createRng(909);
+    let lastBoss: (typeof BOSS_OBJECTIVE_TYPES)[number] | null = null;
+    const seenBosses = new Set<string>();
+    for (let s = 3; s <= 30; s += 3) {
+      const picked = selectObjectiveType(s, 'SCORE_TARGET', rng, undefined, lastBoss);
+      expect(isBossObjectiveType(picked)).toBe(true);
+      expect(picked).not.toBe(lastBoss);
+      seenBosses.add(picked);
+      lastBoss = picked;
+    }
+    expect(seenBosses.size).toBe(3);
+
+    // BOSS_SCORE: high score wall with moveLimit, wins on score and fails on OUT_OF_MOVES
+    const bsCfg = createObjectiveConfig('BOSS_SCORE', 3, undefined, 'NORMAL', 'STANDARD');
+    const normalScoreCfg = createObjectiveConfig('SCORE_TARGET', 3, undefined, 'NORMAL', 'STANDARD');
+    expect(bsCfg.target).toBeGreaterThan(normalScoreCfg.target);
+    expect(bsCfg.moveLimit).toBeGreaterThanOrEqual(12);
+    let bsState = createObjectiveState(bsCfg);
+    for (let m = 0; m < bsCfg.moveLimit!; m += 1) {
+      bsState = evaluateObjectiveMove(bsState, {
+        stageScore: 100, moveScore: 10, linesCleared: 0, comboCount: 0, maxComboInStage: 0, clearedCoreCount: 0, remainingCoreCount: 0,
+      });
+    }
+    expect(getObjectiveFailReason(bsState, true)).toBe('OUT_OF_MOVES');
+
+    // BOSS_STORM: drops 2+ hazards every 2 moves and grants ×1.5 Boss stage bonus
+    const bus = createDomainEventBus();
+    const stormDrops: number[] = [];
+    bus.on('HAZARD_TILES_SPAWNED', (p) => stormDrops.push(p.cells.length));
+    const stormCtrl = new RunController({ seed: 303, forcedObjective: 'BOSS_STORM', difficulty: 'NORMAL', eventBus: bus });
+    setBoardAndTray(stormCtrl, Array.from({ length: 8 }, () => '........'), ['DOT_1', 'DOT_1', 'DOT_1']);
+    stormCtrl.placePiece(0, 0, 0);
+    stormCtrl.placePiece(1, 0, 1);
+    expect(stormDrops).toEqual([2]);
+    expect(stormCtrl.debugWinStage()).toBe(true);
+    expect(stormCtrl.getState().lastStageBonus).toBe(375); // 250 * 1.5 Boss bonus on Stage 1 CHILL
   });
 });

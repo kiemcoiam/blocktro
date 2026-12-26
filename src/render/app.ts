@@ -97,13 +97,12 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     for (let i = 0; i < TRAY_SIZE; i += 1) { const p = runController.getTraySlot(i); if (p) trayView.setSlotPlayable(i, playable && board.canFitPiece(getPieceById(p.defId))); }
   };
   const syncHud = (hintOverride?: string, hintColor?: number, deferScoreRoll = false): void => {
-    const state = runController.getState(); const settings = storage.getSettings();
-    synthEngine.setDucked(screen !== 'PLAYING'); skillBarView.sync(state.buffs, state.phase, bombController.isArmed());
+    const state = runController.getState(); const settings = storage.getSettings(); synthEngine.setDucked(screen !== 'PLAYING');
     const model = buildHudViewModel({
       state, bestScore: storage.getBestScore(state.difficulty), bestBeforeRun, bombArmed: bombController.isArmed(),
       audioMuted: settings.sfxMuted && settings.bgmMuted, debugEnabled: DEBUG_ENABLED, language: activeLang, hintOverride, hintToneOverride: colorToTone(hintColor),
     });
-    hudView.sync(model, skillBarView.hasAnyBadge(), deferScoreRoll);
+    skillBarView.sync(state.buffs, state.phase, bombController.isArmed(), model.needsRescue); hudView.sync(model, skillBarView.hasAnyBadge(), deferScoreRoll);
     const showHint = bombController.isArmed() || model.needsRescue || Boolean(hintOverride) || (skillBarView.hasAnyBadge() && !skillBarView.hasAnySkillButton());
     skillBarView.syncHint(model.hintText, hintColor ?? hudToneToColor(model.hintTone, activeTheme.ui), showHint);
   };

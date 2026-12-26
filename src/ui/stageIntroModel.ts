@@ -1,3 +1,4 @@
+import { isBossObjectiveType } from '../core/objectives';
 import {
   DEFAULT_LANGUAGE,
   formatMysteryRevealText,
@@ -62,8 +63,11 @@ export function buildStageIntroModel(
   language: Language = DEFAULT_LANGUAGE,
   boardStats?: StageIntroBoardStats,
 ): StageIntroModel {
-  const isBossStage = state.objective.config.type === 'CORE_BREAKER';
+  const isBossStage = isBossObjectiveType(state.objective.config.type);
   const boardNotices: string[] = [];
+  if (isBossStage) {
+    boardNotices.push(language === 'vi' ? 'BOSS ×1.5 THƯỞNG' : 'BOSS ×1.5 BONUS');
+  }
   if (state.coreCount > 0) {
     boardNotices.push(language === 'vi' ? `${state.coreCount} GẠCH LÕI` : `${state.coreCount} CORE TILES`);
   }

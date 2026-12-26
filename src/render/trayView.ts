@@ -8,7 +8,8 @@ const MAX_PIECE_CELLS = 9; // Covers up to SQUARE_3 (3x3)
 const POP_IN_DURATION = 0.24;
 const POP_IN_STAGGER = 0.06;
 const IDLE_FLOAT_AMPLITUDE = 1.4;
-const UNPLAYABLE_ALPHA = 0.34;
+const UNPLAYABLE_ALPHA = 0.36;
+const UNPLAYABLE_TINT = 0x8691a6;
 
 interface TraySlotNode {
   readonly root: Container;
@@ -157,6 +158,10 @@ export class TrayView {
     const slot = this.slots[slotIndex];
     if (!slot) return;
     slot.playable = playable;
+    const tint = playable ? 0xffffff : UNPLAYABLE_TINT;
+    for (let i = 0; i < MAX_PIECE_CELLS; i += 1) {
+      slot.sprites[i]!.tint = tint;
+    }
     if (!slot.animating) {
       slot.root.alpha = playable ? 1 : UNPLAYABLE_ALPHA;
     }
@@ -234,11 +239,13 @@ export class TrayView {
     const origin = computePieceOffsetInSlot(slotRect, def.width, def.height, cellSize);
     const texture = this.atlas.colors[piece.colorId];
 
+    const tint = slot.playable ? 0xffffff : UNPLAYABLE_TINT;
     for (let i = 0; i < MAX_PIECE_CELLS; i += 1) {
       const sprite = slot.sprites[i]!;
       if (i < def.cells.length) {
         const cell = def.cells[i]!;
         sprite.texture = texture;
+        sprite.tint = tint;
         sprite.position.set(
           origin.x - slot.baseX + cell.col * cellSize,
           origin.y - slot.baseY + cell.row * cellSize,

@@ -1,3 +1,4 @@
+import { isBossObjectiveType } from '../core/objectives';
 import type { ScoreBreakdown } from '../core/scoring';
 import {
   DEFAULT_LANGUAGE,
@@ -212,14 +213,14 @@ export function buildHudViewModel(input: HudViewModelInput): HudViewModel {
     defaultHintTone = 'magenta';
   } else {
     objectiveText = formatObjectiveSummaryLocalized(state.objective, lang);
-    const isGoldObj = state.objective.config.type === 'CORE_BREAKER' || state.objective.config.type === 'GOLD_RUSH';
-    bannerTone = urgent ? 'magenta' : isGoldObj ? 'gold' : 'cyan';
+    const isGoldObj = isBossObjectiveType(state.objective.config.type) || state.objective.config.type === 'GOLD_RUSH';
+    bannerTone = urgent || needsRescue ? 'magenta' : isGoldObj ? 'gold' : 'cyan';
     if (bombArmed) {
       defaultHint = ui.hintTapBomb;
       defaultHintTone = 'gold';
     } else if (needsRescue) {
       defaultHint = ui.hintUseRescue;
-      defaultHintTone = 'gold';
+      defaultHintTone = 'magenta';
     }
   }
 

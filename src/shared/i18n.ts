@@ -92,13 +92,18 @@ export function formatObjectiveSummaryLocalized(state: ObjectiveProgressState, l
       const c = Math.min(axis, state.colsClearedCount);
       return lang === 'vi' ? `${title}  NGANG ${r}/${axis} • DỌC ${c}/${axis}` : `${title}  ROWS ${r}/${axis} • COLS ${c}/${axis}`;
     }
-    case 'SURVIVAL_WAVE': {
+    case 'SURVIVAL_WAVE':
+    case 'BOSS_STORM': {
       const interval = config.hazardIntervalMoves ?? 3;
       const inMoves = Math.max(1, interval - state.hazardMoveCounter);
       return lang === 'vi'
         ? `${title}  ${current}/${config.target} HÀNG • RƠI SAU ${inMoves} LƯỢT`
         : `${title}  ${current}/${config.target}L • DROP IN ${inMoves}`;
     }
+    case 'BOSS_SCORE':
+      return lang === 'vi'
+        ? `${title}  ${current}/${config.target}đ • CÒN ${state.remainingMoves ?? 0} LƯỢT`
+        : `${title}  ${current}/${config.target} • ${state.remainingMoves ?? 0} MOVES`;
   }
 }
 
@@ -137,13 +142,18 @@ export function formatStageIntroGoalLocalized(objective: ObjectiveProgressState,
         ? `XÓA ${axis} HÀNG NGANG & ${axis} CỘT DỌC`
         : `CLEAR ${axis} ROWS & ${axis} COLUMNS`;
     }
-    case 'SURVIVAL_WAVE': {
+    case 'SURVIVAL_WAVE':
+    case 'BOSS_STORM': {
       const interval = config.hazardIntervalMoves ?? 3;
       const drop = config.hazardDropCount ?? 1;
       return lang === 'vi'
         ? `XÓA ${config.target} HÀNG • RƠI +${drop} GẠCH MỖI ${interval} LƯỢT`
         : `CLEAR ${config.target} LINES • +${drop} BRICKS EVERY ${interval} MOVES`;
     }
+    case 'BOSS_SCORE':
+      return lang === 'vi'
+        ? `GHI ${config.target} ĐIỂM TRONG ${config.moveLimit ?? 0} LƯỢT`
+        : `REACH ${config.target} PTS IN ${config.moveLimit ?? 0} MOVES`;
   }
 }
 
