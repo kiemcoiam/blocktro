@@ -265,3 +265,76 @@
     transform: translateY(-2px) rotate(0.35deg);
   }
 }
+
+/* === LIGHT THEME (Retro Poster 2x2 Reward Cards — 0% impact on DARK) === */
+html.theme-light .buff-overlay {
+  background: rgba(28, 34, 52, 0.46);
+}
+html.theme-light .buff-panel {
+  background: linear-gradient(180deg, #fcf8ef 0%, #efe7d6 100%);
+  border: 2px solid #b86d00;
+  box-shadow: 0 12px 30px rgba(24, 30, 48, 0.24), 4px 4px 0 rgba(184, 109, 0, 0.22);
+}
+html.theme-light .buff-title {
+  color: #b86d00;
+  text-shadow: 1px 1px 0 rgba(255, 255, 255, 0.9);
+}
+html.theme-light .buff-subtitle { color: #006bb3; }
+html.theme-light .buff-card {
+  --card-ink: color-mix(in srgb, var(--buff-accent) 58%, #151b2e);
+  border-color: var(--card-ink);
+  background: linear-gradient(155deg, #fffdf8 0%, #f1eadb 100%);
+  box-shadow: 0 4px 12px rgba(24, 30, 48, 0.14), 2px 2px 0 color-mix(in srgb, var(--card-ink) 22%, transparent);
+  color: #171d2e;
+}
+html.theme-light .buff-card--boost {
+  background: linear-gradient(155deg, #f0fbf5 0%, #ddf2e7 100%);
+}
+html.theme-light .buff-card--mystery {
+  background: linear-gradient(155deg, #f8f1ff 0%, #ebdefa 100%);
+}
+html.theme-light .buff-card--pact {
+  background: linear-gradient(155deg, #fff1f5 0%, #f9dee7 100%);
+}
+html.theme-light .buff-card:hover,
+html.theme-light .buff-card:focus-visible {
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--card-ink) 32%, transparent);
+}
+html.theme-light .buff-card__foot {
+  border-top-color: rgba(28, 45, 78, 0.15);
+}
+html.theme-light .buff-card__cat {
+  color: #fffdf7;
+  background: var(--card-ink);
+}
+html.theme-light .buff-card__tag,
+html.theme-light .buff-card__stack {
+  color: var(--card-ink);
+}
+html.theme-light .buff-card__level { color: #a86200; }
+html.theme-light .buff-card__mystery-emblem {
+  color: var(--card-ink);
+  text-shadow: 1px 1px 0 rgba(255, 255, 255, 0.9);
+}
+html.theme-light .buff-card__name { color: #171d2e; }
+html.theme-light .buff-card__desc { color: #36415c; }
+html.theme-light .buff-card__pro {
+  background: #dff5e8;
+  border-left-color: #0e8f50;
+  color: #085c32;
+}
+html.theme-light .buff-card__con {
+  background: #fce1ea;
+  border-left-color: #c91c63;
+  color: #8f1144;
+}
+html.theme-light .buff-card__hotkey { color: #525e7a; }
+html.theme-light .buff-skip-btn {
+  border-color: rgba(82, 94, 122, 0.42);
+  background: #efe8d8;
+  color: #3f4a63;
+}
+html.theme-light .buff-skip-btn:hover {
+  border-color: #b86d00;
+  color: #9e5a00;
+}

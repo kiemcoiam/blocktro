@@ -1,4 +1,15 @@
 import type { ThemeId, TileColorId } from '../shared/types';
+import {
+  DEFAULT_THEME_MODE, LIGHT_THEME_REGISTRY, SUPPORTED_THEME_MODES,
+  getNextThemeMode, isThemeMode, resolveAccentForMode, syncDomThemeMode,
+  type ThemeMode,
+} from './lightThemes';
+
+export {
+  DEFAULT_THEME_MODE, LIGHT_THEME_REGISTRY, SUPPORTED_THEME_MODES,
+  getNextThemeMode, isThemeMode, resolveAccentForMode, syncDomThemeMode,
+  type ThemeMode,
+};
 
 export type TileTextureStyle = 'crystal' | 'carved_stone' | 'coral_jade' | 'astral_brass' | 'plasma_circuit';
 export type BackgroundSceneKind = 'nebula' | 'retro_sun' | 'abyss_rays' | 'crescent_moon' | 'ringed_planet';
@@ -9,7 +20,7 @@ export interface TileSwatch {
 }
 
 export interface TilePalette {
-  readonly id: ThemeId; readonly style: TileTextureStyle;
+  readonly id: ThemeId; readonly mode: ThemeMode; readonly style: TileTextureStyle;
   readonly boardBg: number; readonly boardBorder: number; readonly boardPulse: number;
   readonly trayBg: number; readonly trayBorder: number; readonly slotBg: number; readonly slotBorder: number;
   readonly empty: TileSwatch; readonly colors: Readonly<Record<TileColorId, TileSwatch>>;
@@ -36,7 +47,7 @@ export interface ThemeAudioHint {
 }
 
 export interface ThemeDefinition {
-  readonly id: ThemeId; readonly name: string; readonly subtitle: string; readonly tileStyle: TileTextureStyle;
+  readonly id: ThemeId; readonly mode: ThemeMode; readonly name: string; readonly subtitle: string; readonly tileStyle: TileTextureStyle;
   readonly palette: TilePalette; readonly ui: ThemeUiPalette;
   readonly background: ThemeBackgroundConfig; readonly audio: ThemeAudioHint;
 }
@@ -53,12 +64,9 @@ const GOLD_SWATCH = sw(0xffd23f, 0xfff8c7, 0xb57900, 0xffffff, 0x452b00);
 
 export const THEME_REGISTRY: Readonly<Record<ThemeId, ThemeDefinition>> = {
   DEEP_SPACE: {
-    id: 'DEEP_SPACE',
-    name: 'DEEP SPACE',
-    subtitle: 'NEON NEBULA',
-    tileStyle: 'crystal',
+    id: 'DEEP_SPACE', mode: 'dark', name: 'DEEP SPACE', subtitle: 'NEON NEBULA', tileStyle: 'crystal',
     palette: {
-      id: 'DEEP_SPACE', style: 'crystal',
+      id: 'DEEP_SPACE', mode: 'dark', style: 'crystal',
       boardBg: 0x090e20, boardBorder: 0x3bf0ff, boardPulse: 0xff3d8b,
       trayBg: 0x111730, trayBorder: 0xff3d8b, slotBg: 0x0a0f22, slotBorder: 0x3bf0ff,
       empty: sw(0x151f40, 0x26376a, 0x0a1026, 0x1b2852, 0x070c1c),
@@ -87,12 +95,9 @@ export const THEME_REGISTRY: Readonly<Record<ThemeId, ThemeDefinition>> = {
   },
 
   SOLAR_DESERT: {
-    id: 'SOLAR_DESERT',
-    name: 'SOLAR DESERT',
-    subtitle: 'DUNE SUNSET',
-    tileStyle: 'carved_stone',
+    id: 'SOLAR_DESERT', mode: 'dark', name: 'SOLAR DESERT', subtitle: 'DUNE SUNSET', tileStyle: 'carved_stone',
     palette: {
-      id: 'SOLAR_DESERT', style: 'carved_stone',
+      id: 'SOLAR_DESERT', mode: 'dark', style: 'carved_stone',
       boardBg: 0x1d0e0c, boardBorder: 0xff8c42, boardPulse: 0xffd166,
       trayBg: 0x291410, trayBorder: 0xff8c42, slotBg: 0x1a0c0a, slotBorder: 0xffd166,
       empty: sw(0x361d17, 0x573329, 0x1e0e0b, 0x42241d, 0x140907),
@@ -121,12 +126,9 @@ export const THEME_REGISTRY: Readonly<Record<ThemeId, ThemeDefinition>> = {
   },
 
   ABYSSAL_SEA: {
-    id: 'ABYSSAL_SEA',
-    name: 'ABYSSAL SEA',
-    subtitle: 'CORAL TRENCH',
-    tileStyle: 'coral_jade',
+    id: 'ABYSSAL_SEA', mode: 'dark', name: 'ABYSSAL SEA', subtitle: 'CORAL TRENCH', tileStyle: 'coral_jade',
     palette: {
-      id: 'ABYSSAL_SEA', style: 'coral_jade',
+      id: 'ABYSSAL_SEA', mode: 'dark', style: 'coral_jade',
       boardBg: 0x041621, boardBorder: 0x1ce8b5, boardPulse: 0x38d6ff,
       trayBg: 0x072230, trayBorder: 0x1ce8b5, slotBg: 0x04141f, slotBorder: 0x38d6ff,
       empty: sw(0x0d2c3d, 0x1d4d66, 0x061924, 0x13394d, 0x030f17),
@@ -155,12 +157,9 @@ export const THEME_REGISTRY: Readonly<Record<ThemeId, ThemeDefinition>> = {
   },
 
   MIDNIGHT_SKY: {
-    id: 'MIDNIGHT_SKY',
-    name: 'MIDNIGHT SKY',
-    subtitle: 'ASTRAL CRESCENT',
-    tileStyle: 'astral_brass',
+    id: 'MIDNIGHT_SKY', mode: 'dark', name: 'MIDNIGHT SKY', subtitle: 'ASTRAL CRESCENT', tileStyle: 'astral_brass',
     palette: {
-      id: 'MIDNIGHT_SKY', style: 'astral_brass',
+      id: 'MIDNIGHT_SKY', mode: 'dark', style: 'astral_brass',
       boardBg: 0x0a0f24, boardBorder: 0xffe066, boardPulse: 0xb388ff,
       trayBg: 0x121938, trayBorder: 0xe6b35a, slotBg: 0x090e21, slotBorder: 0xb388ff,
       empty: sw(0x182147, 0x2c3b73, 0x0b1029, 0x202c5c, 0x06091a),
@@ -189,12 +188,9 @@ export const THEME_REGISTRY: Readonly<Record<ThemeId, ThemeDefinition>> = {
   },
 
   ALIEN_PLANET: {
-    id: 'ALIEN_PLANET',
-    name: 'ALIEN PLANET',
-    subtitle: 'XENO ORBIT 1984',
-    tileStyle: 'plasma_circuit',
+    id: 'ALIEN_PLANET', mode: 'dark', name: 'ALIEN PLANET', subtitle: 'XENO ORBIT 1984', tileStyle: 'plasma_circuit',
     palette: {
-      id: 'ALIEN_PLANET', style: 'plasma_circuit',
+      id: 'ALIEN_PLANET', mode: 'dark', style: 'plasma_circuit',
       boardBg: 0x130820, boardBorder: 0x76ff03, boardPulse: 0xff5722,
       trayBg: 0x1e0e30, trayBorder: 0x76ff03, slotBg: 0x12081e, slotBorder: 0xff5722,
       empty: sw(0x251238, 0x40215e, 0x12081f, 0x2f1847, 0x0a0412),
@@ -223,8 +219,8 @@ export const THEME_REGISTRY: Readonly<Record<ThemeId, ThemeDefinition>> = {
   },
 };
 
-export function getThemeDefinition(id: ThemeId): ThemeDefinition {
-  return THEME_REGISTRY[id];
+export function getThemeDefinition(id: ThemeId, mode: ThemeMode = DEFAULT_THEME_MODE): ThemeDefinition {
+  return mode === 'light' ? LIGHT_THEME_REGISTRY[id] : THEME_REGISTRY[id];
 }
 
 export function getNextThemeId(current: ThemeId): ThemeId {

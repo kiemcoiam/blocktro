@@ -5,7 +5,7 @@ import type { DebugBridgeHandle } from '../debug/debugBridge';
 import { createHapticsController } from '../platform/haptics'; import { createStorageService, type AppSettings } from '../platform/storage';
 import { createDomainEventBus } from '../shared/eventBus'; import { formatBombBlastHint, formatHazardDropHint, formatRewardAcquiredHint, getUiStrings, type Language } from '../shared/i18n';
 import { TRAY_SIZE, type DifficultyMode, type ThemeId } from '../shared/types';
-import { DEFAULT_THEME_ID, getNextThemeId, getThemeDefinition, selectStageTheme, type ThemeDefinition } from '../themes/themeRegistry';
+import { DEFAULT_THEME_ID, getNextThemeId, getThemeDefinition, selectStageTheme, syncDomThemeMode, toCssHex, type ThemeDefinition, type ThemeMode } from '../themes/themeRegistry';
 import { createTileAtlasCache } from '../themes/tileTextures';
 import { createBuffPickerOverlay } from '../ui/buffPickerOverlay';
 import { buildHudViewModel, buildRunOverModel, buildStageIntroModel, canInteractWithBoard, formatMoveHint, isNewBestScore, isNewBestStage, resolveRunSeed, shouldTickStageTimer, type HudTone, type UiScreen } from '../ui/hudModel';
@@ -28,23 +28,24 @@ const timerBucket = (s: number): number => (s < 10 ? Math.floor(s * 10) : Math.c
 
 export async function mountApp(container: HTMLElement): Promise<() => void> {
   const cappedResolution = clampResolution(window.devicePixelRatio || 1);
+  const storage = createStorageService(); await storage.load();
+  const initCfg = storage.getSettings();
   let activeThemeId: ThemeId = DEFAULT_THEME_ID;
-  let activeTheme: ThemeDefinition = getThemeDefinition(activeThemeId);
+  let activeThemeMode: ThemeMode = initCfg.themeMode;
+  let activeTheme: ThemeDefinition = getThemeDefinition(activeThemeId, activeThemeMode);
 
   const app = new Application();
   await app.init({ antialias: true, backgroundColor: activeTheme.ui.appBg, resolution: cappedResolution, autoDensity: true, resizeTo: container, powerPreference: 'high-performance' });
-  const storage = createStorageService(); await storage.load();
   const debugBridgeMod = DEBUG_ENABLED ? await import('../debug/debugBridge') : null;
   container.replaceChildren(app.canvas);
 
   const safeProbe = createSafeAreaProbe();
   const atlasCache = createTileAtlasCache(app.renderer, { resolution: cappedResolution });
-  const initialAtlas = atlasCache.getAtlas(activeThemeId);
+  const initialAtlas = atlasCache.getAtlas(activeThemeId, activeThemeMode);
   const backgroundView = new BackgroundView(app.renderer, activeTheme, cappedResolution);
   const eventBus = createDomainEventBus(); const runController = new RunController({ seed: INITIAL_SEED, eventBus });
   const boardView = new BoardView(initialAtlas, eventBus); const trayView = new TrayView(initialAtlas);
   const hitStop = new HitStopController(); const unbindHitStop = hitStop.bindEvents(eventBus);
-  const initCfg = storage.getSettings();
   const synthEngine = new SynthEngine({ sfxMuted: initCfg.sfxMuted, bgmMuted: initCfg.bgmMuted });
   const sfx = new SfxController(synthEngine, activeThemeId); const unbindSfx = sfx.bindEvents(eventBus, true);
   const bgm = new BgmController(synthEngine, activeThemeId);
@@ -63,7 +64,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     c === undefined ? undefined : c === activeTheme.ui.accentGold ? 'gold' : c === activeTheme.ui.accentSecondary ? 'magenta' : c === activeTheme.ui.textMuted ? 'muted' : 'cyan';
 
   const root = new Container({ label: 'RootStage' });
-  const crtController = createCrtFilterController(root, initCfg.crtEnabled);
+  const crtController = createCrtFilterController(root, initCfg.crtEnabled, undefined, activeThemeMode);
   const fxPool = new FxPool({
     renderer: app.renderer, eventBus, theme: activeTheme, language: activeLang, shakeTarget: root, resolution: cappedResolution,
     getCellValue: (row, col) => boardView.getRenderedCell(row, col), onChromaticFlash: (amp) => crtController.triggerFlash(amp),
@@ -75,12 +76,16 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   const closeTransient = (): void => { stageClearSeq.reset(); cancelInteractions(); overlays.dismissStageIntro(); stageIntroActive = false; };
 
   const applyTheme = (themeId: ThemeId, animateTransition = true): void => {
-    activeThemeId = themeId; activeTheme = getThemeDefinition(themeId);
+    activeThemeId = themeId; activeTheme = getThemeDefinition(themeId, activeThemeMode);
     app.renderer.background.color = activeTheme.ui.appBg;
-    const atlas = atlasCache.getAtlas(themeId);
+    syncDomThemeMode(activeThemeMode, toCssHex(activeTheme.ui.appBg));
+    const atlas = atlasCache.getAtlas(themeId, activeThemeMode);
     backgroundView.setTheme(activeTheme, animateTransition); boardView.setTextures(atlas); fxPool.setTheme(activeTheme);
-    trayView.setTextures(atlas); dragController.setTextures(atlas); hudView.setTheme(activeTheme); skillBarView.setTheme(activeTheme.ui);
+    trayView.setTextures(atlas); dragController.setTextures(atlas); hudView.setTheme(activeTheme); skillBarView.setTheme(activeTheme.ui, activeThemeMode);
     sfx.setTheme(themeId); bgm.setTheme(themeId);
+  };
+  const applyThemeMode = (mode: ThemeMode): void => {
+    activeThemeMode = mode; crtController.setThemeMode(mode); applyTheme(activeThemeId, false); syncHud();
   };
   const syncThemeForCurrentStage = (animateTransition = true): void => {
     const st = runController.getState(); const key = `${st.seed}:${st.stageNumber}`;
@@ -172,6 +177,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     onResume: resumeFromPause, onRestartRun: () => startNewRun(undefined, false), onReturnTitle: openTitleScreen, onNewRun: () => startNewRun(undefined, false),
     onToggleSetting: (key, nextValue) => { synthEngine.unlock(); applySettings({ [key]: nextValue }); if (key === 'sfxMuted' && !nextValue) sfx.playPickup(1); },
     onChangeLanguage: (nextLang) => { const u = storage.updateSettings({ language: nextLang }); overlays.updatePauseSettings(u); applyLanguage(u.language); },
+    onChangeThemeMode: (nextMode) => { const u = storage.updateSettings({ themeMode: nextMode }); overlays.updatePauseSettings(u); applyThemeMode(u.themeMode); },
     onStageIntroDone: () => { stageIntroActive = false; },
   });
   const buffPicker = createBuffPickerOverlay({
@@ -280,7 +286,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
 
   window.addEventListener('keydown', onKeyDown); window.addEventListener('resize', handleResize);
   window.addEventListener('orientationchange', handleResize); window.visualViewport?.addEventListener('resize', handleResize);
-  app.ticker.add(onTick); handleResize(); applyTheme(DEFAULT_THEME_ID, false); applyLanguage(activeLang);
+  app.ticker.add(onTick); handleResize(); applyThemeMode(activeThemeMode); applyLanguage(activeLang);
   boardView.syncBoard(runController.getBoard()); trayView.setTray(runController.getState().tray, false); openTitleScreen();
 
   return () => {

@@ -1,4 +1,5 @@
 import { Container, Graphics, Rectangle, Sprite, Texture, type RenderTexture, type Renderer } from 'pixi.js';
+import type { ThemeMode } from '../themes/themeRegistry';
 import {
   MAX_FLARES, MAX_LINE_BEAMS, MAX_SHOCKWAVES, type FxOverdriveSimulation,
 } from './fxOverdriveModel';
@@ -100,6 +101,7 @@ export class FxOverdriveLayer {
   private readonly beamCoreSprites = new Array<Sprite>(MAX_LINE_BEAMS);
   private readonly ringSprites = new Array<Sprite>(MAX_SHOCKWAVES);
   private readonly flareSprites = new Array<Sprite>(MAX_FLARES);
+  private lightMode = false;
 
   constructor(renderer: Renderer, resolution: number) {
     this.textures = createOverdriveTextures(renderer, resolution);
@@ -137,6 +139,17 @@ export class FxOverdriveLayer {
       this.flareSprites[i] = sp;
       this.container.addChild(sp);
     }
+  }
+
+  setThemeMode(mode: ThemeMode): void {
+    this.lightMode = mode === 'light';
+    const blend = this.lightMode ? 'normal' : 'add';
+    for (let i = 0; i < MAX_LINE_BEAMS; i += 1) {
+      this.beamGlowSprites[i]!.blendMode = blend;
+      this.beamCoreSprites[i]!.blendMode = blend;
+    }
+    for (let i = 0; i < MAX_SHOCKWAVES; i += 1) this.ringSprites[i]!.blendMode = blend;
+    for (let i = 0; i < MAX_FLARES; i += 1) this.flareSprites[i]!.blendMode = blend;
   }
 
   hideAll(): void {
@@ -179,15 +192,15 @@ export class FxOverdriveLayer {
       glow.width = sweepLength;
       glow.height = beamHeight;
       glow.tint = sim.bColor[i]!;
-      glow.alpha = Math.min(1, remain * 1.35) * (0.4 + 0.42 * intensity);
+      glow.alpha = Math.min(1, remain * 1.35) * (this.lightMode ? 0.56 + 0.34 * intensity : 0.4 + 0.42 * intensity);
       glow.visible = true;
 
       core.position.set(cx, cy);
       core.rotation = rot;
       core.width = sweepLength * 0.96;
       core.height = beamHeight * 0.46;
-      core.tint = 0xffffff;
-      core.alpha = Math.min(1, remain * 1.45) * (0.32 + 0.52 * intensity);
+      core.tint = this.lightMode ? 0xfff8dc : 0xffffff;
+      core.alpha = Math.min(1, remain * 1.45) * (this.lightMode ? 0.52 + 0.36 * intensity : 0.32 + 0.52 * intensity);
       core.visible = true;
     }
 

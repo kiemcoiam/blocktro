@@ -5,7 +5,7 @@ import {
 import type { EventBus, Unsubscribe } from '../shared/eventBus';
 import { UI_MONO_FONT, type Language } from '../shared/i18n';
 import type { CellValue, DomainEventMap } from '../shared/types';
-import type { ThemeDefinition } from '../themes/themeRegistry';
+import type { ThemeDefinition, ThemeMode } from '../themes/themeRegistry';
 import {
   FxSimulation, MAX_CELL_FLASHES, MAX_PARTICLES, MAX_POPUPS, SHAPE_SPARK, SHAPE_STREAK,
 } from './fxModel';
@@ -94,6 +94,7 @@ export class FxPool {
 
   private layout: PortraitLayout | null = null;
   private wasShaking = false;
+  private lightMode = false;
 
   constructor(options: FxPoolOptions) {
     this.shakeTarget = options.shakeTarget;
@@ -134,6 +135,7 @@ export class FxPool {
     }
 
     this.container.addChild(this.flashLayer, this.overdriveLayer.container, this.particleLayer, this.popupLayer);
+    this.applyModeStyles(options.theme.mode);
     this.bindEvents(options.eventBus);
   }
 
@@ -160,7 +162,10 @@ export class FxPool {
   }
 
   setScoreTarget(x: number, y: number): void { this.scoreFlySim.setTarget(x, y); }
-  setTheme(theme: ThemeDefinition): void { this.sim.setTheme(theme); this.overdriveSim.setTheme(theme); this.scoreFlySim.setTheme(theme); }
+  setTheme(theme: ThemeDefinition): void {
+    this.sim.setTheme(theme); this.overdriveSim.setTheme(theme); this.scoreFlySim.setTheme(theme);
+    this.applyModeStyles(theme.mode);
+  }
   setLanguage(language: Language): void { this.sim.setLanguage(language); }
   getActiveCount(): number { return this.sim.getActiveCount() + this.overdriveSim.getActiveCount() + this.scoreFlySim.getActiveCount(); }
 
@@ -208,12 +213,12 @@ export class FxPool {
       const sc = this.sim.pScale[i]! * (0.35 + 0.65 * ratio);
       if (shape === SHAPE_STREAK) {
         const vx = this.sim.pVx[i]!; const vy = this.sim.pVy[i]!;
-        sp.texture = this.textures.streak; sp.blendMode = 'add';
+        sp.texture = this.textures.streak; sp.blendMode = this.lightMode ? 'normal' : 'add';
         sp.rotation = Math.atan2(vy, vx);
         const speedStretch = Math.min(2.15, 0.95 + Math.hypot(vx, vy) / 280);
         sp.scale.set(sc * speedStretch, sc * 0.72);
       } else if (shape === SHAPE_SPARK) {
-        sp.texture = this.textures.spark; sp.blendMode = 'add';
+        sp.texture = this.textures.spark; sp.blendMode = this.lightMode ? 'normal' : 'add';
         sp.rotation = this.sim.pRot[i]!; sp.scale.set(sc);
       } else {
         sp.texture = this.textures.shard; sp.blendMode = 'normal';
@@ -231,10 +236,10 @@ export class FxPool {
       const spd = Math.hypot(dx, dy); const sc = this.scoreFlySim.oScale[i]!;
       const suctionShrink = prog > 0.78 ? Math.max(0.52, 1 - (prog - 0.78) * 1.9) : 1 + 0.35 * Math.sin(prog * Math.PI);
       orb.position.set(ox, oy); orb.tint = this.scoreFlySim.oColor[i]!; orb.scale.set(sc * suctionShrink);
-      orb.rotation = prog * 7.5; orb.alpha = Math.min(1, 0.65 + prog * 0.6); orb.visible = true;
+      orb.rotation = prog * 7.5; orb.alpha = Math.min(1, (this.lightMode ? 0.85 : 0.65) + prog * 0.6); orb.visible = true;
       if (spd > 0.6) {
         trail.position.set(ox, oy); trail.tint = this.scoreFlySim.oColor[i]!; trail.rotation = Math.atan2(dy, dx);
-        trail.scale.set(Math.min(3.4, 0.7 + spd * 0.14) * sc, sc * 0.68); trail.alpha = Math.min(0.88, 0.3 + prog * 0.7); trail.visible = true;
+        trail.scale.set(Math.min(3.4, 0.7 + spd * 0.14) * sc, sc * 0.68); trail.alpha = Math.min(0.92, (this.lightMode ? 0.45 : 0.3) + prog * 0.7); trail.visible = true;
       } else trail.visible = false;
     }
 
@@ -263,6 +268,20 @@ export class FxPool {
     this.overdriveSim.onStageCleared(); const amp = this.sim.onStageCleared(stageClear);
     if (amp > 0) this.onChromaticFlash?.(amp);
     if (bonusEvent) { this.scoreFlySim.launch(bonusEvent); this.sim.onScoreGained(bonusEvent); }
+  }
+
+  private applyModeStyles(mode: ThemeMode): void {
+    this.lightMode = mode === 'light';
+    this.overdriveLayer.setThemeMode(mode);
+    const blend = this.lightMode ? 'normal' : 'add';
+    for (let i = 0; i < MAX_SCORE_ORBS; i += 1) {
+      this.orbSprites[i]!.blendMode = blend;
+      this.orbTrailSprites[i]!.blendMode = blend;
+    }
+    const stroke = this.lightMode
+      ? { color: 0xfffdf5, width: 4.5, join: 'round' as const }
+      : { color: 0x050814, width: 4, join: 'round' as const };
+    for (let i = 0; i < MAX_POPUPS; i += 1) this.popupTexts[i]!.style.stroke = stroke;
   }
 
   private bindEvents(eventBus: EventBus<DomainEventMap>): void {

@@ -1,4 +1,5 @@
 import { Container, Filter, GlProgram, Rectangle, UniformGroup, defaultFilterVert } from 'pixi.js';
+import type { ThemeMode } from '../themes/themeRegistry';
 import type { PortraitLayout } from './layout';
 
 export interface CrtShaderConfig {
@@ -14,16 +15,21 @@ export interface CrtShaderConfig {
 }
 
 export const CRT_DEFAULT_CONFIG: Readonly<CrtShaderConfig> = Object.freeze({
-  scanlinePitch: 3.5,
-  scanlineAlpha: 0.13,
-  scanlineSpeed: 10.0,
-  vignetteStrength: 0.36,
-  vignetteRadius: 0.78,
-  vignetteBoostOnFlash: 0.14,
-  baseChromaticOffset: 0.25,
-  maxChromaticOffset: 6.0,
-  flashDecayRate: 5.5,
+  scanlinePitch: 3.5, scanlineAlpha: 0.13, scanlineSpeed: 10.0,
+  vignetteStrength: 0.36, vignetteRadius: 0.78, vignetteBoostOnFlash: 0.14,
+  baseChromaticOffset: 0.25, maxChromaticOffset: 6.0, flashDecayRate: 5.5,
 });
+
+/** Daylight CRT profile: removes dark scanlines & softens vignette so LIGHT mode stays crisp and bright. */
+export const CRT_LIGHT_CONFIG: Readonly<CrtShaderConfig> = Object.freeze({
+  scanlinePitch: 3.5, scanlineAlpha: 0, scanlineSpeed: 0,
+  vignetteStrength: 0.08, vignetteRadius: 0.86, vignetteBoostOnFlash: 0.06,
+  baseChromaticOffset: 0, maxChromaticOffset: 3.5, flashDecayRate: 6.5,
+});
+
+export function getCrtConfigForMode(mode: ThemeMode): Readonly<CrtShaderConfig> {
+  return mode === 'light' ? CRT_LIGHT_CONFIG : CRT_DEFAULT_CONFIG;
+}
 
 const TIME_WRAP_SECONDS = 3600;
 const FLASH_EPSILON = 0.002;
@@ -107,11 +113,15 @@ void main() {
  * Zero PixiJS/WebGL dependency so unit tests can assert exact decay curves in Node.
  */
 export class CrtFlashState {
-  readonly config: CrtShaderConfig;
+  config: CrtShaderConfig;
   private timeSeconds = 0;
   private flash = 0;
 
   constructor(config?: Partial<CrtShaderConfig>) {
+    this.config = normalizeCrtConfig(config);
+  }
+
+  setConfig(config?: Partial<CrtShaderConfig>): void {
     this.config = normalizeCrtConfig(config);
   }
 
@@ -152,6 +162,8 @@ export interface CrtFilterController {
   readonly config: CrtShaderConfig;
   isEnabled(): boolean;
   setEnabled(enabled: boolean): void;
+  getThemeMode(): ThemeMode;
+  setThemeMode(mode: ThemeMode): void;
   applyLayout(layout: PortraitLayout): void;
   triggerFlash(intensity: number): void;
   resetFlash(): void;
@@ -159,27 +171,26 @@ export interface CrtFilterController {
   destroy(): void;
 }
 
-/**
- * Creates and manages the PixiJS v8 CRT Filter attached to a root Container.
- * When disabled (`crtEnabled = false`), detaches `target.filters = null` and `filterArea = null`
- * for literally zero GPU render-target overhead.
- */
 export function createCrtFilterController(
   target: Container,
   initialEnabled = true,
   configOverrides?: Partial<CrtShaderConfig>,
+  initialMode: ThemeMode = 'dark',
 ): CrtFilterController {
-  const state = new CrtFlashState(configOverrides);
-  const { config } = state;
+  let themeMode: ThemeMode = initialMode;
+  const resolveConfig = (mode: ThemeMode): CrtShaderConfig =>
+    normalizeCrtConfig(configOverrides ? { ...getCrtConfigForMode(mode), ...configOverrides } : getCrtConfigForMode(mode));
+
+  const state = new CrtFlashState(resolveConfig(initialMode));
 
   const uniforms = new UniformGroup({
     uTime: { value: 0, type: 'f32' },
-    uScanlinePitch: { value: config.scanlinePitch, type: 'f32' },
-    uScanlineAlpha: { value: config.scanlineAlpha, type: 'f32' },
-    uScanlineSpeed: { value: config.scanlineSpeed, type: 'f32' },
-    uVignetteStrength: { value: config.vignetteStrength, type: 'f32' },
-    uVignetteRadius: { value: config.vignetteRadius, type: 'f32' },
-    uChromaticOffset: { value: config.baseChromaticOffset, type: 'f32' },
+    uScanlinePitch: { value: state.config.scanlinePitch, type: 'f32' },
+    uScanlineAlpha: { value: state.config.scanlineAlpha, type: 'f32' },
+    uScanlineSpeed: { value: state.config.scanlineSpeed, type: 'f32' },
+    uVignetteStrength: { value: state.config.vignetteStrength, type: 'f32' },
+    uVignetteRadius: { value: state.config.vignetteRadius, type: 'f32' },
+    uChromaticOffset: { value: state.config.baseChromaticOffset, type: 'f32' },
     uFlashBoost: { value: 0, type: 'f32' },
   });
 
@@ -202,6 +213,14 @@ export function createCrtFilterController(
   let hasLayout = false;
   let enabled = false;
 
+  const syncStaticUniforms = (): void => {
+    const u = uniforms.uniforms;
+    u.uScanlinePitch = state.config.scanlinePitch;
+    u.uScanlineAlpha = state.config.scanlineAlpha;
+    u.uScanlineSpeed = state.config.scanlineSpeed;
+    u.uVignetteRadius = state.config.vignetteRadius;
+  };
+
   const syncUniforms = (): void => {
     const u = uniforms.uniforms;
     u.uTime = state.getTime();
@@ -216,6 +235,7 @@ export function createCrtFilterController(
     if (nextEnabled) {
       if (hasLayout) target.filterArea = filterArea;
       target.filters = filterList;
+      syncStaticUniforms();
       syncUniforms();
     } else {
       target.filters = null;
@@ -223,13 +243,22 @@ export function createCrtFilterController(
     }
   };
 
+  const setThemeMode = (mode: ThemeMode): void => {
+    themeMode = mode;
+    state.setConfig(resolveConfig(mode));
+    syncStaticUniforms();
+    if (enabled) syncUniforms();
+  };
+
   setEnabled(initialEnabled);
 
   return {
     filter,
-    config,
+    get config() { return state.config; },
     isEnabled: () => enabled,
     setEnabled,
+    getThemeMode: () => themeMode,
+    setThemeMode,
     applyLayout(layout: PortraitLayout): void {
       const r = layout.stageRect;
       filterArea.x = r.x;

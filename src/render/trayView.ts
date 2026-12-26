@@ -256,19 +256,20 @@ export class TrayView {
   private redrawBackdrop(layout: PortraitLayout): void {
     const { trayRect, traySlotRects } = layout;
     const { palette } = this.atlas;
+    const light = palette.mode === 'light';
 
     this.backdropGraphics.clear();
     this.backdropGraphics
       .roundRect(trayRect.x, trayRect.y, trayRect.width, trayRect.height, 12)
-      .fill({ color: palette.trayBg, alpha: 0.92 })
-      .stroke({ width: 1.5, color: palette.trayBorder, alpha: 0.45 });
+      .fill({ color: palette.trayBg, alpha: light ? 0.96 : 0.92 })
+      .stroke({ width: 1.5, color: palette.trayBorder, alpha: light ? 0.62 : 0.45 });
 
     for (let i = 0; i < TRAY_SIZE; i += 1) {
       const rect = traySlotRects[i]!;
       this.backdropGraphics
         .roundRect(rect.x, rect.y, rect.width, rect.height, 9)
-        .fill({ color: palette.slotBg, alpha: 0.9 })
-        .stroke({ width: 1, color: palette.slotBorder, alpha: 0.24 });
+        .fill({ color: palette.slotBg, alpha: light ? 0.95 : 0.9 })
+        .stroke({ width: 1, color: palette.slotBorder, alpha: light ? 0.44 : 0.24 });
 
       // Crisp retro corner accents inside each tray slot
       const tick = 5;
@@ -281,7 +282,7 @@ export class TrayView {
         .moveTo(x1 - tick, y0).lineTo(x1, y0).lineTo(x1, y0 + tick)
         .moveTo(x0, y1 - tick).lineTo(x0, y1).lineTo(x0 + tick, y1)
         .moveTo(x1 - tick, y1).lineTo(x1, y1).lineTo(x1, y1 - tick)
-        .stroke({ width: 1, color: palette.trayBorder, alpha: 0.35 });
+        .stroke({ width: 1, color: palette.trayBorder, alpha: light ? 0.52 : 0.35 });
     }
   }
 }

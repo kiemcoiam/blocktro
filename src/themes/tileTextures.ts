@@ -1,6 +1,9 @@
 import { Graphics, Rectangle, Texture, type RenderTexture, type Renderer } from 'pixi.js';
 import { CELL_CORE, CELL_EMPTY, CELL_GOLD, TILE_COLORS, type CellValue, type ThemeId, type TileColorId } from '../shared/types';
-import { DEFAULT_THEME_ID, THEME_IDS, getThemeDefinition, type TilePalette, type TileSwatch, type TileTextureStyle } from './themeRegistry';
+import {
+  DEFAULT_THEME_ID, DEFAULT_THEME_MODE, THEME_IDS, getThemeDefinition,
+  type ThemeMode, type TilePalette, type TileSwatch, type TileTextureStyle,
+} from './themeRegistry';
 
 export type { TilePalette, TileSwatch, TileTextureStyle };
 
@@ -11,7 +14,10 @@ export interface TileTextureAtlas {
   getCellTexture(value: CellValue): Texture; destroy(): void;
 }
 
-export interface TileAtlasOptions { readonly tileSize?: number; readonly resolution?: number; readonly themeId?: ThemeId; readonly palette?: TilePalette; }
+export interface TileAtlasOptions {
+  readonly tileSize?: number; readonly resolution?: number; readonly themeId?: ThemeId;
+  readonly themeMode?: ThemeMode; readonly palette?: TilePalette;
+}
 export interface TileAtlasLike { destroy(): void; }
 
 const DEFAULT_TILE_SIZE = 64;
@@ -20,10 +26,22 @@ const ATLAS_SLOT_COUNT = 10; // empty + 6 colors + core + gold + highlight
 
 export const DEFAULT_DEEP_SPACE_PALETTE: TilePalette = getThemeDefinition(DEFAULT_THEME_ID).palette;
 
-function drawEmptyCell(g: Graphics, x: number, y: number, size: number, swatch: TileSwatch): void {
+function drawEmptyCell(g: Graphics, x: number, y: number, size: number, swatch: TileSwatch, isLight: boolean): void {
   const inset = Math.max(2, Math.round(size * 0.05));
   const inner = size - inset * 2;
   const radius = Math.max(4, Math.round(size * 0.14));
+
+  if (isLight) {
+    g.roundRect(x + inset, y + inset, inner, inner, radius)
+      .fill({ color: swatch.base, alpha: 0.96 })
+      .stroke({ width: 2, color: swatch.dark, alpha: 0.9 });
+    const wellPad = inset + Math.max(3, Math.round(size * 0.07));
+    const wellSize = size - wellPad * 2;
+    g.roundRect(x + wellPad, y + wellPad, wellSize, wellSize, Math.max(2, radius - 3))
+      .fill({ color: swatch.core, alpha: 0.65 })
+      .stroke({ width: 1, color: swatch.light, alpha: 0.72 });
+    return;
+  }
 
   g.roundRect(x + inset, y + inset, inner, inner, radius)
     .fill({ color: swatch.base, alpha: 0.85 })
@@ -116,13 +134,8 @@ function drawStyleMotif(
 }
 
 function drawStyledTile(
-  g: Graphics,
-  x: number,
-  y: number,
-  size: number,
-  swatch: TileSwatch,
-  style: TileTextureStyle,
-  variant: 'normal' | 'core' | 'gold',
+  g: Graphics, x: number, y: number, size: number, swatch: TileSwatch,
+  style: TileTextureStyle, variant: 'normal' | 'core' | 'gold', isLight: boolean,
 ): void {
   const pad = Math.max(2, Math.round(size * 0.04));
   const box = size - pad * 2;
@@ -134,17 +147,17 @@ function drawStyledTile(
 
   g.roundRect(rx, ry, box, box, radius)
     .fill({ color: swatch.base, alpha: 1 })
-    .stroke({ width: 2, color: swatch.border, alpha: 0.95 });
+    .stroke({ width: 2, color: swatch.border, alpha: isLight ? 0.98 : 0.95 });
 
   g.poly([
     rx + 2, ry + 2, rx + box - 2, ry + 2, rx + box - bevel, ry + bevel,
     rx + bevel, ry + bevel, rx + bevel, ry + box - bevel, rx + 2, ry + box - 2,
-  ]).fill({ color: swatch.light, alpha: 0.46 });
+  ]).fill({ color: swatch.light, alpha: isLight ? 0.56 : 0.46 });
 
   g.poly([
     rx + box - 2, ry + 2, rx + box - 2, ry + box - 2, rx + 2, ry + box - 2,
     rx + bevel, ry + box - bevel, rx + box - bevel, ry + box - bevel, rx + box - bevel, ry + bevel,
-  ]).fill({ color: swatch.dark, alpha: 0.54 });
+  ]).fill({ color: swatch.dark, alpha: isLight ? 0.5 : 0.54 });
 
   drawStyleMotif(g, variant === 'normal' ? style : 'crystal', rx, ry, box, bevel, innerSize, radius, swatch);
 
@@ -168,81 +181,52 @@ function drawStyledTile(
   }
 }
 
-function drawHighlightTile(g: Graphics, x: number, y: number, size: number, color: number): void {
+function drawHighlightTile(g: Graphics, x: number, y: number, size: number, color: number, isLight: boolean): void {
   const pad = Math.max(2, Math.round(size * 0.04));
   const box = size - pad * 2;
   const radius = Math.max(4, Math.round(size * 0.14));
   g.roundRect(x + pad, y + pad, box, box, radius)
-    .fill({ color, alpha: 0.82 })
+    .fill({ color, alpha: isLight ? 0.68 : 0.82 })
     .stroke({ width: 3, color, alpha: 1 });
 }
 
-/**
- * Generates a single packed RenderTexture Atlas (10 tile variants) for a theme
- * so BoardView, TrayView, and DragController batch in 1-2 draw calls.
- */
-export function createTileTextureAtlas(
-  renderer: Renderer,
-  options: TileAtlasOptions = {},
-): TileTextureAtlas {
+export function createTileTextureAtlas(renderer: Renderer, options: TileAtlasOptions = {}): TileTextureAtlas {
   const tileSize = options.tileSize ?? DEFAULT_TILE_SIZE;
   const resolution = options.resolution ?? renderer.resolution;
-  const palette = options.palette ?? getThemeDefinition(options.themeId ?? DEFAULT_THEME_ID).palette;
+  const palette = options.palette ?? getThemeDefinition(options.themeId ?? DEFAULT_THEME_ID, options.themeMode ?? DEFAULT_THEME_MODE).palette;
+  const isLight = palette.mode === 'light';
 
   const stride = tileSize + ATLAS_GUTTER * 2;
-  const atlasWidth = stride * ATLAS_SLOT_COUNT;
-  const atlasHeight = stride;
-
   const g = new Graphics();
   const slotX = (index: number): number => index * stride + ATLAS_GUTTER;
   const slotY = ATLAS_GUTTER;
 
-  drawEmptyCell(g, slotX(0), slotY, tileSize, palette.empty);
+  drawEmptyCell(g, slotX(0), slotY, tileSize, palette.empty, isLight);
   for (let i = 0; i < TILE_COLORS.length; i += 1) {
     const colorId = TILE_COLORS[i]!;
-    drawStyledTile(g, slotX(1 + i), slotY, tileSize, palette.colors[colorId], palette.style, 'normal');
+    drawStyledTile(g, slotX(1 + i), slotY, tileSize, palette.colors[colorId], palette.style, 'normal', isLight);
   }
-  drawStyledTile(g, slotX(7), slotY, tileSize, palette.core, palette.style, 'core');
-  drawStyledTile(g, slotX(8), slotY, tileSize, palette.gold, palette.style, 'gold');
-  drawHighlightTile(g, slotX(9), slotY, tileSize, palette.highlightColor);
+  drawStyledTile(g, slotX(7), slotY, tileSize, palette.core, palette.style, 'core', isLight);
+  drawStyledTile(g, slotX(8), slotY, tileSize, palette.gold, palette.style, 'gold', isLight);
+  drawHighlightTile(g, slotX(9), slotY, tileSize, palette.highlightColor, isLight);
 
   const baseTexture = renderer.textureGenerator.generateTexture({
-    target: g,
-    frame: new Rectangle(0, 0, atlasWidth, atlasHeight),
-    resolution,
-    antialias: true,
+    target: g, frame: new Rectangle(0, 0, stride * ATLAS_SLOT_COUNT, stride), resolution, antialias: true,
   });
   g.destroy();
 
   const slice = (index: number): Texture =>
-    new Texture({
-      source: baseTexture.source,
-      frame: new Rectangle(slotX(index), slotY, tileSize, tileSize),
-    });
+    new Texture({ source: baseTexture.source, frame: new Rectangle(slotX(index), slotY, tileSize, tileSize) });
 
   const empty = slice(0);
-  const colors: Record<TileColorId, Texture> = {
-    1: slice(1), 2: slice(2), 3: slice(3), 4: slice(4), 5: slice(5), 6: slice(6),
-  };
-  const core = slice(7);
-  const gold = slice(8);
-  const highlight = slice(9);
+  const colors: Record<TileColorId, Texture> = { 1: slice(1), 2: slice(2), 3: slice(3), 4: slice(4), 5: slice(5), 6: slice(6) };
+  const core = slice(7); const gold = slice(8); const highlight = slice(9);
   const allSlices: Texture[] = [empty, colors[1], colors[2], colors[3], colors[4], colors[5], colors[6], core, gold, highlight];
 
   return {
-    palette,
-    baseTexture,
-    tileSize,
-    empty,
-    colors,
-    core,
-    gold,
-    highlight,
+    palette, baseTexture, tileSize, empty, colors, core, gold, highlight,
     getCellTexture(value: CellValue): Texture {
-      if (value === CELL_EMPTY) return empty;
-      if (value === CELL_CORE) return core;
-      if (value === CELL_GOLD) return gold;
-      return colors[value];
+      return value === CELL_EMPTY ? empty : value === CELL_CORE ? core : value === CELL_GOLD ? gold : colors[value];
     },
     destroy(): void {
       for (let i = 0; i < allSlices.length; i += 1) allSlices[i]!.destroy(false);
@@ -251,31 +235,28 @@ export function createTileTextureAtlas(
   };
 }
 
-/**
- * Bounded LRU cache for per-theme tile atlases.
- * Caches up to 5 compact atlases (~3.7 MB total VRAM at 2x) with leak-free eviction and destroy().
- */
+/** Bounded LRU cache keyed by (themeId, mode) keeping VRAM <= 5 atlases (~3.7 MB at 2x). */
 export class TileAtlasCache<TAtlas extends TileAtlasLike = TileTextureAtlas> {
-  private readonly factory: (themeId: ThemeId) => TAtlas;
+  private readonly factory: (themeId: ThemeId, mode: ThemeMode) => TAtlas;
   private readonly maxCached: number;
-  private readonly entries = new Map<ThemeId, TAtlas>();
+  private readonly entries = new Map<string, TAtlas>();
 
-  constructor(factory: (themeId: ThemeId) => TAtlas, maxCached: number = THEME_IDS.length) {
+  constructor(factory: (themeId: ThemeId, mode: ThemeMode) => TAtlas, maxCached: number = THEME_IDS.length) {
     this.factory = factory;
     this.maxCached = Math.max(1, Math.floor(maxCached));
   }
 
-  getAtlas(themeId: ThemeId): TAtlas {
-    const existing = this.entries.get(themeId);
+  getAtlas(themeId: ThemeId, mode: ThemeMode = DEFAULT_THEME_MODE): TAtlas {
+    const key = `${themeId}:${mode}`;
+    const existing = this.entries.get(key);
     if (existing) {
-      this.entries.delete(themeId);
-      this.entries.set(themeId, existing);
+      this.entries.delete(key);
+      this.entries.set(key, existing);
       return existing;
     }
 
-    const created = this.factory(themeId);
-    this.entries.set(themeId, created);
-
+    const created = this.factory(themeId, mode);
+    this.entries.set(key, created);
     while (this.entries.size > this.maxCached) {
       const oldestKey = this.entries.keys().next().value;
       if (oldestKey === undefined) break;
@@ -286,14 +267,9 @@ export class TileAtlasCache<TAtlas extends TileAtlasLike = TileTextureAtlas> {
     return created;
   }
 
-  has(themeId: ThemeId): boolean { return this.entries.has(themeId); }
+  has(themeId: ThemeId, mode: ThemeMode = DEFAULT_THEME_MODE): boolean { return this.entries.has(`${themeId}:${mode}`); }
   size(): number { return this.entries.size; }
-
-  clear(): void {
-    for (const atlas of this.entries.values()) atlas.destroy();
-    this.entries.clear();
-  }
-
+  clear(): void { for (const atlas of this.entries.values()) atlas.destroy(); this.entries.clear(); }
   destroy(): void { this.clear(); }
 }
 
@@ -302,7 +278,7 @@ export function createTileAtlasCache(
   options: { readonly tileSize?: number; readonly resolution?: number; readonly maxCached?: number } = {},
 ): TileAtlasCache<TileTextureAtlas> {
   return new TileAtlasCache(
-    (themeId) => createTileTextureAtlas(renderer, { tileSize: options.tileSize, resolution: options.resolution, themeId }),
+    (themeId, themeMode) => createTileTextureAtlas(renderer, { tileSize: options.tileSize, resolution: options.resolution, themeId, themeMode }),
     options.maxCached,
   );
 }
