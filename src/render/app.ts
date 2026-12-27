@@ -10,9 +10,10 @@ import { createTileAtlasCache } from '../themes/tileTextures';
 import { createBuffPickerOverlay } from '../ui/buffPickerOverlay';
 import { buildHudViewModel, buildRunOverModel, buildStageIntroModel, canInteractWithBoard, formatMoveHint, isNewBestScore, isNewBestStage, resolveRunSeed, shouldTickStageTimer, type HudTone, type UiScreen } from '../ui/hudModel';
 import { HudView, hudToneToColor } from '../ui/hudView'; import { createGameOverlays } from '../ui/overlays';
+import { buildRelicTooltipModel } from '../ui/relicTooltipModel'; import { RelicTooltipView } from '../ui/relicTooltipView';
 import { BackgroundView } from './backgroundView'; import { BoardView } from './boardView'; import { BombController } from './bombController';
 import { HitStopController } from './brickPhysics'; import { createCrtFilterController } from './crtFilter'; import { DragController, type DragHost } from './dragController';
-import { FxPool } from './fxPool'; import { clampResolution, computePortraitLayout, type PortraitLayout, type SafeAreaInsets } from './layout';
+import { FxPool } from './fxPool'; import { clampResolution, computePortraitLayout, type PortraitLayout, type SafeAreaInsets, type SkillBarMode } from './layout';
 import { SkillBarView } from './skillBarView'; import { StageClearSequence } from './stageClearSequence'; import { TrayView } from './trayView';
 
 const INITIAL_SEED = 20261225;
@@ -59,6 +60,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   let bestBeforeRun = storage.getBestScore(activeDifficulty); let bestStageBeforeRun = storage.getBestStage(activeDifficulty); let autoSeedCounter = 0;
   let lastStageBoardStats = { obstacleCount: 0, goldCount: 0 };
   let lastStageThemeKey = `${runController.getState().seed}:${runController.getState().stageNumber}`;
+  let activeSkillBarMode: SkillBarMode = 'none';
   const nextAutoSeed = (): number => (((Date.now() & 0x7fffffff) ^ Math.imul(++autoSeedCounter, 2654435761)) >>> 0) || 1;
   const colorToTone = (c?: number): HudTone | undefined =>
     c === undefined ? undefined : c === activeTheme.ui.accentGold ? 'gold' : c === activeTheme.ui.accentSecondary ? 'magenta' : c === activeTheme.ui.textMuted ? 'muted' : 'cyan';
@@ -70,7 +72,8 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     getCellValue: (row, col) => boardView.getRenderedCell(row, col), onChromaticFlash: (amp) => crtController.triggerFlash(amp),
     onScoreOrbLand: (pts, tier) => { hudView.absorbScorePulse(pts, tier); sfx.playScoreTick(tier); }, deferStageClearFx: true,
   });
-  const cancelInteractions = (): void => { dragController.cancelActiveDrag(); bombController.setArmed(false); };
+  const relicTooltip = new RelicTooltipView({ onDismiss: () => skillBarView.setSelectedBuffId(null) });
+  const cancelInteractions = (): void => { dragController.cancelActiveDrag(); bombController.setArmed(false); relicTooltip.hide(); };
   const canDragPlay = (): boolean => runController.getPhase() === 'PLAYING' && canInteractWithBoard(screen, stageIntroActive, bombController.isArmed());
   const showStageIntro = (): void => { stageIntroActive = true; overlays.showStageIntro(buildStageIntroModel(runController.getState(), activeTheme, activeLang, lastStageBoardStats)); };
   const closeTransient = (): void => { stageClearSeq.reset(); cancelInteractions(); overlays.dismissStageIntro(); stageIntroActive = false; };
@@ -81,12 +84,10 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     syncDomThemeMode(activeThemeMode, toCssHex(activeTheme.ui.appBg));
     const atlas = atlasCache.getAtlas(themeId, activeThemeMode);
     backgroundView.setTheme(activeTheme, animateTransition); boardView.setTextures(atlas); fxPool.setTheme(activeTheme);
-    trayView.setTextures(atlas); dragController.setTextures(atlas); hudView.setTheme(activeTheme); skillBarView.setTheme(activeTheme.ui, activeThemeMode);
+    trayView.setTextures(atlas); dragController.setTextures(atlas); hudView.setTheme(activeTheme); skillBarView.setTheme(activeTheme.ui, activeThemeMode); relicTooltip.setTheme(activeTheme.ui, activeThemeMode);
     sfx.setTheme(themeId); bgm.setTheme(themeId);
   };
-  const applyThemeMode = (mode: ThemeMode): void => {
-    activeThemeMode = mode; crtController.setThemeMode(mode); applyTheme(activeThemeId, false); syncHud();
-  };
+  const applyThemeMode = (mode: ThemeMode): void => { activeThemeMode = mode; crtController.setThemeMode(mode); applyTheme(activeThemeId, false); syncHud(); };
   const syncThemeForCurrentStage = (animateTransition = true): void => {
     const st = runController.getState(); const key = `${st.seed}:${st.stageNumber}`;
     if (key === lastStageThemeKey) return;
@@ -102,17 +103,19 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
       state, bestScore: storage.getBestScore(state.difficulty), bestBeforeRun, bombArmed: bombController.isArmed(),
       audioMuted: settings.sfxMuted && settings.bgmMuted, debugEnabled: DEBUG_ENABLED, language: activeLang, hintOverride, hintToneOverride: colorToTone(hintColor),
     });
-    skillBarView.sync(state.buffs, state.phase, bombController.isArmed(), model.needsRescue); hudView.sync(model, skillBarView.hasAnyBadge(), deferScoreRoll);
+    skillBarView.sync(state.buffs, state.phase, bombController.isArmed(), model.needsRescue);
+    const nextBarMode: SkillBarMode = skillBarView.hasAnySkillButton() ? 'buttons' : (skillBarView.hasAnyBadge() || model.needsRescue) ? 'hint' : 'none';
+    if (nextBarMode !== activeSkillBarMode) { activeSkillBarMode = nextBarMode; handleResize(); }
+    hudView.sync(model, skillBarView.hasAnyBadge(), deferScoreRoll);
     const showHint = bombController.isArmed() || model.needsRescue || (skillBarView.hasAnyBadge() && (Boolean(hintOverride) || !skillBarView.hasAnySkillButton()));
     skillBarView.syncHint(model.hintText, hintColor ?? hudToneToColor(model.hintTone, activeTheme.ui), showHint);
   };
   const applySettings = (patch: Partial<AppSettings>, refreshHud = true): AppSettings => {
-    const u = storage.updateSettings(patch);
-    crtController.setEnabled(u.crtEnabled); synthEngine.setSfxMuted(u.sfxMuted); synthEngine.setBgmMuted(u.bgmMuted); voiceAnnouncer.setMuted(u.voiceMuted);
+    const u = storage.updateSettings(patch); crtController.setEnabled(u.crtEnabled); synthEngine.setSfxMuted(u.sfxMuted); synthEngine.setBgmMuted(u.bgmMuted); voiceAnnouncer.setMuted(u.voiceMuted);
     overlays.updatePauseSettings(u); if (refreshHud) syncHud(); debugBridge?.overlay.refreshNow(); return u;
   };
   const applyLanguage = (lang: Language): void => {
-    activeLang = lang; document.documentElement.lang = lang;
+    activeLang = lang; document.documentElement.lang = lang; relicTooltip.hide();
     overlays.setLanguage(lang); buffPicker.setLanguage(lang); skillBarView.setLanguage(lang); fxPool.setLanguage(lang); voiceAnnouncer.setLanguage(lang); syncHud();
   };
   const openTitleScreen = (): void => {
@@ -207,8 +210,15 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     },
     onBombTap: () => {
       if (screen !== 'PLAYING' || stageIntroActive || runController.getPhase() !== 'PLAYING') return;
+      relicTooltip.hide();
       if (bombController.isArmed()) { bombController.setArmed(false); return; }
       if (runController.getState().buffs.bombCharges > 0) { dragController.cancelActiveDrag(); bombController.setArmed(true); }
+    },
+    onBadgeTap: (stack, anchorX) => {
+      if (screen !== 'PLAYING' || stageIntroActive) return;
+      if (relicTooltip.getActiveBuffId() === stack.id) { relicTooltip.hide(); return; }
+      relicTooltip.show(buildRelicTooltipModel(stack, runController.getState().buffs, activeLang), anchorX);
+      skillBarView.setSelectedBuffId(stack.id);
     },
   });
   const dragHost: DragHost = {
@@ -219,25 +229,20 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
       trayRefilledThisMove = false; goldSpawnedThisMove = false; hazardDroppedThisMove = 0; shieldSavedThisMove = false;
       const outcome = runController.placePiece(slotIndex, originRow, originCol);
       if (!outcome.ok || !outcome.placeResult || !outcome.scoreBreakdown) return false;
-      debugBridge?.recordPlacement(slotIndex, originRow, originCol);
-      boardView.syncBoard(runController.getBoard());
+      debugBridge?.recordPlacement(slotIndex, originRow, originCol); boardView.syncBoard(runController.getBoard());
       if (trayRefilledThisMove) trayView.setTray(runController.getState().tray, true); else trayView.clearSlot(slotIndex);
-      syncPhaseOverlays(true); syncPlayability();
-      if (hazardDroppedThisMove > 0) { sfx.playInvalid(); haptics.invalid(); }
-      const hint = runController.getPhase() !== 'PLAYING' ? null : shieldSavedThisMove
-        ? { text: getUiStrings(activeLang).hintShieldSaved, tone: 'gold' as HudTone }
-        : hazardDroppedThisMove > 0
-          ? { text: formatHazardDropHint(hazardDroppedThisMove, activeLang), tone: 'magenta' as HudTone }
+      syncPhaseOverlays(true); syncPlayability(); if (hazardDroppedThisMove > 0) { sfx.playInvalid(); haptics.invalid(); }
+      const hint = runController.getPhase() !== 'PLAYING' ? null : shieldSavedThisMove ? { text: getUiStrings(activeLang).hintShieldSaved, tone: 'gold' as HudTone }
+        : hazardDroppedThisMove > 0 ? { text: formatHazardDropHint(hazardDroppedThisMove, activeLang), tone: 'magenta' as HudTone }
           : formatMoveHint(outcome.placeResult, outcome.scoreBreakdown, goldSpawnedThisMove, activeLang);
-      syncHud(hint?.text, hint ? hudToneToColor(hint.tone, activeTheme.ui) : undefined, true); debugBridge?.overlay.refreshNow();
-      return true;
+      syncHud(hint?.text, hint ? hudToneToColor(hint.tone, activeTheme.ui) : undefined, true); debugBridge?.overlay.refreshNow(); return true;
     },
-    onPickup: (cells) => { synthEngine.unlock(); voiceAnnouncer.preloadLanguage(activeLang); sfx.playPickup(cells); haptics.pickup(); },
+    onPickup: (cells) => { relicTooltip.hide(); synthEngine.unlock(); voiceAnnouncer.preloadLanguage(activeLang); sfx.playPickup(cells); haptics.pickup(); },
     onInvalidDrop: () => { sfx.playInvalid(); haptics.invalid(); },
   };
   const dragController = new DragController({ canvas: app.canvas, atlas: initialAtlas, boardView, trayView, host: dragHost });
-  root.addChild(backgroundView.container, hudView.container, boardView.container, trayView.container, skillBarView.container, dragController.container, fxPool.container);
-  app.stage.addChild(root);
+  root.addChild(backgroundView.container, hudView.container, boardView.container, trayView.container, skillBarView.container, dragController.container, relicTooltip.container, fxPool.container);
+  app.stage.eventMode = 'static'; app.stage.on('pointertap', () => relicTooltip.hide()); app.stage.addChild(root);
 
   if (debugBridgeMod) {
     debugBridge = debugBridgeMod.createDebugBridge({
@@ -251,30 +256,27 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   }
   const handleResize = (): void => {
     const vp = window.visualViewport;
-    const layout: PortraitLayout = computePortraitLayout({ width: container.clientWidth || Math.round(vp?.width ?? window.innerWidth), height: container.clientHeight || Math.round(vp?.height ?? window.innerHeight) }, readSafeAreaInsets(safeProbe));
-    backgroundView.applyLayout(layout); hudView.applyLayout(layout); boardView.applyLayout(layout); trayView.applyLayout(layout); dragController.applyLayout(layout); skillBarView.applyLayout(layout); bombController.applyLayout(layout); fxPool.applyLayout(layout);
+    const layout: PortraitLayout = computePortraitLayout({ width: container.clientWidth || Math.round(vp?.width ?? window.innerWidth), height: container.clientHeight || Math.round(vp?.height ?? window.innerHeight) }, readSafeAreaInsets(safeProbe), { skillBarMode: activeSkillBarMode });
+    app.stage.hitArea = app.screen; backgroundView.applyLayout(layout); hudView.applyLayout(layout); boardView.applyLayout(layout); trayView.applyLayout(layout); dragController.applyLayout(layout); skillBarView.applyLayout(layout); relicTooltip.applyLayout(layout); bombController.applyLayout(layout); fxPool.applyLayout(layout);
     const pt = hudView.getTotalScoreAnchor(); fxPool.setScoreTarget(pt.x, pt.y); crtController.applyLayout(layout);
   };
-  const onKeyDown = (event: KeyboardEvent): void => {
-    if (isEditableTarget(event.target) || stageIntroActive) return;
-    if (event.code === 'Escape') {
-      if (bombController.isArmed()) { event.preventDefault(); bombController.setArmed(false); return; }
-      if (screen === 'PLAYING') { event.preventDefault(); openPauseModal(false); return; }
-      if (screen === 'PAUSED') { event.preventDefault(); resumeFromPause(); return; }
+  const onKeyDown = (e: KeyboardEvent): void => {
+    if (isEditableTarget(e.target) || stageIntroActive) return;
+    if (e.code === 'Escape') {
+      if (bombController.isArmed()) { e.preventDefault(); bombController.setArmed(false); return; }
+      if (screen === 'PLAYING') { e.preventDefault(); openPauseModal(false); return; }
+      if (screen === 'PAUSED') { e.preventDefault(); resumeFromPause(); return; }
     }
-    if ((event.code === 'Space' || event.code === 'Enter') && screen === 'RUN_OVER' && !(event.target instanceof HTMLButtonElement)) { event.preventDefault(); startNewRun(undefined, false); }
-    else if (event.code === 'KeyR' && screen === 'PLAYING') { event.preventDefault(); startNewRun(undefined, false); }
+    if ((e.code === 'Space' || e.code === 'Enter') && screen === 'RUN_OVER' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); startNewRun(undefined, false); }
+    else if (e.code === 'KeyR' && screen === 'PLAYING') { e.preventDefault(); startNewRun(undefined, false); }
   };
   const onTick = (ticker: Ticker): void => {
     const dt = Math.min(0.05, ticker.deltaMS * 0.001); const worldDt = hitStop.consume(dt);
     stageClearSeq.update(dt, {
-      onCelebrate: (clearEv, bonusEv) => {
-        fxPool.triggerStageClearCelebration(clearEv, bonusEv); sfx.playStageClear(clearEv.stageNumber);
-        voiceAnnouncer.announceStageClear(); syncHud(undefined, undefined, true);
-      },
+      onCelebrate: (clearEv, bonusEv) => { fxPool.triggerStageClearCelebration(clearEv, bonusEv); sfx.playStageClear(clearEv.stageNumber); voiceAnnouncer.announceStageClear(); syncHud(undefined, undefined, true); },
       onOpenPicker: openBuffPickerNow,
     });
-    backgroundView.update(worldDt); hudView.update(dt); boardView.update(worldDt); trayView.update(worldDt); dragController.update(dt); skillBarView.update(dt); fxPool.update(worldDt); crtController.update(worldDt); bgm.update();
+    backgroundView.update(worldDt); hudView.update(dt); boardView.update(worldDt); trayView.update(worldDt); dragController.update(dt); skillBarView.update(dt); relicTooltip.update(dt); fxPool.update(worldDt); crtController.update(worldDt); bgm.update();
     const prevRem = runController.getRemainingTimeSeconds();
     if (prevRem !== null && worldDt > 0 && shouldTickStageTimer(screen, stageIntroActive, runController.getPhase())) {
       if (runController.tickTimer(worldDt)) enterRunOver();
@@ -291,7 +293,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   return () => {
     app.ticker.remove(onTick); window.removeEventListener('keydown', onKeyDown); window.removeEventListener('resize', handleResize);
     window.removeEventListener('orientationchange', handleResize); window.visualViewport?.removeEventListener('resize', handleResize);
-    overlays.destroy(); buffPicker.destroy(); bombController.destroy(); skillBarView.destroy(); unbindHitStop(); unbindSfx(); unbindVoice(); unbindHaptics();
+    overlays.destroy(); buffPicker.destroy(); bombController.destroy(); skillBarView.destroy(); relicTooltip.destroy(); unbindHitStop(); unbindSfx(); unbindVoice(); unbindHaptics();
     voiceAnnouncer.destroy(); bgm.destroy(); synthEngine.destroy(); haptics.destroy(); hudView.destroy(); debugBridge?.destroy(); safeProbe.remove();
     crtController.destroy(); fxPool.destroy(); dragController.destroy(); boardView.destroy(); trayView.destroy(); backgroundView.destroy(); atlasCache.destroy();
     app.destroy({ removeView: true }, { children: true });

@@ -134,6 +134,33 @@ describe('computePortraitLayout', () => {
     expect(layout.safeInsets).toEqual({ top: 0, right: 0, bottom: 20, left: 0 });
     assertLayoutInvariants(layout);
   });
+
+  it('reclaims tall iPhone spare space and collapses empty skill bar without moving HUD or board', () => {
+    const insets: SafeAreaInsets = { top: 59, right: 0, bottom: 34, left: 0 };
+    const withButtons = computePortraitLayout({ width: 393, height: 852 }, insets, { skillBarMode: 'buttons' });
+    const withHint = computePortraitLayout({ width: 393, height: 852 }, insets, { skillBarMode: 'hint' });
+    const withNone = computePortraitLayout({ width: 393, height: 852 }, insets, { skillBarMode: 'none' });
+
+    assertLayoutInvariants(withButtons);
+    assertLayoutInvariants(withHint);
+    assertLayoutInvariants(withNone);
+
+    // Tall iPhone expands HUD & Tray instead of dumping void below tray
+    expect(withButtons.hudRect.height).toBeGreaterThanOrEqual(146);
+    expect(withButtons.trayRect.height).toBeGreaterThanOrEqual(186);
+    expect(withButtons.skillBarRect.height).toBe(40);
+    expect(withHint.skillBarRect.height).toBe(20);
+    expect(withNone.skillBarRect.height).toBe(0);
+
+    // HUD & Board stay pixel-locked across skillBarMode transitions
+    expect(withNone.hudRect).toEqual(withButtons.hudRect);
+    expect(withNone.boardRect).toEqual(withButtons.boardRect);
+    expect(withHint.boardRect).toEqual(withButtons.boardRect);
+
+    // Tray pieces are enlarged (>= 19px per cell on iPhone 15 Pro)
+    expect(withNone.trayCellSize).toBeGreaterThanOrEqual(19);
+    expect(withButtons.trayCellSize).toBeGreaterThanOrEqual(19);
+  });
 });
 
 describe('coordinate helpers', () => {
