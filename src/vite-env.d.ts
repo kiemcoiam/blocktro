@@ -2,6 +2,7 @@
 
 interface ImportMetaEnv {
   readonly VITE_ENABLE_DEBUG?: string;
+  readonly VITE_LEADERBOARD_API_URL?: string;
 }
 
 interface ImportMeta {

@@ -10,6 +10,7 @@ import {
   getUiStrings,
   type Language,
 } from '../shared/i18n';
+import { getLeaderboardStrings } from '../shared/leaderboardI18n';
 import type { DifficultyMode, GameMode } from '../shared/types';
 
 export interface TitleOverlayPayload {
@@ -28,6 +29,7 @@ export interface TitleModeViewCallbacks {
   readonly onSelectGameMode?: (mode: GameMode) => void;
   readonly onSelectDifficulty?: (difficulty: DifficultyMode) => void;
   readonly onOpenSettings: () => void;
+  readonly onOpenLeaderboard?: () => void;
 }
 
 export interface TitleModeViewHandle {
@@ -114,9 +116,12 @@ export function createTitleModeView(callbacks: TitleModeViewCallbacks, signal: A
   seedRow.append(seedLabelEl, seedInput);
 
   const playBtn = makeBtn('crt-btn crt-btn--primary', '', () => callbacks.onPlay(seedInput.value), signal);
-  const settingsBtn = makeBtn('crt-btn crt-btn--secondary', '', callbacks.onOpenSettings, signal);
+  const leaderboardBtn = makeBtn('crt-btn crt-btn--secondary', '', () => callbacks.onOpenLeaderboard?.(), signal);
+  const settingsBtn = makeBtn('crt-btn crt-btn--ghost', '', callbacks.onOpenSettings, signal);
+  const secondaryRow = el('div', 'crt-actions-row');
+  secondaryRow.append(leaderboardBtn, settingsBtn);
   const actions = el('div', 'crt-actions');
-  actions.append(playBtn, settingsBtn);
+  actions.append(playBtn, secondaryRow);
 
   root.append(el('h1', 'crt-logo', 'BLOCKTRO'), tagline, modeRow, statGrid, diffBox, modeHintEl, dailyCard, seedRow, actions);
 
@@ -132,6 +137,7 @@ export function createTitleModeView(callbacks: TitleModeViewCallbacks, signal: A
     seedLabelEl.textContent = ui.seedLabel;
     seedInput.placeholder = ui.seedPlaceholder;
     playBtn.textContent = ui.btnPlay;
+    leaderboardBtn.textContent = getLeaderboardStrings(lang).btnOpenLeaderboard;
     settingsBtn.textContent = ui.btnSettings;
 
     (['ROGUELITE', 'CLASSIC', 'DAILY'] as const).forEach((m) => {

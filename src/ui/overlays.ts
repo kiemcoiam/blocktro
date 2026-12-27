@@ -3,6 +3,7 @@ import {
   DEFAULT_LANGUAGE, formatPauseMeta, formatSeedMeta, getBuffText,
   getNextLanguage, getUiStrings, type Language,
 } from '../shared/i18n';
+import { getLeaderboardStrings } from '../shared/leaderboardI18n';
 import type { BuffStack, DifficultyMode, GameMode, ThemePreference } from '../shared/types';
 import { getNextThemeMode, type ThemeMode } from '../themes/themeRegistry';
 import type { RunOverModel, StageIntroModel } from './hudModel';
@@ -21,31 +22,20 @@ export interface PauseOverlayPayload {
   readonly ownedStacks?: readonly BuffStack[];
 }
 export interface GameOverlaysCallbacks {
-  readonly onPlay: (rawSeed: string) => void;
-  readonly onSelectGameMode?: (mode: GameMode) => void;
-  readonly onSelectDifficulty?: (difficulty: DifficultyMode) => void;
-  readonly onOpenSettingsFromTitle: () => void;
-  readonly onResume: () => void;
-  readonly onRestartRun: () => void;
-  readonly onReturnTitle: () => void;
-  readonly onNewRun: () => void;
+  readonly onPlay: (rawSeed: string) => void; readonly onSelectGameMode?: (mode: GameMode) => void;
+  readonly onSelectDifficulty?: (difficulty: DifficultyMode) => void; readonly onOpenSettingsFromTitle: () => void;
+  readonly onOpenLeaderboard?: () => void; readonly onShareSeed?: () => Promise<string> | void;
+  readonly onResume: () => void; readonly onRestartRun: () => void; readonly onReturnTitle: () => void; readonly onNewRun: () => void;
   readonly onToggleSetting: (key: BooleanSettingKey, nextValue: boolean) => void;
-  readonly onChangeLanguage: (nextLanguage: Language) => void;
-  readonly onChangeThemeMode?: (nextMode: ThemeMode) => void;
-  readonly onChangeThemePreference?: (nextPref: ThemePreference) => void;
-  readonly onStageIntroDone: () => void;
+  readonly onChangeLanguage: (nextLanguage: Language) => void; readonly onChangeThemeMode?: (nextMode: ThemeMode) => void;
+  readonly onChangeThemePreference?: (nextPref: ThemePreference) => void; readonly onStageIntroDone: () => void;
 }
 export interface GameOverlaysController {
-  setLanguage: (lang: Language) => void;
-  showTitle: (payload: TitleOverlayPayload) => void;
-  showStageIntro: (model: StageIntroModel) => void;
-  dismissStageIntro: () => void;
-  isStageIntroVisible: () => boolean;
-  showPause: (payload: PauseOverlayPayload) => void;
-  updatePauseSettings: (settings: AppSettings) => void;
-  showRunOver: (model: RunOverModel) => void;
-  hideModal: () => void;
-  destroy: () => void;
+  setLanguage: (lang: Language) => void; showTitle: (payload: TitleOverlayPayload) => void;
+  showStageIntro: (model: StageIntroModel) => void; dismissStageIntro: () => void; isStageIntroVisible: () => boolean;
+  showPause: (payload: PauseOverlayPayload) => void; updatePauseSettings: (settings: AppSettings) => void;
+  showRunOver: (model: RunOverModel) => void; setRunOverSubmitStatus: (text: string | null, ok?: boolean) => void;
+  hideModal: () => void; destroy: () => void;
 }
 
 interface ToggleRowHandle {
@@ -118,6 +108,7 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
     onSelectGameMode: callbacks.onSelectGameMode,
     onSelectDifficulty: callbacks.onSelectDifficulty,
     onOpenSettings: callbacks.onOpenSettingsFromTitle,
+    onOpenLeaderboard: callbacks.onOpenLeaderboard,
   }, signal);
 
   // 2. Pause / Settings View
@@ -161,15 +152,29 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
   const newBestBadge = el('span', 'crt-badge crt-badge--best'); newBestBadge.hidden = true;
   const newBestStageBadge = el('span', 'crt-badge crt-badge--stage'); newBestStageBadge.hidden = true;
   const dailyOfficialBadge = el('span', 'crt-badge crt-badge--stage'); dailyOfficialBadge.hidden = true;
+  const submitStatusBadge = el('span', 'crt-badge crt-badge--sync'); submitStatusBadge.hidden = true;
   const finalScoreStat = createStatBox(true);
   const midStat = createStatBox();
   const bestScoreStat = createStatBox(true);
   const overGrid = el('div', 'crt-stat-grid'); overGrid.append(finalScoreStat.box, midStat.box, bestScoreStat.box);
   const overSeedMeta = el('p', 'crt-meta');
   const newRunBtn = makeBtn('crt-btn crt-btn--primary', '', callbacks.onNewRun, signal);
+  const overLeaderboardBtn = makeBtn('crt-btn crt-btn--secondary', '', () => callbacks.onOpenLeaderboard?.(), signal);
+  const shareSeedBtn = makeBtn('crt-btn crt-btn--secondary', '', () => {
+    const res = callbacks.onShareSeed?.();
+    if (res && typeof (res as Promise<string>).then === 'function') {
+      void (res as Promise<string>).then((toast) => {
+        if (toast) {
+          shareSeedBtn.textContent = toast;
+          setTimeout(() => { shareSeedBtn.textContent = getLeaderboardStrings(currentLang).btnShareSeed; }, 1800);
+        }
+      });
+    }
+  }, signal);
+  const overSocialRow = el('div', 'crt-actions-row'); overSocialRow.append(overLeaderboardBtn, shareSeedBtn);
   const overTitleBtn = makeBtn('crt-btn crt-btn--ghost', '', callbacks.onReturnTitle, signal);
-  const overActions = el('div', 'crt-actions'); overActions.append(newRunBtn, overTitleBtn);
-  runOverView.append(runOverHeading, failBadge, newBestBadge, newBestStageBadge, dailyOfficialBadge, overGrid, overSeedMeta, overActions);
+  const overActions = el('div', 'crt-actions'); overActions.append(newRunBtn, overSocialRow, overTitleBtn);
+  runOverView.append(runOverHeading, failBadge, newBestBadge, newBestStageBadge, dailyOfficialBadge, submitStatusBadge, overGrid, overSeedMeta, overActions);
   panel.append(titleView.root, pauseView, runOverView);
   mountParent.appendChild(modalBackdrop);
 
@@ -229,6 +234,8 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
     newBestStageBadge.textContent = ui.badgeNewBestStage; dailyOfficialBadge.textContent = ui.badgeDailyOfficial;
     finalScoreStat.labelEl.textContent = ui.statFinal; midStat.labelEl.textContent = ui.statStage;
     bestScoreStat.labelEl.textContent = ui.statBest; newRunBtn.textContent = ui.btnNewRun;
+    const lbUi = getLeaderboardStrings(lang);
+    overLeaderboardBtn.textContent = lbUi.btnOpenLeaderboard; shareSeedBtn.textContent = lbUi.btnShareSeed;
     overTitleBtn.textContent = ui.btnTitleScreen;
     if (lastRunOverModel) syncRunOverMeta(lastRunOverModel, lang);
     syncSettingsPills();
@@ -266,11 +273,18 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
       newBestBadge.hidden = !model.isNewBest;
       newBestStageBadge.hidden = !model.isNewBestStage;
       dailyOfficialBadge.hidden = !(model.gameMode === 'DAILY' && model.isDailyOfficialRun);
+      submitStatusBadge.hidden = true;
       finalScoreStat.value.textContent = formatScore(model.finalScore);
       midStat.value.textContent = model.gameMode === 'CLASSIC' ? String(model.linesCleared) : `${model.stageReached} / ${model.bestStage}`;
       bestScoreStat.value.textContent = formatScore(model.bestScore);
       syncRunOverMeta(model, currentLang);
       runOverView.hidden = false; modalBackdrop.hidden = false;
+    },
+    setRunOverSubmitStatus(text: string | null, ok = true): void {
+      if (!text) { submitStatusBadge.hidden = true; return; }
+      submitStatusBadge.textContent = text;
+      submitStatusBadge.className = ok ? 'crt-badge crt-badge--sync-ok' : 'crt-badge crt-badge--sync';
+      submitStatusBadge.hidden = false;
     },
     hideModal(): void { modalBackdrop.hidden = true; hideAllViews(); },
     destroy(): void { stageIntro.destroy(); abort.abort(); modalBackdrop.remove(); },

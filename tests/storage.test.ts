@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BLOCKTRO_STORAGE_KEY,
+  DEFAULT_PLAYER_PROFILE,
   DEFAULT_SETTINGS,
   STORAGE_SCHEMA_VERSION,
   createCapacitorPreferencesAdapter,
@@ -46,6 +47,8 @@ describe('platform/storage', () => {
       classicRecord: { bestScore: 0, bestLines: 0, bestCombo: 0 },
       dailyRecords: {},
       settings: DEFAULT_SETTINGS,
+      playerProfile: DEFAULT_PLAYER_PROFILE,
+      pendingSubmissions: [],
     });
     expect(parsePersistedState('{not-json')).toEqual({
       version: STORAGE_SCHEMA_VERSION,
@@ -55,6 +58,8 @@ describe('platform/storage', () => {
       classicRecord: { bestScore: 0, bestLines: 0, bestCombo: 0 },
       dailyRecords: {},
       settings: DEFAULT_SETTINGS,
+      playerProfile: DEFAULT_PLAYER_PROFILE,
+      pendingSubmissions: [],
     });
     expect(parsePersistedState(JSON.stringify({ bestScore: 3450, settings: { bgmMuted: true } }))).toEqual({
       version: STORAGE_SCHEMA_VERSION,
@@ -67,6 +72,8 @@ describe('platform/storage', () => {
         crtEnabled: true, sfxMuted: false, bgmMuted: true, voiceMuted: false,
         language: 'en', difficulty: 'NORMAL', gameMode: 'ROGUELITE', themeMode: 'dark', themePreference: 'AUTO',
       },
+      playerProfile: DEFAULT_PLAYER_PROFILE,
+      pendingSubmissions: [],
     });
   });
 

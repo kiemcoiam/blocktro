@@ -3,6 +3,7 @@ import { ALL_BUFF_IDS, BUFF_DEFINITIONS } from '../src/core/buffs';
 import { ALL_OBJECTIVE_TYPES, OBJECTIVE_TITLES, createObjectiveConfig, createObjectiveState } from '../src/core/objectives';
 import { RunController } from '../src/core/runController';
 import {
+  DEFAULT_PLAYER_PROFILE,
   DEFAULT_SETTINGS,
   STORAGE_SCHEMA_VERSION,
   createCapacitorPreferencesAdapter,
@@ -208,6 +209,8 @@ describe('shared/i18n — bilingual EN / VI completeness & storage compatibility
         crtEnabled: false, sfxMuted: true, bgmMuted: false, voiceMuted: false,
         language: 'en', difficulty: 'NORMAL', gameMode: 'ROGUELITE', themeMode: 'dark', themePreference: 'AUTO',
       },
+      playerProfile: DEFAULT_PLAYER_PROFILE,
+      pendingSubmissions: [],
     });
 
     // Invalid language values safely fall back
