@@ -1,15 +1,15 @@
 import { Application, Container, type Ticker } from 'pixi.js';
 import { BgmController } from '../audio/bgm'; import { SfxController } from '../audio/sfx'; import { SynthEngine } from '../audio/synthEngine'; import { VoiceAnnouncer } from '../audio/voiceAnnouncer';
-import { getRewardCardMeta } from '../core/buffs'; import { getPieceById } from '../core/pieces'; import { RunController } from '../core/runController';
+import { getRewardCardMeta } from '../core/buffs'; import { getDailyChallengeInfo } from '../core/gameModes'; import { getPieceById } from '../core/pieces'; import { RunController } from '../core/runController';
 import type { DebugBridgeHandle } from '../debug/debugBridge';
 import { createHapticsController } from '../platform/haptics'; import { createStorageService, type AppSettings } from '../platform/storage';
 import { createDomainEventBus } from '../shared/eventBus'; import { formatBombBlastHint, formatHazardDropHint, formatRewardAcquiredHint, getUiStrings, type Language } from '../shared/i18n';
-import { TRAY_SIZE, type DifficultyMode, type ThemeId } from '../shared/types';
-import { DEFAULT_THEME_ID, getNextThemeId, getThemeDefinition, selectStageTheme, syncDomThemeMode, toCssHex, type ThemeDefinition, type ThemeMode } from '../themes/themeRegistry';
+import { TRAY_SIZE, type DifficultyMode, type GameMode, type ThemeId, type ThemePreference } from '../shared/types';
+import { DEFAULT_THEME_ID, getNextThemeId, getThemeDefinition, resolveThemeForStage, syncDomThemeMode, toCssHex, type ThemeDefinition, type ThemeMode } from '../themes/themeRegistry';
 import { createTileAtlasCache } from '../themes/tileTextures';
 import { createBuffPickerOverlay } from '../ui/buffPickerOverlay';
-import { buildHudViewModel, buildRunOverModel, buildStageIntroModel, canInteractWithBoard, formatMoveHint, isNewBestScore, isNewBestStage, resolveRunSeed, shouldTickStageTimer, type HudTone, type UiScreen } from '../ui/hudModel';
-import { HudView, hudToneToColor } from '../ui/hudView'; import { createGameOverlays } from '../ui/overlays';
+import { buildHudViewModel, buildStageIntroModel, canInteractWithBoard, formatMoveHint, resolveRunSeed, shouldTickStageTimer, type HudTone, type UiScreen } from '../ui/hudModel';
+import { HudView, hudToneToColor } from '../ui/hudView'; import { buildTitlePayload, finalizeRunOver, getActiveModeBaseline, recordStageClearIfApplicable } from '../ui/modeSessionHelper'; import { createGameOverlays } from '../ui/overlays';
 import { buildRelicTooltipModel } from '../ui/relicTooltipModel'; import { RelicTooltipView } from '../ui/relicTooltipView';
 import { BackgroundView } from './backgroundView'; import { BoardView } from './boardView'; import { BombController } from './bombController';
 import { HitStopController } from './brickPhysics'; import { createCrtFilterController } from './crtFilter'; import { DragController, type DragHost } from './dragController';
@@ -29,38 +29,27 @@ const timerBucket = (s: number): number => (s < 10 ? Math.floor(s * 10) : Math.c
 
 export async function mountApp(container: HTMLElement): Promise<() => void> {
   const cappedResolution = clampResolution(window.devicePixelRatio || 1);
-  const storage = createStorageService(); await storage.load();
-  const initCfg = storage.getSettings();
-  let activeThemeId: ThemeId = DEFAULT_THEME_ID;
-  let activeThemeMode: ThemeMode = initCfg.themeMode;
-  let activeTheme: ThemeDefinition = getThemeDefinition(activeThemeId, activeThemeMode);
+  const storage = createStorageService(); await storage.load(); const initCfg = storage.getSettings();
+  let activeThemePref: ThemePreference = initCfg.themePreference; let activeThemeId: ThemeId = activeThemePref === 'AUTO' ? DEFAULT_THEME_ID : activeThemePref;
+  let activeThemeMode: ThemeMode = initCfg.themeMode; let activeTheme: ThemeDefinition = getThemeDefinition(activeThemeId, activeThemeMode);
+  const app = new Application(); await app.init({ antialias: true, backgroundColor: activeTheme.ui.appBg, resolution: cappedResolution, autoDensity: true, resizeTo: container, powerPreference: 'high-performance' });
+  const debugBridgeMod = DEBUG_ENABLED ? await import('../debug/debugBridge') : null; container.replaceChildren(app.canvas);
 
-  const app = new Application();
-  await app.init({ antialias: true, backgroundColor: activeTheme.ui.appBg, resolution: cappedResolution, autoDensity: true, resizeTo: container, powerPreference: 'high-performance' });
-  const debugBridgeMod = DEBUG_ENABLED ? await import('../debug/debugBridge') : null;
-  container.replaceChildren(app.canvas);
-
-  const safeProbe = createSafeAreaProbe();
-  const atlasCache = createTileAtlasCache(app.renderer, { resolution: cappedResolution });
-  const initialAtlas = atlasCache.getAtlas(activeThemeId, activeThemeMode);
-  const backgroundView = new BackgroundView(app.renderer, activeTheme, cappedResolution);
+  const safeProbe = createSafeAreaProbe(); const atlasCache = createTileAtlasCache(app.renderer, { resolution: cappedResolution });
+  const initialAtlas = atlasCache.getAtlas(activeThemeId, activeThemeMode); const backgroundView = new BackgroundView(app.renderer, activeTheme, cappedResolution);
   const eventBus = createDomainEventBus(); const runController = new RunController({ seed: INITIAL_SEED, eventBus });
   const boardView = new BoardView(initialAtlas, eventBus); const trayView = new TrayView(initialAtlas);
   const hitStop = new HitStopController(); const unbindHitStop = hitStop.bindEvents(eventBus);
   const synthEngine = new SynthEngine({ sfxMuted: initCfg.sfxMuted, bgmMuted: initCfg.bgmMuted });
-  const sfx = new SfxController(synthEngine, activeThemeId); const unbindSfx = sfx.bindEvents(eventBus, true);
-  const bgm = new BgmController(synthEngine, activeThemeId);
+  const sfx = new SfxController(synthEngine, activeThemeId); const unbindSfx = sfx.bindEvents(eventBus, true); const bgm = new BgmController(synthEngine, activeThemeId);
   const voiceAnnouncer = new VoiceAnnouncer({ engine: synthEngine, language: initCfg.language, muted: initCfg.voiceMuted, deferStageClearVoice: true }); const unbindVoice = voiceAnnouncer.bindEvents(eventBus);
-  const haptics = createHapticsController(); const unbindHaptics = haptics.bindEvents(eventBus);
-  const stageClearSeq = new StageClearSequence();
+  const haptics = createHapticsController(); const unbindHaptics = haptics.bindEvents(eventBus); const stageClearSeq = new StageClearSequence();
 
-  let debugBridge: DebugBridgeHandle | null = null;
-  let screen: UiScreen = 'TITLE'; let pauseFromTitle = false; let stageIntroActive = false;
-  let activeLang: Language = initCfg.language; let activeDifficulty: DifficultyMode = initCfg.difficulty;
-  let bestBeforeRun = storage.getBestScore(activeDifficulty); let bestStageBeforeRun = storage.getBestStage(activeDifficulty); let autoSeedCounter = 0;
-  let lastStageBoardStats = { obstacleCount: 0, goldCount: 0 };
-  let lastStageThemeKey = `${runController.getState().seed}:${runController.getState().stageNumber}`;
-  let activeSkillBarMode: SkillBarMode = 'none';
+  let debugBridge: DebugBridgeHandle | null = null; let screen: UiScreen = 'TITLE'; let pauseFromTitle = false; let stageIntroActive = false;
+  let activeLang: Language = initCfg.language; let activeGameMode: GameMode = initCfg.gameMode; let activeDifficulty: DifficultyMode = initCfg.difficulty;
+  const initBase = getActiveModeBaseline(storage, activeGameMode, activeDifficulty);
+  let bestBeforeRun = initBase.bestScore; let bestStageBeforeRun = initBase.bestStage; let autoSeedCounter = 0;
+  let lastStageBoardStats = { obstacleCount: 0, goldCount: 0 }; let lastStageThemeKey = `${runController.getState().seed}:${runController.getState().stageNumber}`; let activeSkillBarMode: SkillBarMode = 'none';
   const nextAutoSeed = (): number => (((Date.now() & 0x7fffffff) ^ Math.imul(++autoSeedCounter, 2654435761)) >>> 0) || 1;
   const colorToTone = (c?: number): HudTone | undefined =>
     c === undefined ? undefined : c === activeTheme.ui.accentGold ? 'gold' : c === activeTheme.ui.accentSecondary ? 'magenta' : c === activeTheme.ui.textMuted ? 'muted' : 'cyan';
@@ -75,23 +64,23 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   const relicTooltip = new RelicTooltipView({ onDismiss: () => skillBarView.setSelectedBuffId(null) });
   const cancelInteractions = (): void => { dragController.cancelActiveDrag(); bombController.setArmed(false); relicTooltip.hide(); };
   const canDragPlay = (): boolean => runController.getPhase() === 'PLAYING' && canInteractWithBoard(screen, stageIntroActive, bombController.isArmed());
-  const showStageIntro = (): void => { stageIntroActive = true; overlays.showStageIntro(buildStageIntroModel(runController.getState(), activeTheme, activeLang, lastStageBoardStats)); };
+  const showStageIntro = (): void => {
+    const st = runController.getState(); const dailyRec = st.dailyDateKey ? storage.getDailyRecord(st.dailyDateKey) : null; stageIntroActive = true;
+    overlays.showStageIntro(buildStageIntroModel(st, activeTheme, activeLang, { ...lastStageBoardStats, dailyOfficialDone: dailyRec?.officialScore !== null && dailyRec !== null }));
+  };
   const closeTransient = (): void => { stageClearSeq.reset(); cancelInteractions(); overlays.dismissStageIntro(); stageIntroActive = false; };
-
   const applyTheme = (themeId: ThemeId, animateTransition = true): void => {
     activeThemeId = themeId; activeTheme = getThemeDefinition(themeId, activeThemeMode);
-    app.renderer.background.color = activeTheme.ui.appBg;
-    syncDomThemeMode(activeThemeMode, toCssHex(activeTheme.ui.appBg));
+    app.renderer.background.color = activeTheme.ui.appBg; syncDomThemeMode(activeThemeMode, toCssHex(activeTheme.ui.appBg));
     const atlas = atlasCache.getAtlas(themeId, activeThemeMode);
-    backgroundView.setTheme(activeTheme, animateTransition); boardView.setTextures(atlas); fxPool.setTheme(activeTheme);
-    trayView.setTextures(atlas); dragController.setTextures(atlas); hudView.setTheme(activeTheme); skillBarView.setTheme(activeTheme.ui, activeThemeMode); relicTooltip.setTheme(activeTheme.ui, activeThemeMode);
-    sfx.setTheme(themeId); bgm.setTheme(themeId);
+    backgroundView.setTheme(activeTheme, animateTransition); boardView.setTextures(atlas); fxPool.setTheme(activeTheme); trayView.setTextures(atlas); dragController.setTextures(atlas);
+    hudView.setTheme(activeTheme); skillBarView.setTheme(activeTheme.ui, activeThemeMode); relicTooltip.setTheme(activeTheme.ui, activeThemeMode); sfx.setTheme(themeId); bgm.setTheme(themeId);
   };
   const applyThemeMode = (mode: ThemeMode): void => { activeThemeMode = mode; crtController.setThemeMode(mode); applyTheme(activeThemeId, false); syncHud(); };
+  const applyThemePreference = (pref: ThemePreference): void => { activeThemePref = pref; const st = runController.getState(); lastStageThemeKey = `${st.seed}:${st.stageNumber}`; applyTheme(resolveThemeForStage(activeThemePref, st.stageNumber, st.seed, null), true); syncHud(); };
   const syncThemeForCurrentStage = (animateTransition = true): void => {
-    const st = runController.getState(); const key = `${st.seed}:${st.stageNumber}`;
-    if (key === lastStageThemeKey) return;
-    lastStageThemeKey = key; applyTheme(selectStageTheme(st.stageNumber, st.seed, st.stageNumber > 1 ? activeThemeId : null), animateTransition);
+    const st = runController.getState(); const key = `${st.seed}:${st.stageNumber}`; if (key === lastStageThemeKey) return;
+    lastStageThemeKey = key; applyTheme(resolveThemeForStage(activeThemePref, st.stageNumber, st.seed, st.stageNumber > 1 ? activeThemeId : null), animateTransition);
   };
   const syncPlayability = (): void => {
     const board = runController.getBoard(); const playable = screen === 'PLAYING' && runController.getPhase() === 'PLAYING';
@@ -99,8 +88,9 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   };
   const syncHud = (hintOverride?: string, hintColor?: number, deferScoreRoll = false): void => {
     const state = runController.getState(); const settings = storage.getSettings(); synthEngine.setDucked(screen !== 'PLAYING');
+    const baseline = getActiveModeBaseline(storage, state.gameMode, state.difficulty, state.dailyDateKey);
     const model = buildHudViewModel({
-      state, bestScore: storage.getBestScore(state.difficulty), bestBeforeRun, bombArmed: bombController.isArmed(),
+      state, bestScore: baseline.bestScore, bestBeforeRun, bombArmed: bombController.isArmed(),
       audioMuted: settings.sfxMuted && settings.bgmMuted, debugEnabled: DEBUG_ENABLED, language: activeLang, hintOverride, hintToneOverride: colorToTone(hintColor),
     });
     skillBarView.sync(state.buffs, state.phase, bombController.isArmed(), model.needsRescue);
@@ -120,18 +110,16 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   };
   const openTitleScreen = (): void => {
     closeTransient(); buffPicker.hide(); screen = 'TITLE'; pauseFromTitle = false;
-    const rec = storage.getModeRecord(activeDifficulty);
-    overlays.showTitle({ bestScore: rec.bestScore, bestStage: rec.bestStage, difficulty: activeDifficulty }); syncPlayability(); syncHud();
+    overlays.showTitle(buildTitlePayload(storage, activeGameMode, activeDifficulty)); syncPlayability(); syncHud();
   };
   const openPauseModal = (fromTitle: boolean): void => {
     closeTransient(); pauseFromTitle = fromTitle; screen = 'PAUSED'; synthEngine.setDucked(true); const st = runController.getState();
-    overlays.showPause({ stageNumber: st.stageNumber, runScore: st.runScore, seed: st.seed, difficulty: st.difficulty, settings: storage.getSettings(), fromTitle, ownedStacks: st.buffs.stacks }); syncPlayability();
+    overlays.showPause({ stageNumber: st.stageNumber, runScore: st.runScore, seed: st.seed, gameMode: st.gameMode, difficulty: st.difficulty, settings: storage.getSettings(), fromTitle, ownedStacks: st.buffs.stacks }); syncPlayability();
   };
   const resumeFromPause = (): void => { if (pauseFromTitle) openTitleScreen(); else { overlays.hideModal(); screen = 'PLAYING'; syncPlayability(); syncHud(); } };
   const enterRunOver = (): void => {
-    closeTransient(); buffPicker.hide(); const st = runController.getState();
-    storage.recordRunProgress(st.runScore, st.stageNumber, st.difficulty); screen = 'RUN_OVER';
-    overlays.showRunOver(buildRunOverModel(st, storage.getBestScore(st.difficulty), isNewBestScore(st.runScore, bestBeforeRun), activeLang, storage.getBestStage(st.difficulty), isNewBestStage(st.stageNumber, bestStageBeforeRun)));
+    closeTransient(); buffPicker.hide(); const st = runController.getState(); screen = 'RUN_OVER';
+    overlays.showRunOver(finalizeRunOver(storage, st, bestBeforeRun, bestStageBeforeRun, activeLang));
     syncPlayability(); syncHud(); debugBridge?.overlay.refreshNow();
   };
   const openBuffPickerNow = (): void => {
@@ -141,7 +129,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   };
   const syncPhaseOverlays = (hasMoveCombo = false): void => {
     const st = runController.getState();
-    if (st.phase === 'STAGE_CLEARED') { storage.recordRunProgress(st.runScore, st.stageNumber, st.difficulty); if (!buffPicker.isVisible() && !stageClearSeq.isActive()) stageClearSeq.begin(hasMoveCombo); return; }
+    if (st.phase === 'STAGE_CLEARED') { recordStageClearIfApplicable(storage, st); if (!buffPicker.isVisible() && !stageClearSeq.isActive()) stageClearSeq.begin(hasMoveCombo); return; }
     stageClearSeq.reset(); if (buffPicker.isVisible()) buffPicker.hide();
     if (st.phase === 'RUN_OVER') { if (screen !== 'RUN_OVER') enterRunOver(); return; }
     if (screen === 'BUFF_PICKER' || screen === 'RUN_OVER') { overlays.hideModal(); screen = 'PLAYING'; }
@@ -153,21 +141,21 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   };
   const startNewRun = (seedInput?: number | string, skipIntro = false): void => {
     closeTransient(); overlays.hideModal(); buffPicker.hide(); fxPool.reset(); crtController.resetFlash(); boardView.resetPhysics(); hitStop.reset();
-    bestBeforeRun = storage.getBestScore(activeDifficulty); bestStageBeforeRun = storage.getBestStage(activeDifficulty);
-    runController.startRun(typeof seedInput === 'string' ? resolveRunSeed(seedInput, nextAutoSeed) : (seedInput ?? nextAutoSeed()), undefined, activeDifficulty);
+    const dailyInfo = activeGameMode === 'DAILY' ? getDailyChallengeInfo() : null;
+    const base = getActiveModeBaseline(storage, activeGameMode, activeDifficulty, dailyInfo?.dateKey);
+    bestBeforeRun = base.bestScore; bestStageBeforeRun = base.bestStage;
+    const resolvedSeed = dailyInfo ? dailyInfo.seed : (typeof seedInput === 'string' ? resolveRunSeed(seedInput, nextAutoSeed) : (seedInput ?? nextAutoSeed()));
+    runController.startRun(resolvedSeed, undefined, activeDifficulty, activeGameMode, dailyInfo?.dateKey ?? null);
     hudView.snapScore(runController.getState().runScore);
     lastStageThemeKey = ''; debugBridge?.onReset(runController.getState().seed);
-    screen = 'PLAYING'; syncAll(true); if (!skipIntro) showStageIntro();
+    screen = 'PLAYING'; syncAll(true); if (!skipIntro && activeGameMode !== 'CLASSIC') showStageIntro();
   };
 
   let trayRefilledThisMove = false; let goldSpawnedThisMove = false; let hazardDroppedThisMove = 0; let shieldSavedThisMove = false;
   eventBus.on('STAGE_STARTED', (e) => { lastStageBoardStats = { obstacleCount: e.obstacleCount ?? 0, goldCount: e.goldCount ?? 0 }; });
-  eventBus.on('STAGE_CLEARED', (e) => stageClearSeq.captureStageCleared(e));
-  eventBus.on('SCORE_GAINED', (e) => stageClearSeq.captureStageBonus(e));
-  eventBus.on('TRAY_REFILLED', () => { trayRefilledThisMove = true; });
-  eventBus.on('GOLD_TILES_SPAWNED', () => { goldSpawnedThisMove = true; });
-  eventBus.on('HAZARD_TILES_SPAWNED', ({ cells }) => { hazardDroppedThisMove = cells.length; });
-  eventBus.on('SHIELD_TRIGGERED', () => { shieldSavedThisMove = true; });
+  eventBus.on('STAGE_CLEARED', (e) => stageClearSeq.captureStageCleared(e)); eventBus.on('SCORE_GAINED', (e) => stageClearSeq.captureStageBonus(e));
+  eventBus.on('TRAY_REFILLED', () => { trayRefilledThisMove = true; }); eventBus.on('GOLD_TILES_SPAWNED', () => { goldSpawnedThisMove = true; });
+  eventBus.on('HAZARD_TILES_SPAWNED', ({ cells }) => { hazardDroppedThisMove = cells.length; }); eventBus.on('SHIELD_TRIGGERED', () => { shieldSavedThisMove = true; });
 
   const hudView = new HudView({
     onPauseTap: () => { if (screen === 'PLAYING') openPauseModal(false); else if (screen === 'TITLE') openPauseModal(true); },
@@ -175,11 +163,13 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   });
   const overlays = createGameOverlays({
     onPlay: (rawSeed) => { synthEngine.unlock(); voiceAnnouncer.preloadLanguage(activeLang); startNewRun(rawSeed, false); }, onOpenSettingsFromTitle: () => openPauseModal(true),
-    onSelectDifficulty: (diff) => { activeDifficulty = diff; storage.updateSettings({ difficulty: diff }); const r = storage.getModeRecord(diff); overlays.showTitle({ bestScore: r.bestScore, bestStage: r.bestStage, difficulty: diff }); },
+    onSelectGameMode: (mode) => { activeGameMode = mode; storage.updateSettings({ gameMode: mode }); overlays.showTitle(buildTitlePayload(storage, activeGameMode, activeDifficulty)); },
+    onSelectDifficulty: (diff) => { activeDifficulty = diff; storage.updateSettings({ difficulty: diff }); overlays.showTitle(buildTitlePayload(storage, activeGameMode, activeDifficulty)); },
     onResume: resumeFromPause, onRestartRun: () => startNewRun(undefined, false), onReturnTitle: openTitleScreen, onNewRun: () => startNewRun(undefined, false),
     onToggleSetting: (key, nextValue) => { synthEngine.unlock(); applySettings({ [key]: nextValue }); if (key === 'sfxMuted' && !nextValue) sfx.playPickup(1); },
     onChangeLanguage: (nextLang) => { const u = storage.updateSettings({ language: nextLang }); overlays.updatePauseSettings(u); applyLanguage(u.language); },
     onChangeThemeMode: (nextMode) => { const u = storage.updateSettings({ themeMode: nextMode }); overlays.updatePauseSettings(u); applyThemeMode(u.themeMode); },
+    onChangeThemePreference: (pref) => { const u = storage.updateSettings({ themePreference: pref }); overlays.updatePauseSettings(u); applyThemePreference(u.themePreference); },
     onStageIntroDone: () => { stageIntroActive = false; },
   });
   const buffPicker = createBuffPickerOverlay({

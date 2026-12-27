@@ -3,15 +3,15 @@
 > File này là "bộ nhớ dài hạn" giúp mọi phiên chat mới nắm toàn cảnh trong 15 giây mà không cần đọc lại lịch sử chat cũ.
 
 - **Cập nhật lần cuối**: 2026-12-27
-- **Giai đoạn hiện tại**: `iPhone HUD Layout, Interactive Relic Tooltip & Translucent CRT Polish` (Đã merge PR #21 `fix/ui-mobile-polish` vào `main`; hoàn thành PR nhánh `feat/ui-hud-relic-tooltip` sẵn sàng merge)
-- **Nhánh Git hiện tại**: `feat/ui-hud-relic-tooltip`
+- **Giai đoạn hiện tại**: `M4.7 — Classic Endless, Daily Challenge (Seed YYYYMMDD) & Theme Selector` (Đã merge PR #22 `feat/ui-hud-relic-tooltip` vào `main`; hoàn thành nhánh `feat/m4-7-classic-daily-modes` sẵn sàng merge)
+- **Nhánh Git hiện tại**: `feat/m4-7-classic-daily-modes`
 - **Quy ước nhánh đã chốt với User**: Khi bắt đầu Milestone mới mà PR trước đang `OPEN`, **luôn tự động merge PR cũ vào `main` trước rồi tách nhánh mới sạch từ `main`** (không cần hỏi lại).
 - **Định hướng Sản phẩm & Kiếm tiền đã chốt với User (2026-12-27)**:
   - **Mô hình kiếm tiền (0% Quảng Cáo)**: **Free-to-Try → Mua 1 lần mở khóa Trọn đời ($2.99–$3.99)** (không gắn AdMob/ATT tracking; tải miễn phí chơi chế độ Thường đầu game/2 Theme đầu → 1 gói IAP Non-Consumable mở vĩnh viễn Chế độ Khó, Endless vô tận, 5+ Theme CRT, Daily Challenge & Bảng Xếp Hạng; bắt buộc có nút `Restore Purchases`).
   - **Chế độ chơi mới**: Bổ sung **Classic Endless Mode** (xếp hình 8×8 cổ điển vô tận) + **Daily Challenge** (chung 1 `seed` theo ngày).
   - **Bảng Xếp Hạng Online**: Kết hợp **Apple Game Center** (Bạn bè + Global) và **VPS riêng của user (`d:\app\vps`, 2 VPS sẵn có)** để làm **Top Thế Giới + Top Quốc Gia (🇻🇳...) + Daily Challenge** kèm xác thực điểm chống hack bằng `src/core/` Replay.
 - **GitHub Repo**: `https://github.com/kiemcoiam/blocktro` (**Public** — không giới hạn phút GitHub Actions cho build `macos-latest` iOS; **TUYỆT ĐỐI KHÔNG** commit secret/key/`.p12`/`.p8`/`.mobileprovision`/`.env`, chỉ lưu trong GitHub Encrypted Secrets)
-- **Trạng thái Build / Test**: `npm run typecheck` (0 lỗi), `npm run test` (192/192 pass — 26 files), `npm run build` (pass — 0 lỗi, strip 100% mã debug khỏi bản Production)
+- **Trạng thái Build / Test**: `npm run typecheck` (0 lỗi), `npm run test` (198/198 pass — 27 files), `npm run build` (pass — 0 lỗi, strip 100% mã debug khỏi bản Production)
 
 ---
 
@@ -55,23 +55,27 @@
   - **Fix đè chữ nút `BOM (2)` & bỏ trùng chữ Pact** (`src/render/skillBarView.ts`, `src/render/app.ts`): tính khoảng trống thực tế theo nút kỹ năng đang hiện, không lặp chữ Pact ở cả HUD trên lẫn thanh kỹ năng.
   - **Tăng kích thước dễ bấm cho iPhone & xem Relic trong Pause** (`src/render/layout.ts`, `src/render/skillBarView.ts`, `src/ui/overlays.ts`, `src/ui/overlays.css`): nâng chiều cao nút `BOM / ĐỔI KHAY` lên `38px` (gọn ngang `136px`, có viền nổi), tăng chiều cao dải huy hiệu Relic (`23px`, chữ `11.5px`), hiển thị danh sách Relic đầy đủ kèm mô tả trong màn Tạm Dừng.
   - **Hoàn thiện chi tiết iOS & Light Mode** (`src/ui/hudView.ts`, `src/ui/overlays.ts`, `src/ui/overlays.css`, `src/ui/buffPickerOverlay.css`, `src/shared/rewardI18n.ts`): làm sắc nét số Điểm Tổng ở Light Mode, chuẩn hóa phân tách hàng nghìn `33,135` ở Title & Game Over, chống cắt dấu `NGẪU NHIÊN` trên Safari iOS, đồng bộ 100% tiếng Việt `"Vĩnh Viễn"` ở thẻ Bí Ẩn/Đánh Đổi, tự ẩn phím tắt PC (`[1]..[4]`, `SPACE / ENTER`) trên màn hình cảm ứng & cân đối 4 thẻ 2×2.
-- [x] `iPhone HUD Layout, Interactive Relic Tooltip & Translucent CRT` *(nhánh `feat/ui-hud-relic-tooltip`)*:
+- [x] `iPhone HUD Layout, Interactive Relic Tooltip & Translucent CRT` *(đã merge PR #22 vào `main`)*:
   - **Thu hồi khoảng trống đáy màn hình iPhone & co dải kỹ năng trống** (`src/render/layout.ts`, `src/render/app.ts`): mở rộng `HUD` (tới `156px`) & `Tray` (tới `204px`) sau khi ưu tiên bàn cờ 8×8 tối đa; thêm `skillBarMode: 'none' | 'hint' | 'buttons'` giúp Màn 1 mất hẳn khoảng trắng `44px` trên khay và phóng to mảnh gạch khay (`trayCellSize` tới `20px`) mà không xê dịch HUD/bàn cờ.
   - **Phóng to điều khiển HUD & hạ độ đục kính mờ lộ nền CRT** (`src/ui/hudView.ts`, `src/render/boardView.ts`, `src/render/trayView.ts`, `src/themes/tileTextures.ts`): phóng to nút Pause `II` (`36×30px`), chữ `MÀN` / `KỶ LỤC` & tự căn giữa hộp Điểm Tổng; hạ nhẹ độ đục các tấm nền (`alpha ~0.74–0.80`) giúp 5 bức tranh CRT động lộ rõ có chiều sâu ở cả Light & Dark Mode.
-  - **Huy hiệu Relic có icon + Popover giải thích tác dụng khi bấm** (`src/ui/relicTooltipModel.ts`, `src/ui/relicTooltipView.ts`, `src/render/skillBarView.ts`): thêm icon trực quan (`🛡/🔥/⚡/🎲/💣/★/⏱/🧲`), nâng huy hiệu lên `28px` bấm được, chạm mở thẻ giải thích đầy đủ tác dụng + trạng thái lượt/cấp trực tiếp (tự đóng sau 4.8s, chạm ngoài hoặc khi kéo gạch) + `tests/relicTooltip.test.ts` & test layout mới (192/192 pass).
+  - **Huy hiệu Relic có icon + Popover giải thích tác dụng khi bấm** (`src/ui/relicTooltipModel.ts`, `src/ui/relicTooltipView.ts`, `src/render/skillBarView.ts`): thêm icon trực quan (`🛡/🔥/⚡/🎲/💣/★/⏱/🧲`), nâng huy hiệu lên `28px` bấm được, chạm mở thẻ giải thích đầy đủ tác dụng + trạng thái lượt/cấp trực tiếp (tự đóng sau 4.8s, chạm ngoài hoặc khi kéo gạch) + `tests/relicTooltip.test.ts` & test layout mới.
+- [x] `M4.7` *(nhánh `feat/m4-7-classic-daily-modes`)*:
+  - **Classic Endless Mode (8×8 cổ điển vô tận)** (`src/core/gameModes.ts`, `src/core/runController.ts`, `src/core/runSnapshot.ts`, `src/ui/hudModel.ts`): bàn cờ trống không gạch cản/mục tiêu/đồng hồ/Relic, chỉ kết thúc khi `NO_VALID_MOVES`, vào thẳng bàn chơi không qua Stage Intro, lưu kỷ lục tách biệt (`bestScore`, `bestLines`, `bestCombo`).
+  - **Daily Challenge (Thử Thách Hằng Ngày chung 1 Seed `YYYYMMDD`)** (`src/core/gameModes.ts`, `src/platform/storageSchema.ts`, `src/platform/storage.ts`, `src/ui/modeSessionHelper.ts`, `src/ui/titleModeView.ts`): tự sinh `seed = YYYYMMDD` đồng nhất luật chuẩn `NORMAL` cho mọi người chơi, khóa bất biến điểm/màn **lượt chính thức đầu tiên** khi hoàn tất lượt (`RUN_OVER`) và vẫn cho luyện lại để nâng `TODAY BEST` (lưu tối đa 30 ngày gần nhất).
+  - **Bộ chọn Chủ đề CRT (Theme Selector)** (`src/themes/themeRegistry.ts`, `src/ui/themeSelectorView.ts`, `src/ui/overlays.ts`, `src/render/app.ts`): chọn tức thì `AUTO / TỰ XOAY` (xoay vòng mỗi màn) hoặc cố định 1 trong 5 chủ đề CRT kèm chấm màu live đồng bộ cả Dark & Light Mode + âm thanh BGM/SFX.
+  - Song ngữ `EN / VI` hoàn chỉnh (`src/shared/i18nCatalog.ts`, `src/shared/i18n.ts`) + `tests/gameModes.test.ts` (6 tests mới, tổng 198/198 pass).
 
 ## Đang Làm / Chờ Duyệt
-- [ ] PR `feat/ui-hud-relic-tooltip` đã sẵn sàng merge vào `main` ở đầu phiên tiếp theo.
+- [ ] PR `feat/m4-7-classic-daily-modes` đã sẵn sàng merge vào `main` ở đầu phiên tiếp theo.
 
 ## Lỗi Đã Biết / Nợ Kỹ Thuật
 - Chưa có.
 
 ## Bước Tiếp Theo (Phiên Chat Kế Tiếp)
-- **Mục tiêu**: `M4.7 — Chế Độ Chơi Classic Endless, Daily Challenge (Chung Seed) & Theme Selector` (`docs/ROADMAP.md` Mục `M4.7`)
-- **Nhánh dự kiến**: `feat/m4-7-classic-daily-modes` (tự động merge PR `feat/ui-hud-relic-tooltip` vào `main` trước nếu đang mở, rồi tách từ `main`)
+- **Mục tiêu**: `M4.8 — Bảng Xếp Hạng Online (Thế Giới, Quốc Gia, Bạn Bè) qua VPS Riêng + Replay Anti-Cheat` (`docs/ROADMAP.md` Mục `M4.8`)
+- **Nhánh dự kiến**: `feat/m4-8-online-leaderboard` (tự động merge PR `feat/m4-7-classic-daily-modes` vào `main` trước nếu đang mở, rồi tách từ `main`)
 - **Lộ trình tiếp nối đã chốt**:
-  1. `M4.7`: Classic Endless Mode + Daily Challenge + Theme Selector
-  2. `M4.8`: Bảng Xếp Hạng Online (Thế giới, Quốc gia, Bạn bè) qua VPS riêng (`d:\app\vps`) + Replay Anti-Cheat
-  3. `M5.1`: Capacitor iOS Native + Game Center + App Icon / Splash Screen
-  4. `M5.2`: Free-to-Try + 1 lần Mua Mở Khóa Trọn Đời ($2.99–$3.99, 0% Quảng cáo, có `Restore Purchases`)
-  5. `M5.3`: GitHub Actions macOS Build Pipeline & TestFlight Readiness
+  1. `M4.8`: Bảng Xếp Hạng Online (Thế giới, Quốc gia, Bạn bè) qua VPS riêng (`d:\app\vps`) + Replay Anti-Cheat
+  2. `M5.1`: Capacitor iOS Native + Game Center + App Icon / Splash Screen
+  3. `M5.2`: Free-to-Try + 1 lần Mua Mở Khóa Trọn Đời ($2.99–$3.99, 0% Quảng cáo, có `Restore Purchases`)
+  4. `M5.3`: GitHub Actions macOS Build Pipeline & TestFlight Readiness

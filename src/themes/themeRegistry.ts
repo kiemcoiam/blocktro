@@ -1,4 +1,4 @@
-import type { ThemeId, TileColorId } from '../shared/types';
+import type { ThemeId, ThemePreference, TileColorId } from '../shared/types';
 import {
   DEFAULT_THEME_MODE, LIGHT_THEME_REGISTRY, SUPPORTED_THEME_MODES,
   getNextThemeMode, isThemeMode, resolveAccentForMode, syncDomThemeMode,
@@ -54,6 +54,9 @@ export interface ThemeDefinition {
 
 export const THEME_IDS: readonly ThemeId[] = ['DEEP_SPACE', 'SOLAR_DESERT', 'ABYSSAL_SEA', 'MIDNIGHT_SKY', 'ALIEN_PLANET'];
 export const DEFAULT_THEME_ID: ThemeId = 'DEEP_SPACE';
+export const DEFAULT_THEME_PREFERENCE: ThemePreference = 'AUTO';
+export const isThemeId = (value: unknown): value is ThemeId => typeof value === 'string' && THEME_IDS.includes(value as ThemeId);
+export const isThemePreference = (value: unknown): value is ThemePreference => value === 'AUTO' || isThemeId(value);
 
 const sw = (base: number, light: number, dark: number, core: number, border: number): TileSwatch => ({
   base, light, dark, core, border,
@@ -234,64 +237,40 @@ export function toCssHex(color: number): string {
 }
 
 function mixUint32(value: number): number {
-  let h = value >>> 0;
-  h ^= h >>> 16;
-  h = Math.imul(h, 0x85ebca6b) >>> 0;
-  h ^= h >>> 13;
-  h = Math.imul(h, 0xc2b2ae35) >>> 0;
-  return (h ^ (h >>> 16)) >>> 0;
+  let h = value >>> 0; h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b) >>> 0;
+  h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35) >>> 0; return (h ^ (h >>> 16)) >>> 0;
 }
 
 function buildSeededCycle(cycleIndex: number, seed: number, forbiddenFirst: ThemeId | null): ThemeId[] {
   const bag: ThemeId[] = [...THEME_IDS];
   let state = mixUint32((seed >>> 0) ^ Math.imul(cycleIndex + 1, 0x9e3779b1));
   for (let i = bag.length - 1; i > 0; i -= 1) {
-    state = mixUint32(state + i + 0x6d2b79f5);
-    const j = state % (i + 1);
-    const tmp = bag[i]!;
-    bag[i] = bag[j]!;
-    bag[j] = tmp;
+    state = mixUint32(state + i + 0x6d2b79f5); const j = state % (i + 1);
+    const tmp = bag[i]!; bag[i] = bag[j]!; bag[j] = tmp;
   }
-  if (forbiddenFirst !== null && bag[0] === forbiddenFirst) {
-    const tmp = bag[0]!;
-    bag[0] = bag[1]!;
-    bag[1] = tmp;
-  }
+  if (forbiddenFirst !== null && bag[0] === forbiddenFirst) { const tmp = bag[0]!; bag[0] = bag[1]!; bag[1] = tmp; }
   return bag;
 }
 
-/**
- * Deterministic stage-to-theme mapping:
- * - Visits all 5 themes once per 5-stage cycle (no starvation).
- * - Guarantees stage N NEVER repeats stage N-1 across cycle boundaries.
- */
+/** Deterministic stage-to-theme mapping: visits all 5 themes per cycle and never repeats stage N-1. */
 export function resolveStageTheme(stageNumber: number, seed: number): ThemeId {
-  const safeStage = Math.max(1, Math.floor(stageNumber));
-  const zeroBased = safeStage - 1;
+  const zeroBased = Math.max(1, Math.floor(stageNumber)) - 1;
   const targetCycle = Math.floor(zeroBased / THEME_IDS.length);
   const slotInCycle = zeroBased % THEME_IDS.length;
-
-  let prevCycleLast: ThemeId | null = null;
-  let cycle: ThemeId[] = [];
-  for (let c = 0; c <= targetCycle; c += 1) {
-    cycle = buildSeededCycle(c, seed, prevCycleLast);
-    prevCycleLast = cycle[cycle.length - 1]!;
-  }
+  let prevCycleLast: ThemeId | null = null; let cycle: ThemeId[] = [];
+  for (let c = 0; c <= targetCycle; c += 1) { cycle = buildSeededCycle(c, seed, prevCycleLast); prevCycleLast = cycle[cycle.length - 1]!; }
   return cycle[slotInCycle]!;
 }
 
-/**
- * Selects the theme for a stage while also guarding against manual Debug overrides
- * so advancing to the next stage never stays on `previousThemeId`.
- */
-export function selectStageTheme(
-  stageNumber: number,
-  seed: number,
-  previousThemeId?: ThemeId | null,
-): ThemeId {
+/** Selects the theme for a stage while guarding against repeating `previousThemeId`. */
+export function selectStageTheme(stageNumber: number, seed: number, previousThemeId?: ThemeId | null): ThemeId {
   const resolved = resolveStageTheme(stageNumber, seed);
-  if (previousThemeId && resolved === previousThemeId) {
-    return getNextThemeId(resolved);
-  }
-  return resolved;
+  return previousThemeId && resolved === previousThemeId ? getNextThemeId(resolved) : resolved;
+}
+
+/** Resolves stage theme respecting user's Theme Selector preference (`AUTO` or pinned `ThemeId`). */
+export function resolveThemeForStage(
+  preference: ThemePreference, stageNumber: number, seed: number, previousThemeId?: ThemeId | null,
+): ThemeId {
+  return preference === 'AUTO' ? selectStageTheme(stageNumber, seed, previousThemeId) : preference;
 }

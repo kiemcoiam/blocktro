@@ -11,6 +11,7 @@ import type { CellCoord, CellValue, PieceInstance, TileColorId } from './types';
 
 export * from './rewardTypes';
 
+export type GameMode = 'ROGUELITE' | 'CLASSIC' | 'DAILY';
 export type DifficultyMode = 'NORMAL' | 'HARD';
 export type StageIntensity = 'CHILL' | 'STANDARD' | 'SPICY';
 export type ScoreGainSource = 'PLACE' | 'CLEAR' | 'BOMB' | 'STAGE_BONUS' | 'REWARD';
@@ -35,6 +36,8 @@ export type ThemeId =
   | 'ABYSSAL_SEA'
   | 'MIDNIGHT_SKY'
   | 'ALIEN_PLANET';
+
+export type ThemePreference = 'AUTO' | ThemeId;
 
 export type RunFailReason = 'NO_VALID_MOVES' | 'TIME_UP' | 'OUT_OF_MOVES';
 export type RunPhase = 'PLAYING' | 'STAGE_CLEARED' | 'RUN_OVER';
@@ -126,6 +129,8 @@ export interface RunSnapshot {
   readonly kind: typeof RUN_SNAPSHOT_KIND;
   readonly version: typeof RUN_SNAPSHOT_VERSION;
   readonly seed: number;
+  readonly gameMode?: GameMode;
+  readonly dailyDateKey?: string | null;
   readonly difficulty: DifficultyMode;
   readonly stageIntensity?: StageIntensity;
   readonly rngState: number;
@@ -147,6 +152,8 @@ export interface RunSnapshot {
 
 export interface RunStateView {
   readonly seed: number;
+  readonly gameMode: GameMode;
+  readonly dailyDateKey: string | null;
   readonly difficulty: DifficultyMode;
   readonly stageIntensity: StageIntensity;
   readonly stageNumber: number;
@@ -170,7 +177,7 @@ export interface RunStateView {
 }
 
 export type RunCommand =
-  | { readonly type: 'START_RUN'; readonly seed: number | string; readonly forcedObjective?: ObjectiveType; readonly difficulty?: DifficultyMode }
+  | { readonly type: 'START_RUN'; readonly seed: number | string; readonly forcedObjective?: ObjectiveType; readonly difficulty?: DifficultyMode; readonly gameMode?: GameMode; readonly dailyDateKey?: string | null }
   | { readonly type: 'PLACE_PIECE'; readonly slotIndex: number; readonly row: number; readonly col: number }
   | { readonly type: 'TICK_TIMER'; readonly dtSeconds: number }
   | { readonly type: 'NEXT_STAGE'; readonly forcedObjective?: ObjectiveType; readonly allowFromAnyPhase?: boolean }
@@ -190,6 +197,8 @@ export type RunCommand =
 export interface DomainEventMap {
   RUN_STARTED: {
     readonly seed: number;
+    readonly gameMode?: GameMode;
+    readonly dailyDateKey?: string | null;
     readonly difficulty: DifficultyMode;
     readonly stageNumber: number;
     readonly objectiveType: ObjectiveType;
@@ -250,6 +259,8 @@ export interface DomainEventMap {
   };
   RUN_FAILED: {
     readonly stageNumber: number;
+    readonly gameMode?: GameMode;
+    readonly dailyDateKey?: string | null;
     readonly difficulty?: DifficultyMode;
     readonly runScore: number;
     readonly reason: RunFailReason;

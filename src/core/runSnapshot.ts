@@ -29,6 +29,7 @@ import {
   isStageBoostId,
 } from './buffs';
 import { DEFAULT_DIFFICULTY, DEFAULT_STAGE_INTENSITY, isDifficultyMode, isStageIntensity } from './difficulty';
+import { DEFAULT_GAME_MODE, isDailyDateKey, isGameMode } from './gameModes';
 import { isObjectiveType } from './objectives';
 import { getPieceById } from './pieces';
 import { normalizeSeed } from './rng';
@@ -209,6 +210,8 @@ export function parseRunSnapshotJson(rawJson: string): RunSnapshot {
     throw new Error('Snapshot scoreState is invalid');
   }
 
+  const gameMode = isGameMode(r.gameMode) ? r.gameMode : DEFAULT_GAME_MODE;
+  const dailyDateKey = isDailyDateKey(r.dailyDateKey) ? r.dailyDateKey : null;
   const difficulty: DifficultyMode = isDifficultyMode(r.difficulty) ? r.difficulty : DEFAULT_DIFFICULTY;
   const stageIntensity = isStageIntensity(r.stageIntensity) ? r.stageIntensity : DEFAULT_STAGE_INTENSITY;
 
@@ -216,6 +219,8 @@ export function parseRunSnapshotJson(rawJson: string): RunSnapshot {
     kind: RUN_SNAPSHOT_KIND,
     version: RUN_SNAPSHOT_VERSION,
     seed: normalizeSeed(r.seed),
+    gameMode,
+    dailyDateKey,
     difficulty,
     stageIntensity,
     rngState: normalizeSeed(r.rngState),
