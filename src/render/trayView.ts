@@ -268,15 +268,15 @@ export class TrayView {
     this.backdropGraphics.clear();
     this.backdropGraphics
       .roundRect(trayRect.x, trayRect.y, trayRect.width, trayRect.height, 12)
-      .fill({ color: palette.trayBg, alpha: light ? 0.96 : 0.92 })
-      .stroke({ width: 1.5, color: palette.trayBorder, alpha: light ? 0.62 : 0.45 });
+      .fill({ color: palette.trayBg, alpha: light ? 0.78 : 0.76 })
+      .stroke({ width: 1.5, color: palette.trayBorder, alpha: light ? 0.66 : 0.48 });
 
     for (let i = 0; i < TRAY_SIZE; i += 1) {
       const rect = traySlotRects[i]!;
       this.backdropGraphics
         .roundRect(rect.x, rect.y, rect.width, rect.height, 9)
-        .fill({ color: palette.slotBg, alpha: light ? 0.95 : 0.9 })
-        .stroke({ width: 1, color: palette.slotBorder, alpha: light ? 0.44 : 0.24 });
+        .fill({ color: palette.slotBg, alpha: light ? 0.74 : 0.72 })
+        .stroke({ width: 1, color: palette.slotBorder, alpha: light ? 0.48 : 0.28 });
 
       // Crisp retro corner accents inside each tray slot
       const tick = 5;

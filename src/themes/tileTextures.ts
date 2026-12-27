@@ -33,24 +33,24 @@ function drawEmptyCell(g: Graphics, x: number, y: number, size: number, swatch: 
 
   if (isLight) {
     g.roundRect(x + inset, y + inset, inner, inner, radius)
-      .fill({ color: swatch.base, alpha: 0.96 })
-      .stroke({ width: 2, color: swatch.dark, alpha: 0.9 });
+      .fill({ color: swatch.base, alpha: 0.74 })
+      .stroke({ width: 2, color: swatch.dark, alpha: 0.86 });
     const wellPad = inset + Math.max(3, Math.round(size * 0.07));
     const wellSize = size - wellPad * 2;
     g.roundRect(x + wellPad, y + wellPad, wellSize, wellSize, Math.max(2, radius - 3))
-      .fill({ color: swatch.core, alpha: 0.65 })
-      .stroke({ width: 1, color: swatch.light, alpha: 0.72 });
+      .fill({ color: swatch.core, alpha: 0.44 })
+      .stroke({ width: 1, color: swatch.light, alpha: 0.62 });
     return;
   }
 
   g.roundRect(x + inset, y + inset, inner, inner, radius)
-    .fill({ color: swatch.base, alpha: 0.85 })
-    .stroke({ width: 2, color: swatch.dark, alpha: 0.95 });
+    .fill({ color: swatch.base, alpha: 0.68 })
+    .stroke({ width: 2, color: swatch.dark, alpha: 0.92 });
 
   const wellPad = inset + Math.max(3, Math.round(size * 0.07));
   const wellSize = size - wellPad * 2;
   g.roundRect(x + wellPad, y + wellPad, wellSize, wellSize, Math.max(2, radius - 3))
-    .fill({ color: swatch.core, alpha: 0.35 })
+    .fill({ color: swatch.core, alpha: 0.25 })
     .stroke({ width: 1, color: swatch.light, alpha: 0.22 });
 }
 

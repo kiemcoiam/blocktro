@@ -112,16 +112,39 @@
   5. **Xem rõ mục tiêu đầu màn trước khi vào chơi (Manual Stage Intro Ready)**: Màn giới thiệu đầu mỗi màn hiển thị đầy đủ **Số Màn / Boss / Độ khó + Mục tiêu chi tiết + Các hiệu ứng Màn Sau / Đánh Đổi đang áp dụng** và **KHÔNG tự tắt vội sau 1.35s** — giữ nguyên đồng hồ & bàn cờ ở trạng thái chờ cho tới khi người chơi bấm nút **`PLAY / BẮT ĐẦU`** (hoặc chạm / nhấn `Space`/`Enter`) mới chính thức vào màn chơi.
 - **Done khi**: Lưới 4 thẻ 2×2 và màn giới thiệu mục tiêu chờ bấm Bắt Đầu hiển thị sắc nét song ngữ `EN / VI` trên iPhone, cả 4 nhóm thẻ hoạt động chuẩn qua các màn, có unit test xác định.
 
+### `M4.7` — Chế Độ Chơi Classic Endless & Daily Challenge (Cùng Seed Theo Ngày)
+- **Nhánh**: `feat/m4-7-classic-daily-modes`
+- **Mục tiêu**: Mở rộng thêm 2 chế độ chơi được ưa chuộng song song với chế độ Roguelite (`NORMAL / HARD`):
+  1. **Classic Endless Mode**: Xếp hình 8×8 cổ điển vô tận (không mục tiêu màn, không đồng hồ, không Relic), tập trung chuỗi Combo & điểm kỷ lục riêng (`bestClassicScore`).
+  2. **Daily Challenge (Thử Thách Hằng Ngày)**: Tự sinh `seed = YYYYMMDD` chung cho mọi người chơi trong ngày, lưu kỷ lục ngày & trạng thái lượt chính thức đầu tiên trong ngày.
+  3. **Theme Selector**: Cho phép người chơi xem/chọn chủ đề CRT yêu thích (từ 5 chủ đề sẵn có + hỗ trợ mở rộng Theme mới).
+- **Done khi**: Chơi mượt cả 3 chế độ (`ROGUELITE`, `CLASSIC`, `DAILY`) song ngữ `EN / VI`, lưu kỷ lục tách biệt, 100% deterministic theo `seed` + unit tests đầy đủ.
+
+### `M4.8` — Bảng Xếp Hạng Online (Thế Giới, Quốc Gia, Bạn Bè) qua VPS Riêng + Replay Anti-Cheat
+- **Nhánh**: `feat/m4-8-online-leaderboard`
+- **Mục tiêu**: Xây dựng hệ thống Bảng Xếp Hạng Online gọn nhẹ chạy trên VPS riêng của user (`d:\app\vps`) kết hợp sẵn cầu nối **Apple Game Center**:
+  1. **Backend API nhẹ (Node.js/TypeScript + SQLite/Postgres)**: Endpoint gửi điểm kèm Replay JSON (`seed + moves`), chạy lại `src/core/` trên server để xác thực điểm thật (chống hack 100%), phân loại theo **Thế giới (Global)**, **Quốc gia (`VN`, `US`...)**, và **Daily / Classic / Normal / Hard**.
+  2. **Màn hình Bảng Xếp Hạng trong game**: 3 tab gọn (`THẾ GIỚI / QUỐC GIA / BẠN BÈ`), hiển thị Top 100 + hạng hiện tại của người chơi, đặt nickname/quốc kỳ & nút Share mã Seed thách đấu.
+- **Done khi**: Gửi/đọc bảng xếp hạng mượt trên PC & iPhone, có fallback offline an toàn, replay verification pass unit tests.
+
 ---
 
-## Milestone 5 — Đóng Gói iOS Native (Capacitor) & Xuất Bản App Store / TestFlight
+## Milestone 5 — Đóng Gói iOS Native (Capacitor), Mở Khóa Full (0% Quảng Cáo) & App Store
 
-### `M5.1` — Tích Hợp Capacitor iOS, Taptic Haptics, App Icon & Splash Screen
+### `M5.1` — Tích Hợp Capacitor iOS, Taptic Haptics, Game Center, App Icon & Splash Screen
 - **Nhánh**: `feat/m5-1-capacitor-ios`
-- **Mục tiêu**: Cấu hình Capacitor, plugin Haptics & Preferences native, bộ App Icon retro chuẩn iOS, Splash Screen, tắt Debug Flag cho bản Production.
+- **Mục tiêu**: Cấu hình Capacitor iOS, plugin Haptics & Preferences native, cầu nối Apple Game Center, bộ App Icon retro chuẩn iOS, Splash Screen, tắt Debug Flag cho bản Production.
 - **Done khi**: Cấu trúc thư mục `ios/` hoàn chỉnh, sẵn sàng build Xcode.
 
-### `M5.2` — GitHub Actions macOS Build Pipeline & TestFlight Readiness
-- **Nhánh**: `feat/m5-2-ios-ci-release`
-- **Mục tiêu**: Tạo `.github/workflows/ios-build.yml` trên runner `macos-latest` để build archive/IPA tự động (hoặc checklist ngắn gọn nếu bạn thuê Mac vài giờ để ký & upload lên App Store Connect).
+### `M5.2` — Mô Hình Free-to-Try + Mua 1 Lần Mở Khóa Trọn Đời ($2.99–$3.99, 0% Quảng Cáo)
+- **Nhánh**: `feat/m5-2-iap-full-unlock`
+- **Mục tiêu**: Triển khai mô hình kiếm tiền sạch **0% quảng cáo** (không AdMob, không ATT tracking):
+  1. **Chơi thử Miễn phí**: Chơi thoải mái chế độ Thường đến hết Màn 5 (hoặc 2 Theme đầu) & Classic cơ bản.
+  2. **1 gói IAP Non-Consumable ("MỞ KHÓA TRỌN ĐỜI" — $2.99–$3.99)** qua StoreKit 2 / RevenueCat: mở vĩnh viễn Chế độ Khó, Endless vượt Màn 5+, toàn bộ 5+ Theme CRT, Daily Challenge & Bảng Xếp Hạng đầy đủ.
+  3. **Bắt buộc chuẩn Apple Guideline 3.1.1**: Màn hình giới thiệu gói minh bạch + nút **`Restore Purchases / Khôi phục giao dịch`**.
+- **Done khi**: Luồng khóa/mở khóa, Restore Purchases & mock Sandbox StoreKit pass 100% unit tests + UX sạch sẽ không ép buộc.
+
+### `M5.3` — GitHub Actions macOS Build Pipeline & TestFlight Readiness
+- **Nhánh**: `feat/m5-3-ios-ci-release`
+- **Mục tiêu**: Tạo `.github/workflows/ios-build.yml` trên runner `macos-latest` để build archive/IPA tự động (hoặc checklist ngắn gọn nếu thuê Mac ký & upload lên App Store Connect).
 - **Done khi**: Cài được bản build thật lên iPhone qua TestFlight, chạy mượt 60fps, sẵn sàng nộp duyệt App Store!
