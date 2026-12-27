@@ -293,7 +293,7 @@ export class BoardView {
     const { palette } = this.atlas;
     const isLight = palette.mode === 'light';
     this.frameGraphics.clear().roundRect(f.x, f.y, f.width, f.height, 10)
-      .fill({ color: palette.boardBg, alpha: isLight ? 0.78 : 0.76 })
-      .stroke({ width: isLight ? 2.2 : 2, color: palette.boardBorder, alpha: isLight ? 0.80 : 0.66 });
+      .fill({ color: palette.boardBg, alpha: isLight ? 0.34 : 0.38 })
+      .stroke({ width: isLight ? 2.2 : 2, color: palette.boardBorder, alpha: isLight ? 0.82 : 0.70 });
   }
 }

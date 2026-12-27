@@ -245,15 +245,15 @@ export class HudView {
     if (!this.layout) return;
     const { hudRect } = this.layout;
     this.panelBg.clear().roundRect(hudRect.x, hudRect.y, hudRect.width, hudRect.height, 12)
-      .fill({ color: this.ui.hudPanelBg, alpha: this.isLight ? 0.80 : 0.78 }).stroke({ width: 1.5, color: this.ui.hudPanelBorder, alpha: this.isLight ? 0.68 : 0.52 });
+      .fill({ color: this.ui.hudPanelBg, alpha: this.isLight ? 0.46 : 0.48 }).stroke({ width: 1.5, color: this.ui.hudPanelBorder, alpha: this.isLight ? 0.72 : 0.58 });
     const plateW = this.scorePlateW;
     this.scorePlate.clear()
       .roundRect(this.scoreAnchorX - plateW / 2, this.scoreAnchorY - this.scorePlateH / 2, plateW, this.scorePlateH, 9)
-      .fill({ color: this.ui.hudBannerBg, alpha: this.isLight ? 0.86 : 0.80 }).stroke({ width: 1.2, color: this.ui.accentPrimary, alpha: this.isLight ? 0.56 : 0.4 });
+      .fill({ color: this.ui.hudBannerBg, alpha: this.isLight ? 0.68 : 0.66 }).stroke({ width: 1.2, color: this.ui.accentPrimary, alpha: this.isLight ? 0.62 : 0.48 });
     this.pauseBtn.root.position.set(this.pauseX, this.pauseY);
     this.pauseBtn.root.hitArea = new Rectangle(-8, -8, PAUSE_W + 16, PAUSE_H + 16);
     this.pauseBtn.bg.clear().roundRect(0, 0, PAUSE_W, PAUSE_H, 8)
-      .fill({ color: this.ui.hudBannerBg, alpha: 0.94 }).stroke({ width: 1.5, color: this.ui.accentGold, alpha: 0.78 });
+      .fill({ color: this.ui.hudBannerBg, alpha: this.isLight ? 0.62 : 0.58 }).stroke({ width: 1.5, color: this.ui.accentGold, alpha: 0.82 });
     this.pauseBtn.label.style.fill = this.ui.accentGold;
     this.pauseBtn.label.position.set(PAUSE_W / 2, PAUSE_H / 2);
     this.redrawScoreHalo();
@@ -267,7 +267,7 @@ export class HudView {
     if (this.lastBannerColor === borderColor) return;
     this.lastBannerColor = borderColor;
     this.bannerBg.clear().roundRect(this.bannerX, this.bannerY, this.bannerW, this.bannerH, 6)
-      .fill({ color: this.ui.hudBannerBg, alpha: this.isLight ? 0.82 : 0.78 }).stroke({ width: 1.1, color: borderColor, alpha: 0.56 });
+      .fill({ color: this.ui.hudBannerBg, alpha: this.isLight ? 0.54 : 0.52 }).stroke({ width: 1.1, color: borderColor, alpha: 0.62 });
   }
 
   private redrawProgressBar(ratio: number, color: number): void {
