@@ -31,7 +31,9 @@ describe('platform/storage', () => {
       voiceMuted: false,
       language: 'en',
       difficulty: 'NORMAL',
+      gameMode: 'ROGUELITE',
       themeMode: 'dark',
+      themePreference: 'AUTO',
     });
   });
 
@@ -41,6 +43,8 @@ describe('platform/storage', () => {
       bestScore: 0,
       bestStage: 0,
       records: { NORMAL: { bestScore: 0, bestStage: 0 }, HARD: { bestScore: 0, bestStage: 0 } },
+      classicRecord: { bestScore: 0, bestLines: 0, bestCombo: 0 },
+      dailyRecords: {},
       settings: DEFAULT_SETTINGS,
     });
     expect(parsePersistedState('{not-json')).toEqual({
@@ -48,6 +52,8 @@ describe('platform/storage', () => {
       bestScore: 0,
       bestStage: 0,
       records: { NORMAL: { bestScore: 0, bestStage: 0 }, HARD: { bestScore: 0, bestStage: 0 } },
+      classicRecord: { bestScore: 0, bestLines: 0, bestCombo: 0 },
+      dailyRecords: {},
       settings: DEFAULT_SETTINGS,
     });
     expect(parsePersistedState(JSON.stringify({ bestScore: 3450, settings: { bgmMuted: true } }))).toEqual({
@@ -55,7 +61,12 @@ describe('platform/storage', () => {
       bestScore: 3450,
       bestStage: 0,
       records: { NORMAL: { bestScore: 3450, bestStage: 0 }, HARD: { bestScore: 0, bestStage: 0 } },
-      settings: { crtEnabled: true, sfxMuted: false, bgmMuted: true, voiceMuted: false, language: 'en', difficulty: 'NORMAL', themeMode: 'dark' },
+      classicRecord: { bestScore: 0, bestLines: 0, bestCombo: 0 },
+      dailyRecords: {},
+      settings: {
+        crtEnabled: true, sfxMuted: false, bgmMuted: true, voiceMuted: false,
+        language: 'en', difficulty: 'NORMAL', gameMode: 'ROGUELITE', themeMode: 'dark', themePreference: 'AUTO',
+      },
     });
   });
 
@@ -77,14 +88,20 @@ describe('platform/storage', () => {
     expect(equal).toEqual({ bestScore: 1800, isNewBest: false });
 
     const updated = serviceA.updateSettings({ crtEnabled: false, sfxMuted: true });
-    expect(updated).toEqual({ crtEnabled: false, sfxMuted: true, bgmMuted: false, voiceMuted: false, language: 'en', difficulty: 'NORMAL', themeMode: 'dark' });
+    expect(updated).toEqual({
+      crtEnabled: false, sfxMuted: true, bgmMuted: false, voiceMuted: false,
+      language: 'en', difficulty: 'NORMAL', gameMode: 'ROGUELITE', themeMode: 'dark', themePreference: 'AUTO',
+    });
     await serviceA.flush();
 
     // Simulate page reload with a fresh service instance over the same storage.
     const serviceB = createStorageService(adapter);
     const reloaded = await serviceB.load();
     expect(reloaded.bestScore).toBe(1800);
-    expect(reloaded.settings).toEqual({ crtEnabled: false, sfxMuted: true, bgmMuted: false, voiceMuted: false, language: 'en', difficulty: 'NORMAL', themeMode: 'dark' });
+    expect(reloaded.settings).toEqual({
+      crtEnabled: false, sfxMuted: true, bgmMuted: false, voiceMuted: false,
+      language: 'en', difficulty: 'NORMAL', gameMode: 'ROGUELITE', themeMode: 'dark', themePreference: 'AUTO',
+    });
   });
 
   it('works asynchronously with Capacitor Preferences adapter contract', async () => {

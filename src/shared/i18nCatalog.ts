@@ -1,4 +1,4 @@
-import type { BuffId, DifficultyMode, ObjectiveType, RunFailReason, StageIntensity, ThemeId } from './types';
+import type { BuffId, DifficultyMode, GameMode, ObjectiveType, RunFailReason, StageIntensity, ThemeId } from './types';
 
 export type Language = 'en' | 'vi';
 
@@ -16,6 +16,7 @@ export interface UiStrings {
   readonly btnPlay: string; readonly btnSettings: string;
   readonly pauseHeading: string; readonly settingsHeading: string;
   readonly settingLanguage: string; readonly settingThemeMode: string; readonly themeDark: string; readonly themeLight: string;
+  readonly settingThemeSelect: string; readonly themeAuto: string;
   readonly settingCrt: string;
   readonly settingSfx: string; readonly settingBgm: string; readonly settingVoice: string;
   readonly toggleOn: string; readonly toggleOff: string;
@@ -25,8 +26,11 @@ export interface UiStrings {
   readonly introReadyHint: string; readonly introModifiersLabel: string;
   readonly introProPrefix: string; readonly introConPrefix: string;
   readonly runOverHeading: string;
-  readonly badgeNewBest: string; readonly badgeNewBestStage: string;
-  readonly statFinal: string; readonly statStage: string; readonly statBest: string;
+  readonly badgeNewBest: string; readonly badgeNewBestStage: string; readonly badgeDailyOfficial: string;
+  readonly statFinal: string; readonly statStage: string; readonly statLines: string; readonly statBest: string;
+  readonly classicBestLinesLabel: string; readonly classicBannerPrefix: string;
+  readonly dailyOfficialLabel: string; readonly dailyTodayBestLabel: string;
+  readonly dailyOfficialReady: string; readonly dailyPracticeBadge: string;
   readonly btnNewRun: string; readonly buffAriaLabel: string;
   readonly buffNewRelic: string; readonly buffSkip: string;
   readonly hudAudioOn: string; readonly hudAudioMuted: string;
@@ -49,6 +53,7 @@ export const UI_STRINGS: Readonly<Record<Language, UiStrings>> = Object.freeze({
     btnPlay: 'PLAY', btnSettings: 'SETTINGS',
     pauseHeading: 'PAUSED', settingsHeading: 'SETTINGS',
     settingLanguage: 'LANGUAGE', settingThemeMode: 'THEME MODE', themeDark: 'DARK', themeLight: 'LIGHT',
+    settingThemeSelect: 'CRT THEME', themeAuto: 'AUTO',
     settingCrt: 'CRT SHADER',
     settingSfx: 'SFX AUDIO', settingBgm: 'BGM MUSIC', settingVoice: 'AI VOICE PRAISE',
     toggleOn: 'ON', toggleOff: 'OFF',
@@ -57,8 +62,11 @@ export const UI_STRINGS: Readonly<Record<Language, UiStrings>> = Object.freeze({
     introTapToPlay: 'TAP OR PRESS SPACE / ENTER', introStartBtn: 'START STAGE',
     introReadyHint: 'TIMER PAUSED UNTIL YOU START', introModifiersLabel: 'ACTIVE THIS STAGE',
     introProPrefix: '+ PRO', introConPrefix: '- CON', runOverHeading: 'RUN OVER',
-    badgeNewBest: 'NEW BEST!', badgeNewBestStage: 'NEW BEST STAGE!',
-    statFinal: 'FINAL', statStage: 'STAGE', statBest: 'BEST',
+    badgeNewBest: 'NEW BEST!', badgeNewBestStage: 'NEW BEST STAGE!', badgeDailyOfficial: 'OFFICIAL DAILY RECORDED!',
+    statFinal: 'FINAL', statStage: 'STAGE', statLines: 'LINES', statBest: 'BEST',
+    classicBestLinesLabel: 'BEST LINES', classicBannerPrefix: 'CLASSIC ENDLESS',
+    dailyOfficialLabel: 'OFFICIAL', dailyTodayBestLabel: 'TODAY BEST',
+    dailyOfficialReady: '1ST RUN = OFFICIAL', dailyPracticeBadge: 'PRACTICE REPLAY',
     btnNewRun: 'NEW RUN', buffAriaLabel: 'Choose a Relic Buff',
     buffNewRelic: 'NEW RELIC', buffSkip: 'SKIP  →  NEXT STAGE',
     hudAudioOn: 'VOL', hudAudioMuted: 'MUTE',
@@ -74,6 +82,7 @@ export const UI_STRINGS: Readonly<Record<Language, UiStrings>> = Object.freeze({
     btnPlay: 'CHƠI NGAY', btnSettings: 'CÀI ĐẶT',
     pauseHeading: 'TẠM DỪNG', settingsHeading: 'CÀI ĐẶT',
     settingLanguage: 'NGÔN NGỮ', settingThemeMode: 'GIAO DIỆN', themeDark: 'TỐI', themeLight: 'SÁNG',
+    settingThemeSelect: 'CHỦ ĐỀ CRT', themeAuto: 'TỰ XOAY',
     settingCrt: 'HIỆU ỨNG CRT',
     settingSfx: 'ÂM THANH SFX', settingBgm: 'NHẠC NỀN BGM', settingVoice: 'GIỌNG KHEN AI',
     toggleOn: 'BẬT', toggleOff: 'TẮT',
@@ -82,8 +91,11 @@ export const UI_STRINGS: Readonly<Record<Language, UiStrings>> = Object.freeze({
     introTapToPlay: 'CHẠM HOẶC NHẤN SPACE / ENTER', introStartBtn: 'BẮT ĐẦU',
     introReadyHint: 'ĐỒNG HỒ & BÀN CỜ TẠM DỪNG TỚI KHI BẮT ĐẦU', introModifiersLabel: 'HIỆU ỨNG ĐANG BẬT MÀN NÀY',
     introProPrefix: '+ LỢI', introConPrefix: '- GIÁ', runOverHeading: 'KẾT THÚC LƯỢT',
-    badgeNewBest: 'KỶ LỤC ĐIỂM MỚI!', badgeNewBestStage: 'KỶ LỤC MÀN MỚI!',
-    statFinal: 'ĐIỂM CUỐI', statStage: 'MÀN ĐẠT', statBest: 'KỶ LỤC',
+    badgeNewBest: 'KỶ LỤC ĐIỂM MỚI!', badgeNewBestStage: 'KỶ LỤC MÀN MỚI!', badgeDailyOfficial: 'ĐÃ GHI LƯỢT CHÍNH THỨC!',
+    statFinal: 'ĐIỂM CUỐI', statStage: 'MÀN ĐẠT', statLines: 'HÀNG XÓA', statBest: 'KỶ LỤC',
+    classicBestLinesLabel: 'HÀNG KỶ LỤC', classicBannerPrefix: 'CỔ ĐIỂN VÔ TẬN',
+    dailyOfficialLabel: 'CHÍNH THỨC', dailyTodayBestLabel: 'KỶ LỤC NGÀY',
+    dailyOfficialReady: 'LƯỢT ĐẦU = CHÍNH THỨC', dailyPracticeBadge: 'CHẾ ĐỘ LUYỆN LẠI',
     btnNewRun: 'LƯỢT MỚI', buffAriaLabel: 'Chọn Thẻ Buff',
     buffNewRelic: 'THẺ MỚI', buffSkip: 'BỎ QUA  →  MÀN TIẾP',
     hudAudioOn: 'LOA', hudAudioMuted: 'TẮT',
@@ -91,6 +103,24 @@ export const UI_STRINGS: Readonly<Record<Language, UiStrings>> = Object.freeze({
     hintChooseRelic: 'CHỌN 1 THẺ ĐỂ QUA MÀN', hintTapBomb: 'CHẠM LƯỚI NỔ 3×3',
     hintUseRescue: 'BÍ ĐƯỜNG! DÙNG ĐỔI KHAY / BOM!', hintTrayRerolled: 'ĐÃ ĐỔI KHAY MỚI!',
     hintEmptyBombZone: 'VÙNG 3×3 TRỐNG', hintHazardDrop: 'GẠCH CẢN RƠI!', hintShieldSaved: 'KHIÊN CỨU NGUY ĐÃ KÍCH HOẠT!',
+  }),
+});
+
+export const GAME_MODE_LABELS_I18N: Readonly<Record<Language, Readonly<Record<GameMode, string>>>> = Object.freeze({
+  en: Object.freeze({ ROGUELITE: 'ROGUELITE', CLASSIC: 'CLASSIC', DAILY: 'DAILY' }),
+  vi: Object.freeze({ ROGUELITE: 'ROGUELITE', CLASSIC: 'CỔ ĐIỂN', DAILY: 'HẰNG NGÀY' }),
+});
+
+export const GAME_MODE_HINTS_I18N: Readonly<Record<Language, Readonly<Record<GameMode, string>>>> = Object.freeze({
+  en: Object.freeze({
+    ROGUELITE: 'STAGES • BOSSES • RELICS',
+    CLASSIC: 'PURE 8×8 ENDLESS  •  NO TIMER  •  NO RELICS',
+    DAILY: 'ONE SHARED SEED FOR EVERYONE TODAY',
+  }),
+  vi: Object.freeze({
+    ROGUELITE: 'VƯỢT MÀN • BOSS • THẺ RELIC',
+    CLASSIC: 'XẾP HÌNH 8×8 VÔ TẬN  •  KHÔNG GIỜ  •  KHÔNG THẺ',
+    DAILY: 'CHUNG 1 MÃ SEED HẰNG NGÀY CHO MỌI NGƯỜI',
   }),
 });
 

@@ -3,6 +3,8 @@ import {
   DIFFICULTY_HINTS_I18N,
   DIFFICULTY_LABELS_I18N,
   FAIL_REASON_LABELS_I18N,
+  GAME_MODE_HINTS_I18N,
+  GAME_MODE_LABELS_I18N,
   OBJECTIVE_TITLES_I18N,
   STAGE_INTENSITY_LABELS_I18N,
   THEME_NAMES_I18N,
@@ -11,7 +13,7 @@ import {
   type Language,
   type UiStrings,
 } from './i18nCatalog';
-import type { BuffId, DifficultyMode, ObjectiveProgressState, ObjectiveType, RunFailReason, StageIntensity, ThemeId } from './types';
+import type { BuffId, DifficultyMode, GameMode, ObjectiveProgressState, ObjectiveType, RunFailReason, StageIntensity, ThemeId } from './types';
 
 export * from './i18nCatalog';
 export * from './rewardI18n';
@@ -29,6 +31,8 @@ export const getUiStrings = (lang: Language): UiStrings => UI_STRINGS[lang];
 export const getBuffText = (id: BuffId, lang: Language): BuffLocalizedText => BUFF_TEXTS_I18N[lang][id];
 export const getObjectiveTitle = (type: ObjectiveType, lang: Language): string => OBJECTIVE_TITLES_I18N[lang][type];
 export const getThemeDisplayName = (id: ThemeId, lang: Language): string => THEME_NAMES_I18N[lang][id];
+export const getGameModeLabel = (mode: GameMode, lang: Language): string => GAME_MODE_LABELS_I18N[lang][mode];
+export const getGameModeHint = (mode: GameMode, lang: Language): string => GAME_MODE_HINTS_I18N[lang][mode];
 export const getDifficultyLabel = (mode: DifficultyMode, lang: Language): string => DIFFICULTY_LABELS_I18N[lang][mode];
 export const getDifficultyHint = (mode: DifficultyMode, lang: Language): string => DIFFICULTY_HINTS_I18N[lang][mode];
 export const getStageIntensityLabel = (intensity: StageIntensity, lang: Language): string => STAGE_INTENSITY_LABELS_I18N[lang][intensity];
@@ -163,13 +167,46 @@ export const formatRunOverBanner = (reason: RunFailReason | null, lang: Language
   lang === 'vi' ? `KẾT THÚC  •  ${getFailReasonLabel(reason, lang)}` : `RUN OVER  •  ${getFailReasonLabel(reason, lang)}`;
 export const formatFinalScoreHint = (score: number, lang: Language): string =>
   lang === 'vi' ? `TỔNG ĐIỂM ${score}` : `FINAL SCORE ${score}`;
-export const formatPauseMeta = (stage: number, runScore: number, seed: number, lang: Language, difficulty: DifficultyMode = 'NORMAL'): string => {
+export const formatDailyStageLabel = (stageNumber: number, lang: Language, isBoss = false): string =>
+  lang === 'vi'
+    ? (isBoss ? `BOSS NGÀY M${stageNumber}` : `NGÀY M${stageNumber}`)
+    : (isBoss ? `DAILY BOSS ${stageNumber}` : `DAILY S${stageNumber}`);
+
+export const formatClassicHudBanner = (linesCleared: number, maxCombo: number, lang: Language): string => {
+  const prefix = UI_STRINGS[lang].classicBannerPrefix;
+  const linesStr = lang === 'vi' ? `${linesCleared} HÀNG` : `${linesCleared}L`;
+  const comboStr = maxCombo > 0 ? `  •  MAX ×${maxCombo}` : '';
+  return `${prefix}  •  ${linesStr}${comboStr}`;
+};
+
+export const formatDailySeedLine = (displayDate: string, seed: number, lang: Language): string =>
+  lang === 'vi' ? `NGÀY ${displayDate}  •  SEED ${seed}` : `DAILY ${displayDate}  •  SEED ${seed}`;
+
+export const formatPauseMeta = (
+  stage: number, runScore: number, seed: number, lang: Language, difficulty: DifficultyMode = 'NORMAL', gameMode: GameMode = 'ROGUELITE',
+): string => {
+  if (gameMode === 'CLASSIC') {
+    return lang === 'vi'
+      ? `${GAME_MODE_LABELS_I18N.vi.CLASSIC}  •  TỔNG ${runScore}  •  SEED ${seed}`
+      : `${GAME_MODE_LABELS_I18N.en.CLASSIC}  •  TOTAL ${runScore}  •  SEED ${seed}`;
+  }
+  if (gameMode === 'DAILY') {
+    return lang === 'vi'
+      ? `${formatDailyStageLabel(stage, 'vi')}  •  TỔNG ${runScore}  •  SEED ${seed}`
+      : `${formatDailyStageLabel(stage, 'en')}  •  TOTAL ${runScore}  •  SEED ${seed}`;
+  }
   const diffSuffix = difficulty === 'HARD' ? `  •  ${DIFFICULTY_LABELS_I18N[lang].HARD}` : '';
   return lang === 'vi'
     ? `MÀN ${stage}${diffSuffix}  •  TỔNG ${runScore}  •  SEED ${seed}`
     : `STAGE ${stage}${diffSuffix}  •  TOTAL ${runScore}  •  SEED ${seed}`;
 };
-export const formatSeedMeta = (seed: number, lang: Language, difficulty?: DifficultyMode): string => {
+export const formatSeedMeta = (seed: number, lang: Language, difficulty?: DifficultyMode, gameMode?: GameMode): string => {
+  if (gameMode === 'CLASSIC') {
+    return lang === 'vi' ? `${GAME_MODE_LABELS_I18N.vi.CLASSIC}  •  SEED ${seed}` : `${GAME_MODE_LABELS_I18N.en.CLASSIC}  •  SEED ${seed}`;
+  }
+  if (gameMode === 'DAILY') {
+    return lang === 'vi' ? `${GAME_MODE_LABELS_I18N.vi.DAILY}  •  SEED ${seed}` : `${GAME_MODE_LABELS_I18N.en.DAILY}  •  SEED ${seed}`;
+  }
   const diffSuffix = difficulty ? `  •  ${DIFFICULTY_LABELS_I18N[lang][difficulty]}` : '';
   return lang === 'vi' ? `MÃ SEED ${seed}${diffSuffix}` : `SEED ${seed}${diffSuffix}`;
 };

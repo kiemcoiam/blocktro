@@ -202,7 +202,12 @@ describe('shared/i18n — bilingual EN / VI completeness & storage compatibility
       bestScore: 4200,
       bestStage: 0,
       records: { NORMAL: { bestScore: 4200, bestStage: 0 }, HARD: { bestScore: 0, bestStage: 0 } },
-      settings: { crtEnabled: false, sfxMuted: true, bgmMuted: false, voiceMuted: false, language: 'en', difficulty: 'NORMAL', themeMode: 'dark' },
+      classicRecord: { bestScore: 0, bestLines: 0, bestCombo: 0 },
+      dailyRecords: {},
+      settings: {
+        crtEnabled: false, sfxMuted: true, bgmMuted: false, voiceMuted: false,
+        language: 'en', difficulty: 'NORMAL', gameMode: 'ROGUELITE', themeMode: 'dark', themePreference: 'AUTO',
+      },
     });
 
     // Invalid language values safely fall back

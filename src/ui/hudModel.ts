@@ -3,6 +3,8 @@ import type { ScoreBreakdown } from '../core/scoring';
 import {
   DEFAULT_LANGUAGE,
   formatBestLabel,
+  formatClassicHudBanner,
+  formatDailyStageLabel,
   formatFinalScoreHint,
   formatHudScoreLine,
   formatMoveHintText,
@@ -12,10 +14,11 @@ import {
   formatStageLabel,
   getDifficultyLabel,
   getFailReasonLabel,
+  getGameModeLabel,
   getUiStrings,
   type Language,
 } from '../shared/i18n';
-import type { DifficultyMode, ObjectiveProgressState, PlaceResult, RunFailReason, RunPhase, RunStateView } from '../shared/types';
+import type { DifficultyMode, GameMode, ObjectiveProgressState, PlaceResult, RunFailReason, RunPhase, RunStateView } from '../shared/types';
 
 export * from './stageIntroModel';
 
@@ -91,11 +94,17 @@ export interface HudViewModel {
 export interface RunOverModel {
   readonly finalScore: number;
   readonly stageReached: number;
+  readonly linesCleared: number;
+  readonly maxCombo: number;
   readonly bestScore: number;
   readonly bestStage: number;
   readonly isNewBest: boolean;
   readonly isNewBestStage: boolean;
   readonly failReasonLabel: string;
+  readonly gameMode: GameMode;
+  readonly dailyDateKey: string | null;
+  readonly isDailyOfficialRun: boolean;
+  readonly dailyOfficialScore: number | null;
   readonly difficulty: DifficultyMode;
   readonly difficultyLabel: string;
   readonly seed: number;
@@ -169,15 +178,22 @@ export function buildRunOverModel(
   language: Language = DEFAULT_LANGUAGE,
   bestStage = 0,
   isNewBestStageFlag = false,
+  dailyMeta?: { readonly isOfficialRun?: boolean; readonly officialScore?: number | null },
 ): RunOverModel {
   return {
     finalScore: state.runScore,
     stageReached: state.stageNumber,
+    linesCleared: state.objective.linesClearedTotal,
+    maxCombo: state.maxComboInStage,
     bestScore: Math.max(bestScore, state.runScore),
     bestStage: Math.max(bestStage, state.stageNumber),
     isNewBest,
-    isNewBestStage: isNewBestStageFlag,
+    isNewBestStage: state.gameMode === 'CLASSIC' ? false : isNewBestStageFlag,
     failReasonLabel: formatFailReasonLabel(state.failReason, language),
+    gameMode: state.gameMode,
+    dailyDateKey: state.dailyDateKey,
+    isDailyOfficialRun: Boolean(dailyMeta?.isOfficialRun),
+    dailyOfficialScore: dailyMeta?.officialScore ?? null,
     difficulty: state.difficulty,
     difficultyLabel: getDifficultyLabel(state.difficulty, language),
     seed: state.seed,
@@ -190,11 +206,14 @@ export function buildHudViewModel(input: HudViewModelInput): HudViewModel {
   const ui = getUiStrings(lang);
   const displayBest = Math.max(input.bestScore, state.runScore);
   const isBeatingBest = isNewBestScore(state.runScore, input.bestBeforeRun);
+  const isClassic = state.gameMode === 'CLASSIC';
+  const isDaily = state.gameMode === 'DAILY';
   const needsRescue =
+    !isClassic &&
     state.phase === 'PLAYING' &&
     !state.hasAnyValidMove &&
     (state.buffs.rerollCharges > 0 || state.buffs.bombCharges > 0);
-  const urgent = state.phase === 'PLAYING' && isObjectiveUrgent(state.objective);
+  const urgent = !isClassic && state.phase === 'PLAYING' && isObjectiveUrgent(state.objective);
 
   let objectiveText: string;
   let bannerTone: HudTone = 'cyan';
@@ -211,6 +230,9 @@ export function buildHudViewModel(input: HudViewModelInput): HudViewModel {
     bannerTone = 'magenta';
     defaultHint = formatFinalScoreHint(state.runScore, lang);
     defaultHintTone = 'magenta';
+  } else if (isClassic) {
+    objectiveText = formatClassicHudBanner(state.objective.linesClearedTotal, state.maxComboInStage, lang);
+    bannerTone = state.comboCount >= 2 ? 'gold' : 'cyan';
   } else {
     objectiveText = formatObjectiveSummaryLocalized(state.objective, lang);
     const isGoldObj = isBossObjectiveType(state.objective.config.type) || state.objective.config.type === 'GOLD_RUSH';
@@ -224,8 +246,20 @@ export function buildHudViewModel(input: HudViewModelInput): HudViewModel {
     }
   }
 
+  const stageLabel = isClassic
+    ? getGameModeLabel('CLASSIC', lang)
+    : isDaily
+      ? formatDailyStageLabel(state.stageNumber, lang, false)
+      : formatStageLabel(state.stageNumber, lang, false, state.difficulty);
+
+  const progressRatio = state.phase === 'STAGE_CLEARED'
+    ? 1
+    : isClassic
+      ? (state.comboCount > 0 ? clamp01(state.comboCount / 5) : 0)
+      : computeObjectiveProgressRatio(state.objective);
+
   return {
-    stageLabel: formatStageLabel(state.stageNumber, lang, false, state.difficulty),
+    stageLabel,
     scoreLabel: formatHudScoreLine(state.stageScore, state.runScore, displayBest, lang),
     bestLabel: formatBestLabel(displayBest, lang),
     stageScore: state.stageScore,
@@ -233,8 +267,8 @@ export function buildHudViewModel(input: HudViewModelInput): HudViewModel {
     bestScore: displayBest,
     isBeatingBest,
     objectiveText,
-    progressRatio: state.phase === 'STAGE_CLEARED' ? 1 : computeObjectiveProgressRatio(state.objective),
-    timerRatio: state.phase === 'PLAYING' ? computeTimerRatio(state.objective) : null,
+    progressRatio,
+    timerRatio: !isClassic && state.phase === 'PLAYING' ? computeTimerRatio(state.objective) : null,
     isUrgent: urgent,
     bannerTone,
     hintText: input.hintOverride ?? defaultHint,

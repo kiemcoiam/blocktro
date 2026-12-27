@@ -1,6 +1,8 @@
+import { formatDailyDisplayDate } from '../core/gameModes';
 import { isBossObjectiveType } from '../core/objectives';
 import {
   DEFAULT_LANGUAGE,
+  formatDailyStageLabel,
   formatMysteryRevealText,
   formatStageIntroGoalLocalized,
   formatStageLabel,
@@ -11,6 +13,7 @@ import {
   getStageBoostText,
   getStageIntensityLabel,
   getThemeDisplayName,
+  getUiStrings,
   type Language,
 } from '../shared/i18n';
 import type { DifficultyMode, ObjectiveProgressState, RunStateView, StageIntensity } from '../shared/types';
@@ -26,6 +29,7 @@ export interface StageIntroModifierChip {
 export interface StageIntroBoardStats {
   readonly obstacleCount?: number;
   readonly goldCount?: number;
+  readonly dailyOfficialDone?: boolean;
 }
 
 export interface StageIntroModel {
@@ -64,7 +68,14 @@ export function buildStageIntroModel(
   boardStats?: StageIntroBoardStats,
 ): StageIntroModel {
   const isBossStage = isBossObjectiveType(state.objective.config.type);
+  const isDaily = state.gameMode === 'DAILY';
   const boardNotices: string[] = [];
+  if (isDaily) {
+    const ui = getUiStrings(language);
+    const dateTag = state.dailyDateKey ? formatDailyDisplayDate(state.dailyDateKey) : '';
+    const statusTag = boardStats?.dailyOfficialDone ? ui.dailyPracticeBadge : ui.dailyOfficialLabel;
+    boardNotices.push(dateTag ? `${dateTag} • ${statusTag}` : statusTag);
+  }
   if (isBossStage) {
     boardNotices.push(language === 'vi' ? 'BOSS ×1.5 THƯỞNG' : 'BOSS ×1.5 BONUS');
   }
@@ -99,7 +110,9 @@ export function buildStageIntroModel(
     difficultyLabel: getDifficultyLabel(state.difficulty, language),
     stageIntensity: state.stageIntensity,
     stageIntensityLabel: getStageIntensityLabel(state.stageIntensity, language),
-    stageLabel: formatStageLabel(state.stageNumber, language, isBossStage, state.difficulty),
+    stageLabel: isDaily
+      ? formatDailyStageLabel(state.stageNumber, language, isBossStage)
+      : formatStageLabel(state.stageNumber, language, isBossStage, state.difficulty),
     themeName: getThemeDisplayName(theme.id, language),
     themeAccentHex: toCssHex(theme.ui.accentPrimary),
     themeSecondaryHex: toCssHex(theme.ui.accentSecondary),

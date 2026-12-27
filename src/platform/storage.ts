@@ -1,34 +1,50 @@
-import { DEFAULT_LANGUAGE, isLanguage, type Language } from '../shared/i18n';
+import { isDailyDateKey } from '../core/gameModes';
 import type { DifficultyMode } from '../shared/types';
-import { DEFAULT_THEME_MODE, isThemeMode, type ThemeMode } from '../themes/themeRegistry';
+import {
+  BLOCKTRO_STORAGE_KEY,
+  DEFAULT_CLASSIC_RECORD,
+  DEFAULT_PERSISTED_STATE,
+  DEFAULT_SETTINGS,
+  MAX_STORED_DAILY_DAYS,
+  STORAGE_SCHEMA_VERSION,
+  createDefaultState,
+  parsePersistedState,
+  pruneDailyRecords,
+  sanitizeBestScore,
+  sanitizeBestStage,
+  sanitizeClassicRecord,
+  sanitizeSettings,
+  serializePersistedState,
+  type AppSettings,
+  type ClassicRecord,
+  type DailyRecord,
+  type DailyRecordsMap,
+  type DifficultyRecords,
+  type ModeRecord,
+  type PersistedState,
+} from './storageSchema';
 
-export const BLOCKTRO_STORAGE_KEY = 'blocktro:v1:state';
-export const STORAGE_SCHEMA_VERSION = 1;
-
-export interface AppSettings {
-  readonly crtEnabled: boolean;
-  readonly sfxMuted: boolean;
-  readonly bgmMuted: boolean;
-  readonly voiceMuted: boolean;
-  readonly language: Language;
-  readonly difficulty: DifficultyMode;
-  readonly themeMode: ThemeMode;
-}
-
-export interface ModeRecord {
-  readonly bestScore: number;
-  readonly bestStage: number;
-}
-
-export type DifficultyRecords = Readonly<Record<DifficultyMode, ModeRecord>>;
-
-export interface PersistedState {
-  readonly version: typeof STORAGE_SCHEMA_VERSION;
-  readonly bestScore: number;
-  readonly bestStage: number;
-  readonly records: DifficultyRecords;
-  readonly settings: AppSettings;
-}
+export {
+  BLOCKTRO_STORAGE_KEY,
+  DEFAULT_CLASSIC_RECORD,
+  DEFAULT_PERSISTED_STATE,
+  DEFAULT_SETTINGS,
+  MAX_STORED_DAILY_DAYS,
+  STORAGE_SCHEMA_VERSION,
+  parsePersistedState,
+  sanitizeBestScore,
+  sanitizeBestStage,
+  sanitizeClassicRecord,
+  sanitizeSettings,
+  serializePersistedState,
+  type AppSettings,
+  type ClassicRecord,
+  type DailyRecord,
+  type DailyRecordsMap,
+  type DifficultyRecords,
+  type ModeRecord,
+  type PersistedState,
+};
 
 export interface StorageAdapter {
   getItem(key: string): Promise<string | null> | string | null;
@@ -49,16 +65,17 @@ export interface WebStorageLike {
   removeItem(key: string): void;
 }
 
-export interface RecordScoreResult {
-  readonly bestScore: number;
-  readonly isNewBest: boolean;
-}
-
+export interface RecordScoreResult { readonly bestScore: number; readonly isNewBest: boolean; }
 export interface RecordProgressResult {
-  readonly bestScore: number;
-  readonly bestStage: number;
-  readonly isNewBestScore: boolean;
-  readonly isNewBestStage: boolean;
+  readonly bestScore: number; readonly bestStage: number;
+  readonly isNewBestScore: boolean; readonly isNewBestStage: boolean;
+}
+export interface RecordClassicResult {
+  readonly record: ClassicRecord; readonly isNewBestScore: boolean;
+}
+export interface RecordDailyResult {
+  readonly record: DailyRecord; readonly isOfficialRun: boolean;
+  readonly isNewBestScore: boolean; readonly isNewBestStage: boolean;
 }
 
 export interface StorageService {
@@ -67,106 +84,16 @@ export interface StorageService {
   getBestScore(mode?: DifficultyMode): number;
   getBestStage(mode?: DifficultyMode): number;
   getModeRecord(mode: DifficultyMode): ModeRecord;
+  getClassicRecord(): ClassicRecord;
+  getDailyRecord(dateKey: string): DailyRecord | null;
   getSettings(): AppSettings;
   recordRunScore(score: number, mode?: DifficultyMode): RecordScoreResult;
   recordRunProgress(score: number, stageReached: number, mode?: DifficultyMode): RecordProgressResult;
+  recordClassicRun(score: number, linesCleared: number, maxCombo: number): RecordClassicResult;
+  recordDailyRun(dateKey: string, score: number, stageReached: number): RecordDailyResult;
   updateSettings(patch: Partial<AppSettings>): AppSettings;
   resetAll(): Promise<void>;
   flush(): Promise<void>;
-}
-
-const isDifficulty = (v: unknown): v is DifficultyMode => v === 'NORMAL' || v === 'HARD';
-const EMPTY_RECORD: ModeRecord = Object.freeze({ bestScore: 0, bestStage: 0 });
-const makeDefaultRecords = (): DifficultyRecords => ({ NORMAL: { ...EMPTY_RECORD }, HARD: { ...EMPTY_RECORD } });
-
-export const DEFAULT_SETTINGS: AppSettings = Object.freeze({
-  crtEnabled: true,
-  sfxMuted: false,
-  bgmMuted: false,
-  voiceMuted: false,
-  language: DEFAULT_LANGUAGE,
-  difficulty: 'NORMAL',
-  themeMode: DEFAULT_THEME_MODE,
-});
-
-export const DEFAULT_PERSISTED_STATE: PersistedState = Object.freeze({
-  version: STORAGE_SCHEMA_VERSION,
-  bestScore: 0,
-  bestStage: 0,
-  records: Object.freeze({ NORMAL: EMPTY_RECORD, HARD: EMPTY_RECORD }),
-  settings: DEFAULT_SETTINGS,
-});
-
-export function sanitizeBestScore(value: unknown): number {
-  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
-}
-
-export function sanitizeBestStage(value: unknown): number {
-  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
-}
-
-export function sanitizeSettings(raw: unknown, fallback: AppSettings = DEFAULT_SETTINGS): AppSettings {
-  if (typeof raw !== 'object' || raw === null) return { ...fallback };
-  const obj = raw as Record<string, unknown>;
-  return {
-    crtEnabled: typeof obj.crtEnabled === 'boolean' ? obj.crtEnabled : fallback.crtEnabled,
-    sfxMuted: typeof obj.sfxMuted === 'boolean' ? obj.sfxMuted : fallback.sfxMuted,
-    bgmMuted: typeof obj.bgmMuted === 'boolean' ? obj.bgmMuted : fallback.bgmMuted,
-    voiceMuted: typeof obj.voiceMuted === 'boolean' ? obj.voiceMuted : fallback.voiceMuted,
-    language: isLanguage(obj.language) ? obj.language : fallback.language,
-    difficulty: isDifficulty(obj.difficulty) ? obj.difficulty : fallback.difficulty,
-    themeMode: isThemeMode(obj.themeMode) ? obj.themeMode : fallback.themeMode,
-  };
-}
-
-function sanitizeModeRecord(raw: unknown, fallbackScore = 0, fallbackStage = 0): ModeRecord {
-  if (typeof raw !== 'object' || raw === null) {
-    return { bestScore: sanitizeBestScore(fallbackScore), bestStage: sanitizeBestStage(fallbackStage) };
-  }
-  const obj = raw as Record<string, unknown>;
-  return {
-    bestScore: Math.max(sanitizeBestScore(obj.bestScore), sanitizeBestScore(fallbackScore)),
-    bestStage: Math.max(sanitizeBestStage(obj.bestStage), sanitizeBestStage(fallbackStage)),
-  };
-}
-
-function defaultState(): PersistedState {
-  return { version: STORAGE_SCHEMA_VERSION, bestScore: 0, bestStage: 0, records: makeDefaultRecords(), settings: { ...DEFAULT_SETTINGS } };
-}
-
-export function parsePersistedState(rawJson: string | null | undefined): PersistedState {
-  if (typeof rawJson !== 'string' || rawJson.trim().length === 0) return defaultState();
-  try {
-    const parsed: unknown = JSON.parse(rawJson);
-    if (typeof parsed !== 'object' || parsed === null) return defaultState();
-    const r = parsed as Record<string, unknown>;
-    const legacyBest = sanitizeBestScore(r.bestScore);
-    const legacyStage = sanitizeBestStage(r.bestStage);
-    const rawRec = typeof r.records === 'object' && r.records !== null ? (r.records as Record<string, unknown>) : null;
-    const normal = sanitizeModeRecord(rawRec?.NORMAL, legacyBest, legacyStage);
-    const hard = sanitizeModeRecord(rawRec?.HARD, 0, 0);
-    return {
-      version: STORAGE_SCHEMA_VERSION,
-      bestScore: normal.bestScore,
-      bestStage: normal.bestStage,
-      records: { NORMAL: normal, HARD: hard },
-      settings: sanitizeSettings(r.settings),
-    };
-  } catch {
-    return defaultState();
-  }
-}
-
-export function serializePersistedState(state: PersistedState): string {
-  const normal = sanitizeModeRecord(state.records?.NORMAL, state.bestScore, state.bestStage);
-  const hard = sanitizeModeRecord(state.records?.HARD, 0, 0);
-  return JSON.stringify({
-    version: STORAGE_SCHEMA_VERSION,
-    bestScore: normal.bestScore,
-    bestStage: normal.bestStage,
-    records: { NORMAL: normal, HARD: hard },
-    settings: sanitizeSettings(state.settings),
-  });
 }
 
 export function createCapacitorPreferencesAdapter(plugin: CapacitorPreferencesPlugin): StorageAdapter {
@@ -217,11 +144,36 @@ export function resolveDefaultStorageAdapter(): StorageAdapter {
   return nativePrefs ? createCapacitorPreferencesAdapter(nativePrefs) : createLocalStorageAdapter();
 }
 
+const mergeModeRecord = (a: ModeRecord, b: ModeRecord): ModeRecord => ({
+  bestScore: Math.max(a.bestScore, b.bestScore), bestStage: Math.max(a.bestStage, b.bestStage),
+});
+const mergeClassicRecord = (a: ClassicRecord, b: ClassicRecord): ClassicRecord => ({
+  bestScore: Math.max(a.bestScore, b.bestScore),
+  bestLines: Math.max(a.bestLines, b.bestLines),
+  bestCombo: Math.max(a.bestCombo, b.bestCombo),
+});
+const mergeDailyMaps = (loaded: DailyRecordsMap, current: DailyRecordsMap): DailyRecordsMap => {
+  const merged: Record<string, DailyRecord> = { ...loaded };
+  for (const [key, cur] of Object.entries(current)) {
+    const prev = merged[key];
+    if (!prev) { merged[key] = cur; continue; }
+    merged[key] = {
+      dateKey: key,
+      officialScore: prev.officialScore ?? cur.officialScore,
+      officialStage: prev.officialStage ?? cur.officialStage,
+      bestScore: Math.max(prev.bestScore, cur.bestScore),
+      bestStage: Math.max(prev.bestStage, cur.bestStage),
+      attempts: Math.max(prev.attempts, cur.attempts),
+    };
+  }
+  return pruneDailyRecords(merged);
+};
+
 export function createStorageService(
   adapter: StorageAdapter = resolveDefaultStorageAdapter(),
   storageKey: string = BLOCKTRO_STORAGE_KEY,
 ): StorageService {
-  let state: PersistedState = defaultState();
+  let state: PersistedState = createDefaultState();
   let pendingWrite: Promise<void> = Promise.resolve();
 
   const enqueuePersist = (snapshot: PersistedState): void => {
@@ -231,17 +183,10 @@ export function createStorageService(
     });
   };
 
-  const mergeRecord = (a: ModeRecord, b: ModeRecord): ModeRecord => ({
-    bestScore: Math.max(a.bestScore, b.bestScore),
-    bestStage: Math.max(a.bestStage, b.bestStage),
-  });
-
   const recordProgress = (score: number, stageReached: number, mode: DifficultyMode = 'NORMAL'): RecordProgressResult => {
-    const cleanScore = sanitizeBestScore(score);
-    const cleanStage = sanitizeBestStage(stageReached);
+    const cleanScore = sanitizeBestScore(score); const cleanStage = sanitizeBestStage(stageReached);
     const prev = state.records[mode];
-    const isNewBestScore = cleanScore > prev.bestScore;
-    const isNewBestStage = cleanStage > prev.bestStage;
+    const isNewBestScore = cleanScore > prev.bestScore; const isNewBestStage = cleanStage > prev.bestStage;
     if (isNewBestScore || isNewBestStage) {
       const nextRec: ModeRecord = { bestScore: Math.max(prev.bestScore, cleanScore), bestStage: Math.max(prev.bestStage, cleanStage) };
       const nextRecords: DifficultyRecords = { ...state.records, [mode]: nextRec };
@@ -256,9 +201,15 @@ export function createStorageService(
     async load(): Promise<PersistedState> {
       try {
         const loaded = parsePersistedState(await adapter.getItem(storageKey));
-        const normal = mergeRecord(loaded.records.NORMAL, state.records.NORMAL);
-        const hard = mergeRecord(loaded.records.HARD, state.records.HARD);
-        state = { version: STORAGE_SCHEMA_VERSION, bestScore: normal.bestScore, bestStage: normal.bestStage, records: { NORMAL: normal, HARD: hard }, settings: loaded.settings };
+        const normal = mergeModeRecord(loaded.records.NORMAL, state.records.NORMAL);
+        const hard = mergeModeRecord(loaded.records.HARD, state.records.HARD);
+        state = {
+          version: STORAGE_SCHEMA_VERSION, bestScore: normal.bestScore, bestStage: normal.bestStage,
+          records: { NORMAL: normal, HARD: hard },
+          classicRecord: mergeClassicRecord(loaded.classicRecord, state.classicRecord),
+          dailyRecords: mergeDailyMaps(loaded.dailyRecords, state.dailyRecords),
+          settings: loaded.settings,
+        };
       } catch { /* Keep safe defaults. */ }
       return state;
     },
@@ -266,24 +217,65 @@ export function createStorageService(
     getBestScore: (mode: DifficultyMode = 'NORMAL') => state.records[mode].bestScore,
     getBestStage: (mode: DifficultyMode = 'NORMAL') => state.records[mode].bestStage,
     getModeRecord: (mode: DifficultyMode) => state.records[mode],
+    getClassicRecord: () => state.classicRecord,
+    getDailyRecord: (dateKey: string) => (isDailyDateKey(dateKey) ? (state.dailyRecords[dateKey] ?? null) : null),
     getSettings: () => state.settings,
     recordRunScore(score: number, mode: DifficultyMode = 'NORMAL'): RecordScoreResult {
       const res = recordProgress(score, 0, mode);
       return { bestScore: res.bestScore, isNewBest: res.isNewBestScore };
     },
     recordRunProgress: recordProgress,
+    recordClassicRun(score: number, linesCleared: number, maxCombo: number): RecordClassicResult {
+      const cleanScore = sanitizeBestScore(score);
+      const cleanLines = sanitizeBestStage(linesCleared);
+      const cleanCombo = sanitizeBestStage(maxCombo);
+      const prev = state.classicRecord;
+      const isNewBestScore = cleanScore > prev.bestScore;
+      const changed = isNewBestScore || cleanLines > prev.bestLines || cleanCombo > prev.bestCombo;
+      if (changed) {
+        const next: ClassicRecord = {
+          bestScore: Math.max(prev.bestScore, cleanScore),
+          bestLines: Math.max(prev.bestLines, cleanLines),
+          bestCombo: Math.max(prev.bestCombo, cleanCombo),
+        };
+        state = { ...state, classicRecord: next };
+        enqueuePersist(state);
+      }
+      return { record: state.classicRecord, isNewBestScore };
+    },
+    recordDailyRun(dateKey: string, score: number, stageReached: number): RecordDailyResult {
+      const cleanScore = sanitizeBestScore(score);
+      const cleanStage = Math.max(1, sanitizeBestStage(stageReached));
+      const prev = isDailyDateKey(dateKey) ? state.dailyRecords[dateKey] : undefined;
+      const isOfficialRun = !prev || prev.officialScore === null;
+      const isNewBestScore = cleanScore > (prev?.bestScore ?? 0);
+      const isNewBestStage = cleanStage > (prev?.bestStage ?? 0);
+      const nextRec: DailyRecord = {
+        dateKey,
+        officialScore: isOfficialRun ? cleanScore : (prev?.officialScore ?? cleanScore),
+        officialStage: isOfficialRun ? cleanStage : (prev?.officialStage ?? cleanStage),
+        bestScore: Math.max(prev?.bestScore ?? 0, cleanScore),
+        bestStage: Math.max(prev?.bestStage ?? 0, cleanStage),
+        attempts: (prev?.attempts ?? 0) + 1,
+      };
+      if (isDailyDateKey(dateKey)) {
+        state = { ...state, dailyRecords: pruneDailyRecords({ ...state.dailyRecords, [dateKey]: nextRec }) };
+        enqueuePersist(state);
+      }
+      return { record: nextRec, isOfficialRun, isNewBestScore, isNewBestStage };
+    },
     updateSettings(patch: Partial<AppSettings>): AppSettings {
       const next = sanitizeSettings({ ...state.settings, ...patch }, state.settings);
+      const cur = state.settings;
       if (
-        next.crtEnabled !== state.settings.crtEnabled || next.sfxMuted !== state.settings.sfxMuted ||
-        next.bgmMuted !== state.settings.bgmMuted || next.voiceMuted !== state.settings.voiceMuted ||
-        next.language !== state.settings.language || next.difficulty !== state.settings.difficulty ||
-        next.themeMode !== state.settings.themeMode
+        next.crtEnabled !== cur.crtEnabled || next.sfxMuted !== cur.sfxMuted || next.bgmMuted !== cur.bgmMuted ||
+        next.voiceMuted !== cur.voiceMuted || next.language !== cur.language || next.difficulty !== cur.difficulty ||
+        next.gameMode !== cur.gameMode || next.themeMode !== cur.themeMode || next.themePreference !== cur.themePreference
       ) { state = { ...state, settings: next }; enqueuePersist(state); }
       return state.settings;
     },
     async resetAll(): Promise<void> {
-      state = defaultState();
+      state = createDefaultState();
       pendingWrite = pendingWrite.then(async () => { try { await adapter.removeItem(storageKey); } catch { /* Ignore */ } });
       await pendingWrite;
     },
