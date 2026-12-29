@@ -55,30 +55,50 @@
 
 ---
 
-## 3. Nạp GitHub Encrypted Secrets (Trên Windows PowerShell)
+## 3. Nạp GitHub Encrypted Secrets (Đồng Bộ Tên Chuẩn TomoByte)
 
-Vào **GitHub Repo → Settings → Secrets and variables → Actions → New repository secret** và thêm **7 Secrets** sau:
+> **Tái sử dụng nhanh 6/7 Secrets**: Bộ tên Secret bên dưới đã đồng bộ 100% với quy trình TestFlight iOS của studio TomoByte. Nếu bạn đã có chứng chỉ **Apple Distribution (`.p12`)** và **App Store Connect API Key (`.p8`)** dùng chung cho team Apple Developer, bạn có thể nạp lại **6/7 giá trị** đó — chỉ cần tạo mới duy nhất **Provisioning Profile** cho App ID `com.tomobyte.blokbit`.
 
-| Secret Name | Bắt buộc cho | Nội dung |
+Vào **GitHub Repo → Settings → Secrets and variables → Actions → New repository secret** (hoặc nạp nhanh qua `gh secret set`) và thêm **7 Secrets** sau:
+
+| Secret Name | Bắt buộc cho | Nguồn lấy |
 |---|---|---|
-| `APPLE_TEAM_ID` | `archive-ipa`, `testflight` | Team ID 10 ký tự (vd: `AB12CD34EF`) |
-| `IOS_DIST_CERT_BASE64` | `archive-ipa`, `testflight` | Base64 của file `.p12` |
-| `IOS_DIST_CERT_PASSWORD` | `archive-ipa`, `testflight` | Mật khẩu giải mã `.p12` |
-| `IOS_PROVISION_PROFILE_BASE64` | `archive-ipa`, `testflight` | Base64 của file `.mobileprovision` |
-| `ASC_API_KEY_ID` | `testflight` | Key ID của App Store Connect API Key |
-| `ASC_API_ISSUER_ID` | `testflight` | Issuer ID (UUID) trong App Store Connect |
-| `ASC_API_PRIVATE_KEY_BASE64` | `testflight` | Base64 của file `AuthKey_<KEY_ID>.p8` |
+| `APPLE_TEAM_ID` | `archive-ipa`, `testflight` | Team ID 10 ký tự *(dùng lại từ tài khoản TomoByte)* |
+| `APPLE_DIST_CERT_P12_BASE64` | `archive-ipa`, `testflight` | Base64 của file `.p12` Apple Distribution *(dùng lại)* |
+| `APPLE_DIST_CERT_PASSWORD` | `archive-ipa`, `testflight` | Mật khẩu giải mã `.p12` *(dùng lại)* |
+| `APPLE_PROVISIONING_PROFILE_BASE64` | `archive-ipa`, `testflight` | Base64 file `.mobileprovision` **mới cho `com.tomobyte.blokbit`** |
+| `ASC_API_KEY_ID` | `testflight` | Key ID của App Store Connect API Key *(dùng lại)* |
+| `ASC_API_ISSUER_ID` | `testflight` | Issuer ID (UUID) trong App Store Connect *(dùng lại)* |
+| `ASC_API_KEY_P8_BASE64` | `testflight` | Base64 của file `AuthKey_<KEY_ID>.p8` *(dùng lại)* |
 
-### Lệnh PowerShell encode Base64 thẳng vào Clipboard (không tạo file rác trong repo)
+### Cách 1 — Nạp trực tiếp bằng `gh secret set` từ PowerShell (nhanh, không để lại file rác)
 
 ```powershell
-# Encode .p12 -> Clipboard (dán thẳng vào IOS_DIST_CERT_BASE64)
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\path\to\blokbit_dist.p12")) | Set-Clipboard
+# 1) Nạp các giá trị text
+gh secret set APPLE_TEAM_ID --body "<TEAM_ID>"
+gh secret set APPLE_DIST_CERT_PASSWORD --body "<P12_PASSWORD>"
+gh secret set ASC_API_KEY_ID --body "<ASC_KEY_ID>"
+gh secret set ASC_API_ISSUER_ID --body "<ASC_ISSUER_UUID>"
 
-# Encode .mobileprovision -> Clipboard (dán thẳng vào IOS_PROVISION_PROFILE_BASE64)
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\path\to\blokbit.mobileprovision")) | Set-Clipboard
+# 2) Encode & nạp thẳng 3 file nhị phân (đường dẫn trỏ tới thư mục bảo mật ngoài repo)
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\path\to\apple_dist.p12")) | gh secret set APPLE_DIST_CERT_P12_BASE64
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\path\to\blokbit_appstore.mobileprovision")) | gh secret set APPLE_PROVISIONING_PROFILE_BASE64
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\path\to\AuthKey_XXXXXX.p8")) | gh secret set ASC_API_KEY_P8_BASE64
 
-# Encode AuthKey_*.p8 -> Clipboard (dán thẳng vào ASC_API_PRIVATE_KEY_BASE64)
+# 3) Xác nhận đủ 7 secret names (chỉ hiện tên, không lộ giá trị)
+gh secret list
+```
+
+### Cách 2 — Copy Base64 vào Clipboard để dán trên Web GitHub
+
+```powershell
+# Encode .p12 -> Clipboard (dán vào APPLE_DIST_CERT_P12_BASE64)
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\path\to\apple_dist.p12")) | Set-Clipboard
+
+# Encode .mobileprovision -> Clipboard (dán vào APPLE_PROVISIONING_PROFILE_BASE64)
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\path\to\blokbit_appstore.mobileprovision")) | Set-Clipboard
+
+# Encode AuthKey_*.p8 -> Clipboard (dán vào ASC_API_KEY_P8_BASE64)
 [Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\path\to\AuthKey_XXXXXX.p8")) | Set-Clipboard
 ```
 

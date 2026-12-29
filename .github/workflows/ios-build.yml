@@ -84,11 +84,13 @@ jobs:
             -project ios/App/App.xcodeproj \
             -scheme App \
             -configuration Release \
+            -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath ios/DerivedData \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=NO \
             build
 
   release-ios:
@@ -101,19 +103,19 @@ jobs:
         env:
           BUILD_MODE: ${{ inputs.mode }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          IOS_DIST_CERT_BASE64: ${{ secrets.IOS_DIST_CERT_BASE64 }}
-          IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
-          IOS_PROVISION_PROFILE_BASE64: ${{ secrets.IOS_PROVISION_PROFILE_BASE64 }}
+          APPLE_DIST_CERT_P12_BASE64: ${{ secrets.APPLE_DIST_CERT_P12_BASE64 }}
+          APPLE_DIST_CERT_PASSWORD: ${{ secrets.APPLE_DIST_CERT_PASSWORD }}
+          APPLE_PROVISIONING_PROFILE_BASE64: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}
           ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
           ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
-          ASC_API_PRIVATE_KEY_BASE64: ${{ secrets.ASC_API_PRIVATE_KEY_BASE64 }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
         run: |
           missing=()
-          for key in APPLE_TEAM_ID IOS_DIST_CERT_BASE64 IOS_DIST_CERT_PASSWORD IOS_PROVISION_PROFILE_BASE64; do
+          for key in APPLE_TEAM_ID APPLE_DIST_CERT_P12_BASE64 APPLE_DIST_CERT_PASSWORD APPLE_PROVISIONING_PROFILE_BASE64; do
             if [ -z "${!key}" ]; then missing+=("$key"); fi
           done
           if [ "$BUILD_MODE" = "testflight" ]; then
-            for key in ASC_API_KEY_ID ASC_API_ISSUER_ID ASC_API_PRIVATE_KEY_BASE64; do
+            for key in ASC_API_KEY_ID ASC_API_ISSUER_ID ASC_API_KEY_P8_BASE64; do
               if [ -z "${!key}" ]; then missing+=("$key"); fi
             done
           fi
@@ -147,26 +149,34 @@ jobs:
 
       - name: Install Apple Distribution Certificate & Provisioning Profile
         env:
-          IOS_DIST_CERT_BASE64: ${{ secrets.IOS_DIST_CERT_BASE64 }}
-          IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
-          IOS_PROVISION_PROFILE_BASE64: ${{ secrets.IOS_PROVISION_PROFILE_BASE64 }}
+          APPLE_DIST_CERT_P12_BASE64: ${{ secrets.APPLE_DIST_CERT_P12_BASE64 }}
+          APPLE_DIST_CERT_PASSWORD: ${{ secrets.APPLE_DIST_CERT_PASSWORD }}
+          APPLE_PROVISIONING_PROFILE_BASE64: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}
         run: |
           set -euo pipefail
           CERT_PATH="$RUNNER_TEMP/blokbit_dist.p12"
           PROFILE_PATH="$RUNNER_TEMP/blokbit.mobileprovision"
           PROFILE_PLIST="$RUNNER_TEMP/blokbit_profile.plist"
           KEYCHAIN_PATH="$RUNNER_TEMP/blokbit-signing.keychain-db"
-          KEYCHAIN_PASS="$(openssl rand -base64 24)"
+          KEYCHAIN_PASS="$(openssl rand -hex 24)"
 
-          printf '%s' "$IOS_DIST_CERT_BASE64" | tr -d '\r\n ' | base64 --decode > "$CERT_PATH"
-          printf '%s' "$IOS_PROVISION_PROFILE_BASE64" | tr -d '\r\n ' | base64 --decode > "$PROFILE_PATH"
+          printf '%s' "$APPLE_DIST_CERT_P12_BASE64" | tr -d '\r\n ' | base64 --decode > "$CERT_PATH"
+          printf '%s' "$APPLE_PROVISIONING_PROFILE_BASE64" | tr -d '\r\n ' | base64 --decode > "$PROFILE_PATH"
 
           security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
           security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
           security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
-          security import "$CERT_PATH" -P "$IOS_DIST_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
-          security list-keychains -d user -s "$KEYCHAIN_PATH" $(security list-keychains -d user | tr -d '"')
+          security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain-db
+          security default-keychain -s "$KEYCHAIN_PATH"
+
+          security import "$CERT_PATH" \
+            -P "$APPLE_DIST_CERT_PASSWORD" \
+            -A -t cert -f pkcs12 \
+            -k "$KEYCHAIN_PATH"
+          security set-key-partition-list \
+            -S apple-tool:,apple:,codesign: \
+            -s -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security find-identity -v -p codesigning "$KEYCHAIN_PATH"
 
           security cms -D -i "$PROFILE_PATH" > "$PROFILE_PLIST"
           PROFILE_UUID="$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$PROFILE_PLIST")"
@@ -186,6 +196,7 @@ jobs:
             echo "PROFILE_UUID=$PROFILE_UUID"
             echo "PROFILE_NAME=$PROFILE_NAME"
           } >> "$GITHUB_ENV"
+          echo "Installed profile: $PROFILE_NAME ($PROFILE_UUID)"
 
       - name: Archive Signed iOS Release (.xcarchive)
         env:
@@ -206,12 +217,13 @@ jobs:
             exit 1
           fi
 
-          echo "Archiving BLOKBIT v${MARKETING_VERSION} (build ${BUILD_NUMBER})..."
+          echo "Archiving BLOKBIT (com.tomobyte.blokbit) v${MARKETING_VERSION} (build ${BUILD_NUMBER})..."
           xcodebuild -version
           xcodebuild archive \
             -project ios/App/App.xcodeproj \
             -scheme App \
             -configuration Release \
+            -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/BLOKBIT.xcarchive" \
             MARKETING_VERSION="$MARKETING_VERSION" \
@@ -221,6 +233,35 @@ jobs:
             CODE_SIGN_IDENTITY="Apple Distribution" \
             PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME"
 
+          python3 - <<'PY'
+          import os, plistlib, sys
+          info_path = os.path.join(
+              os.environ["RUNNER_TEMP"],
+              "BLOKBIT.xcarchive",
+              "Products",
+              "Applications",
+              "App.app",
+              "Info.plist",
+          )
+          with open(info_path, "rb") as f:
+              info = plistlib.load(f)
+          bundle_id = info.get("CFBundleIdentifier")
+          display_name = info.get("CFBundleDisplayName")
+          non_exempt = info.get("ITSAppUsesNonExemptEncryption")
+          print(
+              "Archived Info.plist:",
+              f"id={bundle_id}, name={display_name},",
+              f"version={info.get('CFBundleShortVersionString')} ({info.get('CFBundleVersion')}),",
+              f"UIDeviceFamily={info.get('UIDeviceFamily')}",
+          )
+          if bundle_id != "com.tomobyte.blokbit":
+              sys.exit(f"Unexpected CFBundleIdentifier: {bundle_id}")
+          if display_name != "BLOKBIT":
+              sys.exit(f"Unexpected CFBundleDisplayName: {display_name}")
+          if non_exempt is not False:
+              sys.exit(f"Expected ITSAppUsesNonExemptEncryption=False, got {non_exempt}")
+          PY
+
       - name: Export App Store IPA (.ipa)
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -229,33 +270,23 @@ jobs:
           EXPORT_PLIST="$RUNNER_TEMP/ExportOptions.plist"
           EXPORT_DIR="$RUNNER_TEMP/export"
 
-          cat > "$EXPORT_PLIST" <<EOF
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>destination</key>
-            <string>export</string>
-            <key>method</key>
-            <string>app-store-connect</string>
-            <key>signingCertificate</key>
-            <string>Apple Distribution</string>
-            <key>signingStyle</key>
-            <string>manual</string>
-            <key>stripSwiftSymbols</key>
-            <true/>
-            <key>teamID</key>
-            <string>${APPLE_TEAM_ID}</string>
-            <key>uploadSymbols</key>
-            <true/>
-            <key>provisioningProfiles</key>
-            <dict>
-              <key>com.tomobyte.blokbit</key>
-              <string>${PROFILE_NAME}</string>
-            </dict>
-          </dict>
-          </plist>
-          EOF
+          python3 - <<'PY'
+          import os, plistlib
+          opts = {
+              "destination": "export",
+              "method": "app-store-connect",
+              "signingCertificate": "Apple Distribution",
+              "signingStyle": "manual",
+              "stripSwiftSymbols": True,
+              "teamID": os.environ["APPLE_TEAM_ID"],
+              "uploadSymbols": True,
+              "provisioningProfiles": {
+                  "com.tomobyte.blokbit": os.environ["PROFILE_NAME"],
+              },
+          }
+          with open(os.path.join(os.environ["RUNNER_TEMP"], "ExportOptions.plist"), "wb") as f:
+              plistlib.dump(opts, f)
+          PY
 
           xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/BLOKBIT.xcarchive" \
@@ -283,19 +314,20 @@ jobs:
         env:
           ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
           ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
-          ASC_API_PRIVATE_KEY_BASE64: ${{ secrets.ASC_API_PRIVATE_KEY_BASE64 }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
         run: |
           set -euo pipefail
           KEY_DIR="$HOME/.appstoreconnect/private_keys"
           mkdir -p "$KEY_DIR"
-          printf '%s' "$ASC_API_PRIVATE_KEY_BASE64" | tr -d '\r\n ' | base64 --decode > "$KEY_DIR/AuthKey_${ASC_API_KEY_ID}.p8"
+          printf '%s' "$ASC_API_KEY_P8_BASE64" | tr -d '\r\n ' | base64 --decode > "$KEY_DIR/AuthKey_${ASC_API_KEY_ID}.p8"
           chmod 600 "$KEY_DIR/AuthKey_${ASC_API_KEY_ID}.p8"
 
           xcrun altool --upload-app \
             --type ios \
             --file "$IPA_PATH" \
             --apiKey "$ASC_API_KEY_ID" \
-            --apiIssuer "$ASC_API_ISSUER_ID"
+            --apiIssuer "$ASC_API_ISSUER_ID" \
+            --show-progress
 
       - name: Clean up ephemeral keychain, profiles & keys
         if: always()

@@ -59,12 +59,13 @@ describe('M5.3 iOS CI & TestFlight Release Readiness', () => {
     expect(workflow).toContain('archive-ipa');
     expect(workflow).toContain('testflight');
     expect(workflow).toContain('secrets.APPLE_TEAM_ID');
-    expect(workflow).toContain('secrets.IOS_DIST_CERT_BASE64');
-    expect(workflow).toContain('secrets.IOS_DIST_CERT_PASSWORD');
-    expect(workflow).toContain('secrets.IOS_PROVISION_PROFILE_BASE64');
+    expect(workflow).toContain('secrets.APPLE_DIST_CERT_P12_BASE64');
+    expect(workflow).toContain('secrets.APPLE_DIST_CERT_PASSWORD');
+    expect(workflow).toContain('secrets.APPLE_PROVISIONING_PROFILE_BASE64');
     expect(workflow).toContain('secrets.ASC_API_KEY_ID');
     expect(workflow).toContain('secrets.ASC_API_ISSUER_ID');
-    expect(workflow).toContain('secrets.ASC_API_PRIVATE_KEY_BASE64');
+    expect(workflow).toContain('secrets.ASC_API_KEY_P8_BASE64');
+    expect(workflow).toContain('plistlib.dump');
     expect(workflow).toContain('security delete-keychain');
     expect(workflow).toContain('xcrun altool --upload-app');
   });
