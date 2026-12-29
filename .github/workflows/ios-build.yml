@@ -217,6 +217,48 @@ jobs:
             exit 1
           fi
 
+          echo "Configuring manual signing on App Release target only (leaving SwiftPM bundles Automatic)..."
+          MARKETING_VERSION="$MARKETING_VERSION" \
+          BUILD_NUMBER="$BUILD_NUMBER" \
+          APPLE_TEAM_ID="$APPLE_TEAM_ID" \
+          PROFILE_NAME="$PROFILE_NAME" \
+          python3 - <<'PY'
+          import os, re, sys
+          pbx_path = "ios/App/App.xcodeproj/project.pbxproj"
+          with open(pbx_path, "r", encoding="utf-8") as f:
+              text = f.read()
+
+          pattern = re.compile(
+              r'(504EC3181FED79650016851F /\* Release \*/ = \{.*?buildSettings = \{)(.*?)(\r?\n\t\t\t\};)',
+              re.S,
+          )
+          m = pattern.search(text)
+          if not m:
+              sys.exit("Could not locate App Release XCBuildConfiguration (504EC3181FED79650016851F)")
+
+          body = m.group(2)
+          team = os.environ["APPLE_TEAM_ID"]
+          profile = os.environ["PROFILE_NAME"]
+          version = os.environ["MARKETING_VERSION"]
+          build_num = os.environ["BUILD_NUMBER"]
+
+          body, c1 = re.subn(
+              r'CODE_SIGN_STYLE = Automatic;',
+              f'CODE_SIGN_IDENTITY = "Apple Distribution";\n\t\t\t\tCODE_SIGN_STYLE = Manual;\n\t\t\t\tDEVELOPMENT_TEAM = {team};\n\t\t\t\tPROVISIONING_PROFILE_SPECIFIER = "{profile}";',
+              body,
+              count=1,
+          )
+          body, c2 = re.subn(r'MARKETING_VERSION = [^;]+;', f'MARKETING_VERSION = {version};', body, count=1)
+          body, c3 = re.subn(r'CURRENT_PROJECT_VERSION = [^;]+;', f'CURRENT_PROJECT_VERSION = {build_num};', body, count=1)
+          if not (c1 == 1 and c2 == 1 and c3 == 1):
+              sys.exit(f"Unexpected pbxproj patch counts: sign={c1}, version={c2}, build={c3}")
+
+          updated = text[:m.start(2)] + body + text[m.end(2):]
+          with open(pbx_path, "w", encoding="utf-8") as f:
+              f.write(updated)
+          print(f"Patched App Release target: v{version} ({build_num}), profile={profile}")
+          PY
+
           echo "Archiving BLOKBIT (com.tomobyte.blokbit) v${MARKETING_VERSION} (build ${BUILD_NUMBER})..."
           xcodebuild -version
           xcodebuild archive \
@@ -225,13 +267,7 @@ jobs:
             -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
-            -archivePath "$RUNNER_TEMP/BLOKBIT.xcarchive" \
-            MARKETING_VERSION="$MARKETING_VERSION" \
-            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
-            CODE_SIGN_STYLE=Manual \
-            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
-            CODE_SIGN_IDENTITY="Apple Distribution" \
-            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME"
+            -archivePath "$RUNNER_TEMP/BLOKBIT.xcarchive"
 
           python3 - <<'PY'
           import os, plistlib, sys
