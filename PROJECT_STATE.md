@@ -95,8 +95,8 @@
 - Trên Windows không có quyền symlink, `npx cap sync ios` dừng ở bước tạo symlink SPM (`ios/App/CapApp-SPM/symlinks`); dùng `npm run ios:copy` trên Windows và để `.github/workflows/ios-build.yml` chạy `npx cap sync ios` tự động trên `macos-latest`.
 
 ## Bước Tiếp Theo (Phiên Chat Kế Tiếp)
-- **Mục tiêu**: Phát hành TestFlight thực tế, test trên iPhone thật (60fps, Taptic Haptics, Game Center, StoreKit 2 Sandbox Purchase + Restore Purchases) & deploy VPS Online Leaderboard (`server/` -> `/opt/apps/blocktro-api/`) nếu muốn bật Bảng Xếp Hạng Online trước khi nộp App Store.
+- **Mục tiêu**: Merge PR #28 (`feat/m5-3-ios-ci-release`) khi `Verify iOS Release Build (Unsigned)` xanh → thiết lập App Store Connect & nạp 7 GitHub Encrypted Secrets → đẩy bản **TestFlight Internal** đầu tiên lên iPhone thật (user đã có sẵn tài khoản Apple Developer Program + kinh nghiệm/mẫu pipeline ký từ dự án `d:\app\readbook` — chỉ tham khảo cấu trúc/quy trình, **TUYỆT ĐỐI KHÔNG** copy hay commit secret/key vào repo này).
 - **Lộ trình hoàn tất App Store**:
-  1. Tạo App ID, IAP `com.tomobyte.blokbit.full_unlock`, 4 bảng Game Center & API Key trên App Store Connect theo `docs/IOS_RELEASE_CHECKLIST.md`.
-  2. Nạp 7 GitHub Encrypted Secrets → chạy `Actions → iOS Build & TestFlight → mode: testflight`.
-  3. Test toàn bộ checklist trên iPhone qua TestFlight → chụp ảnh màn hình App Store (iPhone 6.9" & 6.5") → Submit for Review.
+  1. Kiểm tra & merge PR #28 vào `main`.
+  2. Tạo App ID `com.tomobyte.blokbit`, IAP `com.tomobyte.blokbit.full_unlock`, 4 bảng Game Center & Provisioning Profile trên Apple Developer / App Store Connect (có thể dùng lại Apple Distribution Cert & ASC API Key hiện có của studio TomoByte theo `d:\app\readbook`, nạp vào GitHub Encrypted Secrets).
+  3. Chạy `Actions → iOS Build & TestFlight → mode: testflight` → test nội bộ trên iPhone thật qua TestFlight (60fps, Taptic Haptics, Game Center, StoreKit 2 Sandbox Purchase + Restore Purchases) & deploy `server/` Online Leaderboard lên VPS khi cần → Submit for Review.
