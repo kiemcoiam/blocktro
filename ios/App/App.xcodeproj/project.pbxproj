@@ -19,6 +19,7 @@
 		9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683D5004C1ED7 /* SceneDelegate.swift */; };
 		9575E84B302683F1004C1ED7 /* GameCenterPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E84A302683EF004C1ED7 /* GameCenterPlugin.swift */; };
 		9575E84E30268407004C1ED7 /* StoreKitPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E84D30268405004C1ED7 /* StoreKitPlugin.swift */; };
+		9575E85130268421004C1ED7 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 9575E85030268420004C1ED7 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -37,6 +38,7 @@
 		9575E84C302683F9004C1ED7 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		9575E84D30268405004C1ED7 /* StoreKitPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreKitPlugin.swift; sourceTree = "<group>"; };
 		9575E84F30268411004C1ED7 /* Blokbit.storekit */ = {isa = PBXFileReference; lastKnownFileType = text; path = Blokbit.storekit; sourceTree = "<group>"; };
+		9575E85030268420004C1ED7 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -79,6 +81,7 @@
 				9575E84D30268405004C1ED7 /* StoreKitPlugin.swift */,
 				9575E84F30268411004C1ED7 /* Blokbit.storekit */,
 				9575E84C302683F9004C1ED7 /* App.entitlements */,
+				9575E85030268420004C1ED7 /* PrivacyInfo.xcprivacy */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
 				504EC3131FED79650016851F /* Info.plist */,
@@ -158,6 +161,7 @@
 				504EC30F1FED79650016851F /* Assets.xcassets in Resources */,
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
+				9575E85130268421004C1ED7 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

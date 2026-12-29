@@ -12,6 +12,7 @@
     "build": "vite build",
     "build:server": "vite build --config server/vite.config.ts",
     "assets:ios": "node scripts/gen_ios_assets.mjs",
+    "ios:check": "node scripts/check_ios_release.mjs",
     "ios:copy": "npm run build && cap copy ios",
     "ios:sync": "npm run build && cap sync ios",
     "preview": "vite preview --host"

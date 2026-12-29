@@ -4,15 +4,15 @@
 
 - **Tên thương hiệu chốt cho App Store**: **`BLOKBIT`** (`com.tomobyte.blokbit`) · đồng bộ studio **TomoByte** (`https://tomobyte.com`, slogan duy nhất `Kind tech, built together.`)
 - **Cập nhật lần cuối**: 2026-12-29
-- **Giai đoạn hiện tại**: `M5.2 — Mô Hình Free-to-Try (20 ván chơi thử đầy đủ) + Mua 1 Lần Mở Khóa Trọn Đời (0% Quảng Cáo, chuẩn Apple Guideline 3.1.1)` (Đã merge PR #26 `feat/m5-1-capacitor-ios` vào `main`; hoàn thành nhánh `feat/m5-2-iap-full-unlock` sẵn sàng merge)
-- **Nhánh Git hiện tại**: `feat/m5-2-iap-full-unlock`
+- **Giai đoạn hiện tại**: `M5.3 — GitHub Actions macOS Build Pipeline & TestFlight / App Store Connect Readiness` (Đã merge PR #27 `feat/m5-2-iap-full-unlock` vào `main`; hoàn thành nhánh `feat/m5-3-ios-ci-release` sẵn sàng build TestFlight)
+- **Nhánh Git hiện tại**: `feat/m5-3-ios-ci-release`
 - **Quy ước nhánh đã chốt với User**: Khi bắt đầu Milestone mới mà PR trước đang `OPEN`, **luôn tự động merge PR cũ vào `main` trước rồi tách nhánh mới sạch từ `main`** (không cần hỏi lại).
 - **Định hướng Sản phẩm & Kiếm tiền đã chốt với User (2026-12-27)**:
   - **Mô hình kiếm tiền (0% Quảng Cáo)**: **Free-to-Try 20 ván đầy đủ (không hiện bộ đếm lượt trên Title/HUD) → Mua 1 lần Mở Khóa Trọn Đời (`com.tomobyte.blokbit.full_unlock`, fallback `$2.99`, 0% AdMob/ATT)** kèm nút `Restore Purchases` ở cả Paywall & Cài đặt (chuẩn Apple Guideline 3.1.1).
   - **Chế độ chơi mới**: Bổ sung **Classic Endless Mode** (xếp hình 8×8 cổ điển vô tận) + **Daily Challenge** (chung 1 `seed` theo ngày).
   - **Bảng Xếp Hạng Online**: Kết hợp **Apple Game Center** (Bạn bè + Global) và **VPS riêng của user (`d:\app\vps`, 2 VPS sẵn có)** để làm **Top Thế Giới + Top Quốc Gia (🇻🇳...) + Daily Challenge** kèm xác thực điểm chống hack bằng `src/core/` Replay.
 - **GitHub Repo**: `https://github.com/kiemcoiam/blocktro` (**Public** — không giới hạn phút GitHub Actions cho build `macos-latest` iOS; **TUYỆT ĐỐI KHÔNG** commit secret/key/`.p12`/`.p8`/`.mobileprovision`/`.env`, chỉ lưu trong GitHub Encrypted Secrets)
-- **Trạng thái Build / Test**: `npm run typecheck` (0 lỗi), `npm run test` (220/220 pass — 30 files), `npm run build` & `npm run build:server` (pass — 0 lỗi, strip 100% mã debug khỏi bản Production), `npm run ios:copy` (pass)
+- **Trạng thái Build / Test**: `npm run typecheck` (0 lỗi), `npm run test` (225/225 pass — 31 files), `npm run build` & `npm run build:server` (pass — 0 lỗi, strip 100% mã debug khỏi bản Production), `npm run ios:check` (41/41 pass)
 
 ---
 
@@ -79,19 +79,24 @@
   - **Chốt tên App Store `BLOKBIT` (`com.tomobyte.blokbit`) & Capacitor 9 iOS Native (`ios/`)**: cấu hình `capacitor.config.ts` (full-bleed `contentInset: 'never'`, `scrollEnabled: false`, nền `#070913`, `SplashScreen` & `StatusBar`), `Info.plist` (Portrait-only, `ITSAppUsesNonExemptEncryption = false`, `gamekit`), `App.entitlements` (Game Center), `LaunchScreen.storyboard` nền tối `#070913` & plugin Swift nội bộ `ios/App/App/GameCenterPlugin.swift` gọi trực tiếp Apple `GameKit` đăng ký qua `BlokbitBridgeViewController` trong `CapacitorView.swift`.
   - **Cầu nối Native iOS & Cờ Production** (`src/platform/haptics.ts`, `src/platform/storage.ts`, `src/platform/gameCenter.ts`, `src/platform/nativeBootstrap.ts`, `src/render/app.ts`, `src/ui/leaderboardSessionHelper.ts`, `src/ui/leaderboardView.ts`): kết nối trực tiếp `@capacitor/haptics`, `@capacitor/preferences`, `GameCenterBridge` (4 bảng `com.tomobyte.blokbit.lb.{daily,classic,normal,hard}` + nút `GAME CENTER` khi chạy trên iOS), `createNativeShell` (StatusBar đồng bộ Dark/Light, ẩn SplashScreen sau frame đầu, pause/duck âm thanh khi ẩn app xuống nền) & xác nhận bản `dist/` strip 100% mã debug.
   - **Đồng bộ Thương hiệu TomoByte (`BLOKBIT · by TomoByte`) + App Icon & Splash Screen** (`scripts/gen_ios_assets.mjs`, `src/ui/tomobyteCredit.ts`, `src/ui/titleModeView.ts`, `src/ui/overlays.ts`, `src/ui/overlays.css`, `index.html`, `public/brand/`, `public/icons/`, `ios/App/App/Assets.xcassets/`): sinh App Icon `1024×1024` RGB không alpha chuẩn App Store, Splash Screen `2732×2732` có co-branding `by [tb] TomoByte` + `Kind tech, built together.`, gắn pill `Made by [tb] TomoByte` ở đáy Title & thẻ About ở đáy Pause/Settings với khiên Hearth Obsidian `4A-v2C` đạt chuẩn WCAG AA cả Dark & Light Mode + `tests/platformNative.test.ts` (8 tests mới).
-- [x] `M5.2` *(nhánh `feat/m5-2-iap-full-unlock`)*:
+- [x] `M5.2` *(đã merge PR #27 vào `main`)*:
   - **Chính sách Free-to-Try 20 Ván Đầy Đủ & 0% Quảng Cáo** (`src/core/entitlements.ts`, `src/platform/storageSchema.ts`, `src/platform/storage.ts`): người chơi mới được trải nghiệm trọn vẹn 20 ván đầu (mọi chế độ & 5 Theme CRT, không hiện bộ đếm lượt trên Title/HUD, chỉ tính lượt khi đã đặt ít nhất 1 mảnh gạch); tương thích ngược 100% save cũ & hợp nhất đơn điệu.
   - **StoreKit 2 iOS Native + Mock Sandbox** (`src/platform/iapService.ts`, `ios/App/App/StoreKitPlugin.swift`, `ios/App/App/Blokbit.storekit`, `ios/App/App/CapacitorView.swift`, `ios/App/App.xcodeproj/project.pbxproj`): plugin Capacitor Swift `BlokbitStoreKit` gọi trực tiếp `Product.products`, `product.purchase()`, `AppStore.sync()`, `Transaction.currentEntitlements` & lắng nghe `Transaction.updates` cho gói Non-Consumable `com.tomobyte.blokbit.full_unlock`; tự kiểm tra quyền im lặng lúc khởi động & giữ offline-safe.
   - **Paywall Minh Bạch & `Restore Purchases` chuẩn Apple Guideline 3.1.1** (`src/shared/iapI18n.ts`, `src/ui/paywallOverlay.ts`, `src/ui/paywallOverlay.css`, `src/ui/iapSettingsSection.ts`, `src/ui/iapSessionHelper.ts`, `src/ui/overlays.ts`, `src/render/app.ts`): màn hình Mở Khóa Trọn Đời song ngữ `EN / VI` (Dark & Light Mode) hiển thị giá động StoreKit (fallback `$2.99`), 0% quảng cáo, nút `Restore Purchases / Khôi phục giao dịch` đặt nổi bật ở cả Paywall lẫn Pause/Settings, tự tiếp tục ván ngay sau khi mua/khôi phục + `tests/iapEntitlements.test.ts` (7 tests mới).
+- [x] `M5.3` *(nhánh `feat/m5-3-ios-ci-release`)*:
+  - **Xcode Shared Scheme & Apple Privacy Manifest (`ITMS-91053`)** (`ios/App/App.xcodeproj/xcshareddata/xcschemes/App.xcscheme`, `ios/App/App/PrivacyInfo.xcprivacy`, `ios/App/App.xcodeproj/project.pbxproj`): bổ sung shared scheme `App` cho build headless trên `macos-latest` và khai báo Privacy Manifest (`NSPrivacyTracking = false`, 0 thu thập dữ liệu, `NSPrivacyAccessedAPICategoryUserDefaults` lý do `CA92.1`).
+  - **GitHub Actions `macos-latest` Build / Archive / TestFlight Pipeline** (`.github/workflows/ios-build.yml`): 3 chế độ `verify-unsigned` (0 secret, chạy tự động trên PR/push `ios/**` để biên dịch `xcodebuild` arm64 Release), `archive-ipa` (ký bằng 4 GitHub Encrypted Secrets + xuất `.ipa` artifact), và `testflight` (ký + upload thẳng lên App Store Connect qua API Key `.p8` & dọn sạch Keychain/file tạm ở `if: always()`).
+  - **Script Tiền Phát Hành, Unit Tests & Checklist App Store Connect** (`scripts/check_ios_release.mjs`, `scripts/check_ios_release.d.mts`, `tests/iosReleaseReadiness.test.ts`, `docs/IOS_RELEASE_CHECKLIST.md`, `package.json`): thêm `npm run ios:check` (41 kiểm tra tự động gồm App Icon 1024×1024 RGB không alpha, Splash, Bundle/IAP/Game Center IDs, strip debug `dist/`, 0 secret bị track trong Git) + 5 unit tests mới & tài liệu hướng dẫn nạp Secrets + test TestFlight.
 
 ## Đang Làm / Chờ Duyệt
-- [ ] PR `feat/m5-2-iap-full-unlock` đã sẵn sàng merge vào `main` ở đầu phiên tiếp theo.
+- [ ] PR `feat/m5-3-ios-ci-release` đã sẵn sàng merge vào `main`; bước tiếp theo là nạp 7 GitHub Encrypted Secrets theo `docs/IOS_RELEASE_CHECKLIST.md` và bấm chạy `testflight` trên GitHub Actions để cài test trên iPhone thật.
 
 ## Lỗi Đã Biết / Nợ Kỹ Thuật
-- Trên Windows không có quyền symlink, `npx cap sync ios` dừng ở bước tạo symlink SPM (`ios/App/CapApp-SPM/symlinks`); dùng `npm run ios:copy` trên Windows và chạy `npx cap sync ios` trên macOS (`macos-latest` ở `M5.3`).
+- Trên Windows không có quyền symlink, `npx cap sync ios` dừng ở bước tạo symlink SPM (`ios/App/CapApp-SPM/symlinks`); dùng `npm run ios:copy` trên Windows và để `.github/workflows/ios-build.yml` chạy `npx cap sync ios` tự động trên `macos-latest`.
 
 ## Bước Tiếp Theo (Phiên Chat Kế Tiếp)
-- **Mục tiêu**: `M5.3 — GitHub Actions macOS Build Pipeline & TestFlight Readiness` (`docs/ROADMAP.md` Mục `M5.3`)
-- **Nhánh dự kiến**: `feat/m5-3-ios-ci-release` (tự động merge PR `feat/m5-2-iap-full-unlock` vào `main` trước nếu đang mở, rồi tách từ `main`)
-- **Lộ trình tiếp nối đã chốt**:
-  1. `M5.3`: GitHub Actions `macos-latest` Build Archive/IPA Pipeline, StoreKit & App Store Connect TestFlight Readiness Checklist
+- **Mục tiêu**: Phát hành TestFlight thực tế, test trên iPhone thật (60fps, Taptic Haptics, Game Center, StoreKit 2 Sandbox Purchase + Restore Purchases) & deploy VPS Online Leaderboard (`server/` -> `/opt/apps/blocktro-api/`) nếu muốn bật Bảng Xếp Hạng Online trước khi nộp App Store.
+- **Lộ trình hoàn tất App Store**:
+  1. Tạo App ID, IAP `com.tomobyte.blokbit.full_unlock`, 4 bảng Game Center & API Key trên App Store Connect theo `docs/IOS_RELEASE_CHECKLIST.md`.
+  2. Nạp 7 GitHub Encrypted Secrets → chạy `Actions → iOS Build & TestFlight → mode: testflight`.
+  3. Test toàn bộ checklist trên iPhone qua TestFlight → chụp ảnh màn hình App Store (iPhone 6.9" & 6.5") → Submit for Review.
