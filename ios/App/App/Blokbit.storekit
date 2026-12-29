@@ -1,0 +1,45 @@
+{
+  "identifier" : "A6C1B5D0-9E71-4A12-B850-44A2B01E5201",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "2.99",
+      "familyShareable" : true,
+      "internalID" : "6700000001",
+      "localizations" : [
+        {
+          "description" : "One-time lifetime unlock for BLOKBIT. Unlimited runs across all modes and all CRT themes with zero ads.",
+          "displayName" : "BLOKBIT Full Unlock",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "Mở khóa trọn đời BLOKBIT chỉ 1 lần mua. Chơi vô hạn mọi chế độ và trọn bộ chủ đề CRT, 0% quảng cáo.",
+          "displayName" : "Mở Khóa Trọn Đời BLOKBIT",
+          "locale" : "vi"
+        }
+      ],
+      "productID" : "com.tomobyte.blokbit.full_unlock",
+      "referenceName" : "BLOKBIT Full Unlock",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_applicationInternalID" : "6700000000",
+    "_developerTeamID" : "TOMOBYTE01",
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_storefront" : "USA",
+    "_storeKitErrors" : [
+
+    ]
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

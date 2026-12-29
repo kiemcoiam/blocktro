@@ -1,3 +1,9 @@
+import {
+  DEFAULT_ENTITLEMENT_STATE,
+  createDefaultEntitlementState,
+  sanitizeEntitlementState,
+  type EntitlementState,
+} from '../core/entitlements';
 import { DEFAULT_GAME_MODE, isDailyDateKey, isGameMode } from '../core/gameModes';
 import { DEFAULT_LANGUAGE, isLanguage, type Language } from '../shared/i18n';
 import {
@@ -30,6 +36,7 @@ export interface PersistedState {
   readonly records: DifficultyRecords; readonly classicRecord: ClassicRecord; readonly dailyRecords: DailyRecordsMap;
   readonly settings: AppSettings; readonly playerProfile: PlayerProfile;
   readonly pendingSubmissions: readonly PendingScoreSubmission[];
+  readonly entitlement: EntitlementState;
 }
 
 const isDifficulty = (v: unknown): v is DifficultyMode => v === 'NORMAL' || v === 'HARD';
@@ -68,6 +75,7 @@ export const DEFAULT_PERSISTED_STATE: PersistedState = Object.freeze({
   settings: DEFAULT_SETTINGS,
   playerProfile: DEFAULT_PLAYER_PROFILE,
   pendingSubmissions: Object.freeze([]),
+  entitlement: DEFAULT_ENTITLEMENT_STATE,
 });
 
 export const sanitizeBestScore = (value: unknown): number => nonNegInt(value);
@@ -84,6 +92,7 @@ export function createDefaultState(): PersistedState {
     settings: { ...DEFAULT_SETTINGS },
     playerProfile: { ...DEFAULT_PLAYER_PROFILE, friendIds: [] },
     pendingSubmissions: [],
+    entitlement: createDefaultEntitlementState(),
   };
 }
 
@@ -232,6 +241,7 @@ export function parsePersistedState(rawJson: string | null | undefined): Persist
       settings: sanitizeSettings(r.settings),
       playerProfile: sanitizePlayerProfile(r.playerProfile),
       pendingSubmissions: sanitizePendingSubmissions(r.pendingSubmissions),
+      entitlement: sanitizeEntitlementState(r.entitlement),
     };
   } catch {
     return createDefaultState();
@@ -251,5 +261,6 @@ export function serializePersistedState(state: PersistedState): string {
     settings: sanitizeSettings(state.settings),
     playerProfile: sanitizePlayerProfile(state.playerProfile),
     pendingSubmissions: sanitizePendingSubmissions(state.pendingSubmissions),
+    entitlement: sanitizeEntitlementState(state.entitlement),
   });
 }

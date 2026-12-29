@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
+import { mergeEntitlementStates, recordTrialRun, sanitizeEntitlementState, type EntitlementState } from '../core/entitlements';
 import { isDailyDateKey } from '../core/gameModes';
 import { generatePlayerId, type PendingScoreSubmission, type PlayerProfile } from '../shared/leaderboardTypes';
 import type { DifficultyMode } from '../shared/types';
@@ -62,6 +63,7 @@ export interface StorageService {
   getSettings(): AppSettings;
   getPlayerProfile(): PlayerProfile;
   getPendingSubmissions(): readonly PendingScoreSubmission[];
+  getEntitlement(): EntitlementState;
   recordRunScore(score: number, mode?: DifficultyMode): RecordScoreResult;
   recordRunProgress(score: number, stageReached: number, mode?: DifficultyMode): RecordProgressResult;
   recordClassicRun(score: number, linesCleared: number, maxCombo: number): RecordClassicResult;
@@ -69,6 +71,8 @@ export interface StorageService {
   updateSettings(patch: Partial<AppSettings>): AppSettings;
   updatePlayerProfile(patch: Partial<PlayerProfile>): PlayerProfile;
   setPendingSubmissions(items: readonly PendingScoreSubmission[]): readonly PendingScoreSubmission[];
+  recordTrialRunUsed(): EntitlementState;
+  setEntitlement(next: EntitlementState): EntitlementState;
   resetAll(): Promise<void>;
   flush(): Promise<void>;
 }
@@ -195,6 +199,7 @@ export function createStorageService(
           settings: loaded.settings,
           playerProfile,
           pendingSubmissions: loaded.pendingSubmissions.length > 0 ? loaded.pendingSubmissions : state.pendingSubmissions,
+          entitlement: mergeEntitlementStates(loaded.entitlement, state.entitlement),
         };
       } catch { /* Keep safe defaults. */ }
       return state;
@@ -208,6 +213,7 @@ export function createStorageService(
     getSettings: () => state.settings,
     getPlayerProfile: () => state.playerProfile,
     getPendingSubmissions: () => state.pendingSubmissions,
+    getEntitlement: () => state.entitlement,
     recordRunScore(score: number, mode: DifficultyMode = 'NORMAL'): RecordScoreResult {
       const res = recordProgress(score, 0, mode);
       return { bestScore: res.bestScore, isNewBest: res.isNewBestScore };
@@ -273,6 +279,16 @@ export function createStorageService(
       state = { ...state, pendingSubmissions: next };
       enqueuePersist(state);
       return state.pendingSubmissions;
+    },
+    recordTrialRunUsed(): EntitlementState {
+      const next = recordTrialRun(state.entitlement);
+      if (next !== state.entitlement) { state = { ...state, entitlement: next }; enqueuePersist(state); }
+      return state.entitlement;
+    },
+    setEntitlement(next: EntitlementState): EntitlementState {
+      state = { ...state, entitlement: sanitizeEntitlementState(next, state.entitlement) };
+      enqueuePersist(state);
+      return state.entitlement;
     },
     async resetAll(): Promise<void> {
       state = createDefaultState();

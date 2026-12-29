@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_ENTITLEMENT_STATE } from '../src/core/entitlements';
 import {
   BLOCKTRO_STORAGE_KEY,
   DEFAULT_PLAYER_PROFILE,
@@ -49,6 +50,7 @@ describe('platform/storage', () => {
       settings: DEFAULT_SETTINGS,
       playerProfile: DEFAULT_PLAYER_PROFILE,
       pendingSubmissions: [],
+      entitlement: DEFAULT_ENTITLEMENT_STATE,
     });
     expect(parsePersistedState('{not-json')).toEqual({
       version: STORAGE_SCHEMA_VERSION,
@@ -60,6 +62,7 @@ describe('platform/storage', () => {
       settings: DEFAULT_SETTINGS,
       playerProfile: DEFAULT_PLAYER_PROFILE,
       pendingSubmissions: [],
+      entitlement: DEFAULT_ENTITLEMENT_STATE,
     });
     expect(parsePersistedState(JSON.stringify({ bestScore: 3450, settings: { bgmMuted: true } }))).toEqual({
       version: STORAGE_SCHEMA_VERSION,
@@ -74,6 +77,7 @@ describe('platform/storage', () => {
       },
       playerProfile: DEFAULT_PLAYER_PROFILE,
       pendingSubmissions: [],
+      entitlement: DEFAULT_ENTITLEMENT_STATE,
     });
   });
 
