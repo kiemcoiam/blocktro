@@ -2,7 +2,7 @@ import SwiftUI
 import Capacitor
 
 public final class BlokbitBridgeViewController: CAPBridgeViewController {
-    override open func capacitorDidLoad() {
+    override public func capacitorDidLoad() {
         super.capacitorDidLoad()
         bridge?.registerPluginInstance(GameCenterPlugin())
         bridge?.registerPluginInstance(StoreKitPlugin())
