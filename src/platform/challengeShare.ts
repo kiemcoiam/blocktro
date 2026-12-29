@@ -19,8 +19,8 @@ export function buildChallengeShareText(params: {
   const modeLabel = getLeaderboardBoardLabel(params.board, params.language);
   const scoreStr = Math.max(0, Math.round(params.score)).toLocaleString('en-US');
   const base = params.language === 'vi'
-    ? `BLOCKTRO [${modeLabel}] — Mình vừa đạt ${scoreStr} điểm! Thử sức cùng mã Seed: ${params.seed}`
-    : `BLOCKTRO [${modeLabel}] — I just scored ${scoreStr}! Beat me on Seed: ${params.seed}`;
+    ? `BLOKBIT [${modeLabel}] — Mình vừa đạt ${scoreStr} điểm! Thử sức cùng mã Seed: ${params.seed}`
+    : `BLOKBIT [${modeLabel}] — I just scored ${scoreStr}! Beat me on Seed: ${params.seed}`;
   return params.shareUrl ? `${base}\n${params.shareUrl}` : base;
 }
 

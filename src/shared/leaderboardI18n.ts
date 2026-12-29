@@ -98,7 +98,7 @@ const EN_LEADERBOARD: LeaderboardUiStrings = {
   submitRejected: 'REPLAY NOT ACCEPTED',
   submitDailyLocked: 'DAILY OFFICIAL ALREADY LOCKED',
   submitTainted: 'DEBUG RUN • NOT RANKED',
-  shareChallengeTitle: 'BLOCKTRO Challenge',
+  shareChallengeTitle: 'BLOKBIT Challenge',
 };
 
 const VI_LEADERBOARD: LeaderboardUiStrings = {
@@ -148,7 +148,7 @@ const VI_LEADERBOARD: LeaderboardUiStrings = {
   submitRejected: 'REPLAY KHÔNG HỢP LỆ',
   submitDailyLocked: 'ĐÃ CHỐT LƯỢT CHÍNH THỨC HÔM NAY',
   submitTainted: 'LƯỢT DEBUG • KHÔNG TÍNH HẠNG',
-  shareChallengeTitle: 'Thách đấu BLOCKTRO',
+  shareChallengeTitle: 'Thách đấu BLOKBIT',
 };
 
 export function getLeaderboardStrings(language: Language): LeaderboardUiStrings {

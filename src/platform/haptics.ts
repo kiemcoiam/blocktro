@@ -1,3 +1,5 @@
+import { Capacitor } from '@capacitor/core';
+import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import type { EventBus, Unsubscribe } from '../shared/eventBus';
 import type { DomainEventMap } from '../shared/types';
 
@@ -48,7 +50,39 @@ export function resolveClearImpactStyle(linesCleared: number, isAllClear = false
   return isAllClear || linesCleared >= 3 ? 'HEAVY' : 'MEDIUM';
 }
 
-export function detectCapacitorHaptics(host: unknown = typeof globalThis !== 'undefined' ? globalThis : null): CapacitorHapticsPlugin | null {
+const IMPACT_STYLE_MAP: Readonly<Record<HapticImpactStyle, ImpactStyle>> = {
+  LIGHT: ImpactStyle.Light,
+  MEDIUM: ImpactStyle.Medium,
+  HEAVY: ImpactStyle.Heavy,
+};
+
+const NOTIFICATION_TYPE_MAP: Readonly<Record<HapticNotificationType, NotificationType>> = {
+  SUCCESS: NotificationType.Success,
+  WARNING: NotificationType.Warning,
+  ERROR: NotificationType.Error,
+};
+
+function createNativeCapacitorHapticsAdapter(): CapacitorHapticsPlugin {
+  return {
+    impact: ({ style }) => Haptics.impact({ style: IMPACT_STYLE_MAP[style] }),
+    notification: ({ type }) => Haptics.notification({ type: NOTIFICATION_TYPE_MAP[type] }),
+    selectionStart: () => Haptics.selectionStart(),
+    selectionChanged: () => Haptics.selectionChanged(),
+    selectionEnd: () => Haptics.selectionEnd(),
+  };
+}
+
+export function detectCapacitorHaptics(host?: unknown): CapacitorHapticsPlugin | null {
+  if (host === undefined) {
+    try {
+      if (Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('Haptics')) {
+        return createNativeCapacitorHapticsAdapter();
+      }
+    } catch {
+      // Fall through to global bridge inspection.
+    }
+    host = typeof globalThis !== 'undefined' ? globalThis : null;
+  }
   if (typeof host !== 'object' || host === null) return null;
   const cap = (host as {
     Capacitor?: {

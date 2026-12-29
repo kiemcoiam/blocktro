@@ -10,6 +10,7 @@ import type { RunOverModel, StageIntroModel } from './hudModel';
 import { createStageIntroOverlay } from './stageIntroOverlay';
 import { createThemeSelectorView } from './themeSelectorView';
 import { createTitleModeView, type TitleOverlayPayload } from './titleModeView';
+import { createTomoByteAboutCard } from './tomobyteCredit';
 import './overlays.css';
 
 export type { TitleOverlayPayload };
@@ -162,7 +163,7 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
   const restartBtn = makeBtn('crt-btn crt-btn--secondary', '', callbacks.onRestartRun, signal);
   const pauseTitleBtn = makeBtn('crt-btn crt-btn--ghost', '', callbacks.onReturnTitle, signal);
   const pauseActions = el('div', 'crt-actions'); pauseActions.append(resumeBtn, restartBtn, pauseTitleBtn);
-  pauseView.append(pauseHeading, pauseMeta, pauseRelicsBox, settingsBox, pauseActions);
+  pauseView.append(pauseHeading, pauseMeta, pauseRelicsBox, settingsBox, pauseActions, createTomoByteAboutCard());
 
   // 3. Run Over View
   const runOverView = el('div', 'crt-view'); runOverView.hidden = true;

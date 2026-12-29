@@ -129,7 +129,7 @@ export function createDebugOverlay(host: DebugOverlayHost, mountParent: HTMLElem
   const tapDetector = new StageTapDetector();
   const root = el('aside', 'dbg-overlay');
   root.hidden = true;
-  root.setAttribute('aria-label', 'BLOCKTRO Debug Overlay');
+  root.setAttribute('aria-label', 'BLOKBIT Debug Overlay');
 
   let visible = false;
   let fpsAccumMs = 0;
@@ -189,7 +189,7 @@ export function createDebugOverlay(host: DebugOverlayHost, mountParent: HTMLElem
   const closeBtn = mkBtn('CLOSE [D]', () => setVisible(false), signal, 'dbg-btn--danger');
   closeBtn.style.flex = '0 0 auto';
   const head = el('div', 'dbg-head');
-  head.append(el('span', 'dbg-title', 'BLOCKTRO DEBUG'), closeBtn);
+  head.append(el('span', 'dbg-title', 'BLOKBIT DEBUG'), closeBtn);
 
   const applySeed = (): void => {
     const raw = seedInput.value.trim();

@@ -9,7 +9,7 @@ import {
 import type { StorageService } from '../platform/storage';
 import type { Language } from '../shared/i18n';
 import { formatSubmitRankBadge, getLeaderboardStrings } from '../shared/leaderboardI18n';
-import { resolveLeaderboardBoard, type LeaderboardBoard, type ScoreSubmitResult } from '../shared/leaderboardTypes';
+import { resolveLeaderboardBoard, type GameCenterBridge, type LeaderboardBoard, type ScoreSubmitResult } from '../shared/leaderboardTypes';
 import type { DifficultyMode, GameMode, RewardCardId, RunStateView } from '../shared/types';
 
 export interface LeaderboardSessionHandle {
@@ -52,8 +52,11 @@ export function boardToModeDifficulty(board: LeaderboardBoard): { readonly gameM
   return { gameMode: 'ROGUELITE', difficulty: 'NORMAL' };
 }
 
-export function createLeaderboardSession(storage: StorageService): LeaderboardSessionHandle {
-  const client = createLeaderboardClient({ storage });
+export function createLeaderboardSession(
+  storage: StorageService,
+  gameCenterBridge?: GameCenterBridge | null,
+): LeaderboardSessionHandle {
+  const client = createLeaderboardClient({ storage, gameCenterBridge });
   const recorder = new RunReplayRecorder();
   const initialChallenge = parseChallengeFromUrl();
   let submitSeq = 0;
