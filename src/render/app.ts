@@ -4,12 +4,12 @@ import { getRewardCardMeta } from '../core/buffs'; import { getDailyChallengeInf
 import type { DebugBridgeHandle } from '../debug/debugBridge';
 import { createHapticsController } from '../platform/haptics'; import { createStorageService, type AppSettings } from '../platform/storage';
 import { createDomainEventBus } from '../shared/eventBus'; import { formatBombBlastHint, formatHazardDropHint, formatRewardAcquiredHint, getUiStrings, type Language } from '../shared/i18n';
-import { TRAY_SIZE, type DifficultyMode, type GameMode, type ThemeId, type ThemePreference } from '../shared/types';
+import { resolveLeaderboardBoard } from '../shared/leaderboardTypes'; import { TRAY_SIZE, type DifficultyMode, type GameMode, type ThemeId, type ThemePreference } from '../shared/types';
 import { DEFAULT_THEME_ID, getNextThemeId, getThemeDefinition, resolveThemeForStage, syncDomThemeMode, toCssHex, type ThemeDefinition, type ThemeMode } from '../themes/themeRegistry';
-import { createTileAtlasCache } from '../themes/tileTextures';
-import { createBuffPickerOverlay } from '../ui/buffPickerOverlay';
+import { createTileAtlasCache } from '../themes/tileTextures'; import { createBuffPickerOverlay } from '../ui/buffPickerOverlay';
 import { buildHudViewModel, buildStageIntroModel, canInteractWithBoard, formatMoveHint, resolveRunSeed, shouldTickStageTimer, type HudTone, type UiScreen } from '../ui/hudModel';
-import { HudView, hudToneToColor } from '../ui/hudView'; import { buildTitlePayload, finalizeRunOver, getActiveModeBaseline, recordStageClearIfApplicable } from '../ui/modeSessionHelper'; import { createGameOverlays } from '../ui/overlays';
+import { HudView, hudToneToColor } from '../ui/hudView'; import { boardToModeDifficulty, createLeaderboardSession } from '../ui/leaderboardSessionHelper'; import { createLeaderboardView } from '../ui/leaderboardView';
+import { buildTitlePayload, finalizeRunOver, getActiveModeBaseline, recordStageClearIfApplicable } from '../ui/modeSessionHelper'; import { createGameOverlays } from '../ui/overlays';
 import { buildRelicTooltipModel } from '../ui/relicTooltipModel'; import { RelicTooltipView } from '../ui/relicTooltipView';
 import { BackgroundView } from './backgroundView'; import { BoardView } from './boardView'; import { BombController } from './bombController';
 import { HitStopController } from './brickPhysics'; import { createCrtFilterController } from './crtFilter'; import { DragController, type DragHost } from './dragController';
@@ -44,9 +44,12 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   const sfx = new SfxController(synthEngine, activeThemeId); const unbindSfx = sfx.bindEvents(eventBus, true); const bgm = new BgmController(synthEngine, activeThemeId);
   const voiceAnnouncer = new VoiceAnnouncer({ engine: synthEngine, language: initCfg.language, muted: initCfg.voiceMuted, deferStageClearVoice: true }); const unbindVoice = voiceAnnouncer.bindEvents(eventBus);
   const haptics = createHapticsController(); const unbindHaptics = haptics.bindEvents(eventBus); const stageClearSeq = new StageClearSequence();
+  const lbSession = createLeaderboardSession(storage);
 
   let debugBridge: DebugBridgeHandle | null = null; let screen: UiScreen = 'TITLE'; let pauseFromTitle = false; let stageIntroActive = false;
-  let activeLang: Language = initCfg.language; let activeGameMode: GameMode = initCfg.gameMode; let activeDifficulty: DifficultyMode = initCfg.difficulty;
+  let activeLang: Language = initCfg.language; let activeGameMode: GameMode = lbSession.initialChallenge?.gameMode ?? initCfg.gameMode;
+  let activeDifficulty: DifficultyMode = lbSession.initialChallenge?.difficulty ?? initCfg.difficulty;
+  let pendingTitleSeed: string | undefined = lbSession.initialChallenge?.seed;
   const initBase = getActiveModeBaseline(storage, activeGameMode, activeDifficulty);
   let bestBeforeRun = initBase.bestScore; let bestStageBeforeRun = initBase.bestStage; let autoSeedCounter = 0;
   let lastStageBoardStats = { obstacleCount: 0, goldCount: 0 }; let lastStageThemeKey = `${runController.getState().seed}:${runController.getState().stageNumber}`; let activeSkillBarMode: SkillBarMode = 'none';
@@ -106,11 +109,12 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   };
   const applyLanguage = (lang: Language): void => {
     activeLang = lang; document.documentElement.lang = lang; relicTooltip.hide();
-    overlays.setLanguage(lang); buffPicker.setLanguage(lang); skillBarView.setLanguage(lang); fxPool.setLanguage(lang); voiceAnnouncer.setLanguage(lang); syncHud();
+    overlays.setLanguage(lang); leaderboardView.setLanguage(lang); buffPicker.setLanguage(lang); skillBarView.setLanguage(lang); fxPool.setLanguage(lang); voiceAnnouncer.setLanguage(lang); syncHud();
   };
   const openTitleScreen = (): void => {
-    closeTransient(); buffPicker.hide(); screen = 'TITLE'; pauseFromTitle = false;
-    overlays.showTitle(buildTitlePayload(storage, activeGameMode, activeDifficulty)); syncPlayability(); syncHud();
+    closeTransient(); buffPicker.hide(); leaderboardView.hide(); screen = 'TITLE'; pauseFromTitle = false;
+    const payload = buildTitlePayload(storage, activeGameMode, activeDifficulty);
+    overlays.showTitle(pendingTitleSeed ? { ...payload, seedValue: pendingTitleSeed } : payload); pendingTitleSeed = undefined; syncPlayability(); syncHud();
   };
   const openPauseModal = (fromTitle: boolean): void => {
     closeTransient(); pauseFromTitle = fromTitle; screen = 'PAUSED'; synthEngine.setDucked(true); const st = runController.getState();
@@ -120,6 +124,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   const enterRunOver = (): void => {
     closeTransient(); buffPicker.hide(); const st = runController.getState(); screen = 'RUN_OVER';
     overlays.showRunOver(finalizeRunOver(storage, st, bestBeforeRun, bestStageBeforeRun, activeLang));
+    lbSession.submitFinishedRun(st, activeLang, (text, ok) => overlays.setRunOverSubmitStatus(text, ok));
     syncPlayability(); syncHud(); debugBridge?.overlay.refreshNow();
   };
   const openBuffPickerNow = (): void => {
@@ -146,6 +151,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     bestBeforeRun = base.bestScore; bestStageBeforeRun = base.bestStage;
     const resolvedSeed = dailyInfo ? dailyInfo.seed : (typeof seedInput === 'string' ? resolveRunSeed(seedInput, nextAutoSeed) : (seedInput ?? nextAutoSeed()));
     runController.startRun(resolvedSeed, undefined, activeDifficulty, activeGameMode, dailyInfo?.dateKey ?? null);
+    lbSession.beginRun(runController.getState());
     hudView.snapScore(runController.getState().runScore);
     lastStageThemeKey = ''; debugBridge?.onReset(runController.getState().seed);
     screen = 'PLAYING'; syncAll(true); if (!skipIntro && activeGameMode !== 'CLASSIC') showStageIntro();
@@ -161,8 +167,16 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     onPauseTap: () => { if (screen === 'PLAYING') openPauseModal(false); else if (screen === 'TITLE') openPauseModal(true); },
     onStageTap: DEBUG_ENABLED ? () => debugBridge?.overlay.recordStageTap() : undefined,
   });
+  const leaderboardView = createLeaderboardView(storage, lbSession.client, {
+    onClose: () => {},
+    onPlaySeed: (seed, board) => {
+      const target = boardToModeDifficulty(board); activeGameMode = target.gameMode; activeDifficulty = target.difficulty;
+      storage.updateSettings({ gameMode: activeGameMode, difficulty: activeDifficulty }); synthEngine.unlock(); voiceAnnouncer.preloadLanguage(activeLang); startNewRun(seed, false);
+    },
+  });
   const overlays = createGameOverlays({
     onPlay: (rawSeed) => { synthEngine.unlock(); voiceAnnouncer.preloadLanguage(activeLang); startNewRun(rawSeed, false); }, onOpenSettingsFromTitle: () => openPauseModal(true),
+    onOpenLeaderboard: () => leaderboardView.open(resolveLeaderboardBoard(activeGameMode, activeDifficulty)), onShareSeed: () => lbSession.shareRunSeed(runController.getState(), activeLang),
     onSelectGameMode: (mode) => { activeGameMode = mode; storage.updateSettings({ gameMode: mode }); overlays.showTitle(buildTitlePayload(storage, activeGameMode, activeDifficulty)); },
     onSelectDifficulty: (diff) => { activeDifficulty = diff; storage.updateSettings({ difficulty: diff }); overlays.showTitle(buildTitlePayload(storage, activeGameMode, activeDifficulty)); },
     onResume: resumeFromPause, onRestartRun: () => startNewRun(undefined, false), onReturnTitle: openTitleScreen, onNewRun: () => startNewRun(undefined, false),
@@ -174,12 +188,11 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   });
   const buffPicker = createBuffPickerOverlay({
     onPickReward: (cardId) => {
-      cancelInteractions(); if (!runController.pickReward(cardId)) return;
-      const summary = runController.getState().buffs.lastRewardSummary;
-      const hint = summary ? formatRewardAcquiredHint(summary, activeLang) : undefined;
+      cancelInteractions(); if (!runController.pickReward(cardId)) return; lbSession.recordPickReward(cardId);
+      const summary = runController.getState().buffs.lastRewardSummary; const hint = summary ? formatRewardAcquiredHint(summary, activeLang) : undefined;
       screen = 'PLAYING'; syncAll(true, hint, getRewardCardMeta(cardId).accentColor); showStageIntro();
     },
-    onSkip: () => { cancelInteractions(); if (runController.advanceToNextStage()) { screen = 'PLAYING'; syncAll(true); showStageIntro(); } },
+    onSkip: () => { cancelInteractions(); if (runController.advanceToNextStage()) { lbSession.recordSkipReward(); screen = 'PLAYING'; syncAll(true); showStageIntro(); } },
   });
   const bombController = new BombController({
     canvas: app.canvas, boardView,
@@ -187,7 +200,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
       onDetonate: (row, col) => {
         const res = runController.useBomb(row, col);
         if (!res.ok || !res.bombResult) { sfx.playInvalid(); haptics.invalid(); syncHud(getUiStrings(activeLang).hintEmptyBombZone, activeTheme.ui.accentSecondary); return false; }
-        debugBridge?.markSnapshotMode(); const b = res.bombResult;
+        lbSession.recordBomb(row, col); debugBridge?.markSnapshotMode(); const b = res.bombResult;
         syncAll(false, formatBombBlastHint(b.destroyedCells.length, b.bonusPoints, activeLang), activeTheme.ui.accentGold); return true;
       }, onArmChange: () => syncHud(),
     },
@@ -195,20 +208,16 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   const skillBarView = new SkillBarView({
     onRerollTap: () => {
       if (screen !== 'PLAYING' || stageIntroActive || runController.getPhase() !== 'PLAYING') return;
-      cancelInteractions();
-      if (runController.useReroll()) { debugBridge?.markSnapshotMode(); syncAll(true, getUiStrings(activeLang).hintTrayRerolled, activeTheme.ui.accentPrimary); }
+      cancelInteractions(); if (runController.useReroll()) { lbSession.recordReroll(); debugBridge?.markSnapshotMode(); syncAll(true, getUiStrings(activeLang).hintTrayRerolled, activeTheme.ui.accentPrimary); }
     },
     onBombTap: () => {
       if (screen !== 'PLAYING' || stageIntroActive || runController.getPhase() !== 'PLAYING') return;
-      relicTooltip.hide();
-      if (bombController.isArmed()) { bombController.setArmed(false); return; }
+      relicTooltip.hide(); if (bombController.isArmed()) { bombController.setArmed(false); return; }
       if (runController.getState().buffs.bombCharges > 0) { dragController.cancelActiveDrag(); bombController.setArmed(true); }
     },
     onBadgeTap: (stack, anchorX) => {
-      if (screen !== 'PLAYING' || stageIntroActive) return;
-      if (relicTooltip.getActiveBuffId() === stack.id) { relicTooltip.hide(); return; }
-      relicTooltip.show(buildRelicTooltipModel(stack, runController.getState().buffs, activeLang), anchorX);
-      skillBarView.setSelectedBuffId(stack.id);
+      if (screen !== 'PLAYING' || stageIntroActive) return; if (relicTooltip.getActiveBuffId() === stack.id) { relicTooltip.hide(); return; }
+      relicTooltip.show(buildRelicTooltipModel(stack, runController.getState().buffs, activeLang), anchorX); skillBarView.setSelectedBuffId(stack.id);
     },
   });
   const dragHost: DragHost = {
@@ -219,7 +228,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
       trayRefilledThisMove = false; goldSpawnedThisMove = false; hazardDroppedThisMove = 0; shieldSavedThisMove = false;
       const outcome = runController.placePiece(slotIndex, originRow, originCol);
       if (!outcome.ok || !outcome.placeResult || !outcome.scoreBreakdown) return false;
-      debugBridge?.recordPlacement(slotIndex, originRow, originCol); boardView.syncBoard(runController.getBoard());
+      lbSession.recordPlace(slotIndex, originRow, originCol); debugBridge?.recordPlacement(slotIndex, originRow, originCol); boardView.syncBoard(runController.getBoard());
       if (trayRefilledThisMove) trayView.setTray(runController.getState().tray, true); else trayView.clearSlot(slotIndex);
       syncPhaseOverlays(true); syncPlayability(); if (hazardDroppedThisMove > 0) { sfx.playInvalid(); haptics.invalid(); }
       const hint = runController.getPhase() !== 'PLAYING' ? null : shieldSavedThisMove ? { text: getUiStrings(activeLang).hintShieldSaved, tone: 'gold' as HudTone }
@@ -241,7 +250,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
       cycleTheme: () => { const next = getNextThemeId(activeThemeId); applyTheme(next, true); return next; },
       getActiveFxCount: () => fxPool.getActiveCount(), getCrtEnabled: () => storage.getSettings().crtEnabled,
       setCrtEnabled: (enabled) => { applySettings({ crtEnabled: enabled }, false); },
-      syncAll: (a, h, c) => { if (screen === 'TITLE' || screen === 'PAUSED') { overlays.hideModal(); screen = 'PLAYING'; } syncAll(a, h, c); },
+      syncAll: (a, h, c) => { lbSession.markTainted(); if (screen === 'TITLE' || screen === 'PAUSED') { overlays.hideModal(); screen = 'PLAYING'; } syncAll(a, h, c); },
     });
   }
   const handleResize = (): void => {
@@ -253,6 +262,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   const onKeyDown = (e: KeyboardEvent): void => {
     if (isEditableTarget(e.target) || stageIntroActive) return;
     if (e.code === 'Escape') {
+      if (leaderboardView.isVisible()) { e.preventDefault(); leaderboardView.hide(); return; }
       if (bombController.isArmed()) { e.preventDefault(); bombController.setArmed(false); return; }
       if (screen === 'PLAYING') { e.preventDefault(); openPauseModal(false); return; }
       if (screen === 'PAUSED') { e.preventDefault(); resumeFromPause(); return; }
@@ -269,21 +279,19 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     backgroundView.update(worldDt); hudView.update(dt); boardView.update(worldDt); trayView.update(worldDt); dragController.update(dt); skillBarView.update(dt); relicTooltip.update(dt); fxPool.update(worldDt); crtController.update(worldDt); bgm.update();
     const prevRem = runController.getRemainingTimeSeconds();
     if (prevRem !== null && worldDt > 0 && shouldTickStageTimer(screen, stageIntroActive, runController.getPhase())) {
-      if (runController.tickTimer(worldDt)) enterRunOver();
-      else if (timerBucket(prevRem) !== timerBucket(runController.getRemainingTimeSeconds() ?? 0)) syncHud();
+      const timedOut = runController.tickTimer(worldDt); lbSession.recordTimerTick(worldDt, timedOut);
+      if (timedOut) enterRunOver(); else if (timerBucket(prevRem) !== timerBucket(runController.getRemainingTimeSeconds() ?? 0)) syncHud();
     }
     debugBridge?.overlay.tick(ticker.deltaMS);
   };
-
   window.addEventListener('keydown', onKeyDown); window.addEventListener('resize', handleResize);
   window.addEventListener('orientationchange', handleResize); window.visualViewport?.addEventListener('resize', handleResize);
   app.ticker.add(onTick); handleResize(); applyThemeMode(activeThemeMode); applyLanguage(activeLang);
   boardView.syncBoard(runController.getBoard()); trayView.setTray(runController.getState().tray, false); openTitleScreen();
-
   return () => {
     app.ticker.remove(onTick); window.removeEventListener('keydown', onKeyDown); window.removeEventListener('resize', handleResize);
     window.removeEventListener('orientationchange', handleResize); window.visualViewport?.removeEventListener('resize', handleResize);
-    overlays.destroy(); buffPicker.destroy(); bombController.destroy(); skillBarView.destroy(); relicTooltip.destroy(); unbindHitStop(); unbindSfx(); unbindVoice(); unbindHaptics();
+    overlays.destroy(); leaderboardView.destroy(); buffPicker.destroy(); bombController.destroy(); skillBarView.destroy(); relicTooltip.destroy(); unbindHitStop(); unbindSfx(); unbindVoice(); unbindHaptics();
     voiceAnnouncer.destroy(); bgm.destroy(); synthEngine.destroy(); haptics.destroy(); hudView.destroy(); debugBridge?.destroy(); safeProbe.remove();
     crtController.destroy(); fxPool.destroy(); dragController.destroy(); boardView.destroy(); trayView.destroy(); backgroundView.destroy(); atlasCache.destroy();
     app.destroy({ removeView: true }, { children: true });

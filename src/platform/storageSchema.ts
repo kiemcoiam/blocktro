@@ -1,61 +1,35 @@
 import { DEFAULT_GAME_MODE, isDailyDateKey, isGameMode } from '../core/gameModes';
 import { DEFAULT_LANGUAGE, isLanguage, type Language } from '../shared/i18n';
-import type { DifficultyMode, GameMode, ThemePreference } from '../shared/types';
 import {
-  DEFAULT_THEME_MODE,
-  DEFAULT_THEME_PREFERENCE,
-  isThemeMode,
-  isThemePreference,
-  type ThemeMode,
-} from '../themes/themeRegistry';
+  DEFAULT_COUNTRY_CODE, DEFAULT_NICKNAME, MAX_FRIEND_IDS, MAX_PENDING_SUBMISSIONS,
+  isLeaderboardBoard, normalizeCountryCode, normalizeNickname, normalizePlayerId,
+  type PendingScoreSubmission, type PlayerProfile,
+} from '../shared/leaderboardTypes';
+import type { DifficultyMode, GameMode, ThemePreference } from '../shared/types';
+import { DEFAULT_THEME_MODE, DEFAULT_THEME_PREFERENCE, isThemeMode, isThemePreference, type ThemeMode } from '../themes/themeRegistry';
 
 export const BLOCKTRO_STORAGE_KEY = 'blocktro:v1:state';
 export const STORAGE_SCHEMA_VERSION = 1;
 export const MAX_STORED_DAILY_DAYS = 30;
 
 export interface AppSettings {
-  readonly crtEnabled: boolean;
-  readonly sfxMuted: boolean;
-  readonly bgmMuted: boolean;
-  readonly voiceMuted: boolean;
-  readonly language: Language;
-  readonly difficulty: DifficultyMode;
-  readonly gameMode: GameMode;
-  readonly themeMode: ThemeMode;
-  readonly themePreference: ThemePreference;
+  readonly crtEnabled: boolean; readonly sfxMuted: boolean; readonly bgmMuted: boolean; readonly voiceMuted: boolean;
+  readonly language: Language; readonly difficulty: DifficultyMode; readonly gameMode: GameMode;
+  readonly themeMode: ThemeMode; readonly themePreference: ThemePreference;
 }
-
-export interface ModeRecord {
-  readonly bestScore: number;
-  readonly bestStage: number;
-}
-
-export interface ClassicRecord {
-  readonly bestScore: number;
-  readonly bestLines: number;
-  readonly bestCombo: number;
-}
-
+export interface ModeRecord { readonly bestScore: number; readonly bestStage: number; }
+export interface ClassicRecord { readonly bestScore: number; readonly bestLines: number; readonly bestCombo: number; }
 export interface DailyRecord {
-  readonly dateKey: string;
-  readonly officialScore: number | null;
-  readonly officialStage: number | null;
-  readonly bestScore: number;
-  readonly bestStage: number;
-  readonly attempts: number;
+  readonly dateKey: string; readonly officialScore: number | null; readonly officialStage: number | null;
+  readonly bestScore: number; readonly bestStage: number; readonly attempts: number;
 }
-
 export type DifficultyRecords = Readonly<Record<DifficultyMode, ModeRecord>>;
 export type DailyRecordsMap = Readonly<Record<string, DailyRecord>>;
-
 export interface PersistedState {
-  readonly version: typeof STORAGE_SCHEMA_VERSION;
-  readonly bestScore: number;
-  readonly bestStage: number;
-  readonly records: DifficultyRecords;
-  readonly classicRecord: ClassicRecord;
-  readonly dailyRecords: DailyRecordsMap;
-  readonly settings: AppSettings;
+  readonly version: typeof STORAGE_SCHEMA_VERSION; readonly bestScore: number; readonly bestStage: number;
+  readonly records: DifficultyRecords; readonly classicRecord: ClassicRecord; readonly dailyRecords: DailyRecordsMap;
+  readonly settings: AppSettings; readonly playerProfile: PlayerProfile;
+  readonly pendingSubmissions: readonly PendingScoreSubmission[];
 }
 
 const isDifficulty = (v: unknown): v is DifficultyMode => v === 'NORMAL' || v === 'HARD';
@@ -77,6 +51,13 @@ export const DEFAULT_SETTINGS: AppSettings = Object.freeze({
   themePreference: DEFAULT_THEME_PREFERENCE,
 });
 
+export const DEFAULT_PLAYER_PROFILE: PlayerProfile = Object.freeze({
+  playerId: 'BLK-PLAYER',
+  nickname: DEFAULT_NICKNAME,
+  countryCode: DEFAULT_COUNTRY_CODE,
+  friendIds: Object.freeze([]),
+});
+
 export const DEFAULT_PERSISTED_STATE: PersistedState = Object.freeze({
   version: STORAGE_SCHEMA_VERSION,
   bestScore: 0,
@@ -85,6 +66,8 @@ export const DEFAULT_PERSISTED_STATE: PersistedState = Object.freeze({
   classicRecord: DEFAULT_CLASSIC_RECORD,
   dailyRecords: Object.freeze({}),
   settings: DEFAULT_SETTINGS,
+  playerProfile: DEFAULT_PLAYER_PROFILE,
+  pendingSubmissions: Object.freeze([]),
 });
 
 export const sanitizeBestScore = (value: unknown): number => nonNegInt(value);
@@ -99,7 +82,63 @@ export function createDefaultState(): PersistedState {
     classicRecord: { ...DEFAULT_CLASSIC_RECORD },
     dailyRecords: {},
     settings: { ...DEFAULT_SETTINGS },
+    playerProfile: { ...DEFAULT_PLAYER_PROFILE, friendIds: [] },
+    pendingSubmissions: [],
   };
+}
+
+export function sanitizePlayerProfile(raw: unknown, fallback: PlayerProfile = DEFAULT_PLAYER_PROFILE): PlayerProfile {
+  const base = fallback;
+  if (typeof raw !== 'object' || raw === null) return { ...base, friendIds: [...base.friendIds] };
+  const obj = raw as Record<string, unknown>;
+  const playerId = normalizePlayerId(obj.playerId) ?? base.playerId;
+  const seen = new Set<string>();
+  const friendIds: string[] = [];
+  if (Array.isArray(obj.friendIds)) {
+    for (const item of obj.friendIds) {
+      const id = normalizePlayerId(item);
+      if (id && id !== playerId && !seen.has(id) && friendIds.length < MAX_FRIEND_IDS) {
+        seen.add(id);
+        friendIds.push(id);
+      }
+    }
+  }
+  return {
+    playerId,
+    nickname: normalizeNickname(obj.nickname, base.nickname),
+    countryCode: normalizeCountryCode(obj.countryCode, base.countryCode),
+    friendIds,
+  };
+}
+
+export function sanitizePendingSubmissions(raw: unknown): readonly PendingScoreSubmission[] {
+  if (!Array.isArray(raw)) return [];
+  const out: PendingScoreSubmission[] = [];
+  for (const item of raw) {
+    if (out.length >= MAX_PENDING_SUBMISSIONS || typeof item !== 'object' || item === null) continue;
+    const obj = item as Record<string, unknown>;
+    if (
+      typeof obj.id === 'string' &&
+      obj.id.length > 0 &&
+      isLeaderboardBoard(obj.board) &&
+      typeof obj.claimedScore === 'number' &&
+      Number.isFinite(obj.claimedScore) &&
+      typeof obj.replay === 'object' &&
+      obj.replay !== null
+    ) {
+      out.push({
+        id: obj.id.slice(0, 48),
+        board: obj.board,
+        dailyDateKey: typeof obj.dailyDateKey === 'string' && isDailyDateKey(obj.dailyDateKey) ? obj.dailyDateKey : null,
+        claimedScore: nonNegInt(obj.claimedScore),
+        stageReached: Math.max(1, nonNegInt(obj.stageReached)),
+        linesCleared: nonNegInt(obj.linesCleared),
+        createdAt: typeof obj.createdAt === 'string' ? obj.createdAt : new Date().toISOString(),
+        replay: obj.replay as PendingScoreSubmission['replay'],
+      });
+    }
+  }
+  return out;
 }
 
 export function sanitizeSettings(raw: unknown, fallback: AppSettings = DEFAULT_SETTINGS): AppSettings {
@@ -191,6 +230,8 @@ export function parsePersistedState(rawJson: string | null | undefined): Persist
       classicRecord: sanitizeClassicRecord(r.classicRecord),
       dailyRecords: sanitizeDailyRecordsMap(r.dailyRecords),
       settings: sanitizeSettings(r.settings),
+      playerProfile: sanitizePlayerProfile(r.playerProfile),
+      pendingSubmissions: sanitizePendingSubmissions(r.pendingSubmissions),
     };
   } catch {
     return createDefaultState();
@@ -208,5 +249,7 @@ export function serializePersistedState(state: PersistedState): string {
     classicRecord: sanitizeClassicRecord(state.classicRecord),
     dailyRecords: pruneDailyRecords(state.dailyRecords ?? {}),
     settings: sanitizeSettings(state.settings),
+    playerProfile: sanitizePlayerProfile(state.playerProfile),
+    pendingSubmissions: sanitizePendingSubmissions(state.pendingSubmissions),
   });
 }

@@ -1,49 +1,20 @@
 import { isDailyDateKey } from '../core/gameModes';
+import { generatePlayerId, type PendingScoreSubmission, type PlayerProfile } from '../shared/leaderboardTypes';
 import type { DifficultyMode } from '../shared/types';
 import {
-  BLOCKTRO_STORAGE_KEY,
-  DEFAULT_CLASSIC_RECORD,
-  DEFAULT_PERSISTED_STATE,
-  DEFAULT_SETTINGS,
-  MAX_STORED_DAILY_DAYS,
-  STORAGE_SCHEMA_VERSION,
-  createDefaultState,
-  parsePersistedState,
-  pruneDailyRecords,
-  sanitizeBestScore,
-  sanitizeBestStage,
-  sanitizeClassicRecord,
-  sanitizeSettings,
-  serializePersistedState,
-  type AppSettings,
-  type ClassicRecord,
-  type DailyRecord,
-  type DailyRecordsMap,
-  type DifficultyRecords,
-  type ModeRecord,
-  type PersistedState,
+  BLOCKTRO_STORAGE_KEY, DEFAULT_CLASSIC_RECORD, DEFAULT_PERSISTED_STATE, DEFAULT_PLAYER_PROFILE, DEFAULT_SETTINGS,
+  MAX_STORED_DAILY_DAYS, STORAGE_SCHEMA_VERSION, createDefaultState, parsePersistedState, pruneDailyRecords,
+  sanitizeBestScore, sanitizeBestStage, sanitizeClassicRecord, sanitizePendingSubmissions, sanitizePlayerProfile,
+  sanitizeSettings, serializePersistedState, type AppSettings, type ClassicRecord, type DailyRecord,
+  type DailyRecordsMap, type DifficultyRecords, type ModeRecord, type PersistedState,
 } from './storageSchema';
 
 export {
-  BLOCKTRO_STORAGE_KEY,
-  DEFAULT_CLASSIC_RECORD,
-  DEFAULT_PERSISTED_STATE,
-  DEFAULT_SETTINGS,
-  MAX_STORED_DAILY_DAYS,
-  STORAGE_SCHEMA_VERSION,
-  parsePersistedState,
-  sanitizeBestScore,
-  sanitizeBestStage,
-  sanitizeClassicRecord,
-  sanitizeSettings,
-  serializePersistedState,
-  type AppSettings,
-  type ClassicRecord,
-  type DailyRecord,
-  type DailyRecordsMap,
-  type DifficultyRecords,
-  type ModeRecord,
-  type PersistedState,
+  BLOCKTRO_STORAGE_KEY, DEFAULT_CLASSIC_RECORD, DEFAULT_PERSISTED_STATE, DEFAULT_PLAYER_PROFILE, DEFAULT_SETTINGS,
+  MAX_STORED_DAILY_DAYS, STORAGE_SCHEMA_VERSION, parsePersistedState, sanitizeBestScore, sanitizeBestStage,
+  sanitizeClassicRecord, sanitizePendingSubmissions, sanitizePlayerProfile, sanitizeSettings, serializePersistedState,
+  type AppSettings, type ClassicRecord, type DailyRecord, type DailyRecordsMap, type DifficultyRecords,
+  type ModeRecord, type PendingScoreSubmission, type PersistedState, type PlayerProfile,
 };
 
 export interface StorageAdapter {
@@ -87,11 +58,15 @@ export interface StorageService {
   getClassicRecord(): ClassicRecord;
   getDailyRecord(dateKey: string): DailyRecord | null;
   getSettings(): AppSettings;
+  getPlayerProfile(): PlayerProfile;
+  getPendingSubmissions(): readonly PendingScoreSubmission[];
   recordRunScore(score: number, mode?: DifficultyMode): RecordScoreResult;
   recordRunProgress(score: number, stageReached: number, mode?: DifficultyMode): RecordProgressResult;
   recordClassicRun(score: number, linesCleared: number, maxCombo: number): RecordClassicResult;
   recordDailyRun(dateKey: string, score: number, stageReached: number): RecordDailyResult;
   updateSettings(patch: Partial<AppSettings>): AppSettings;
+  updatePlayerProfile(patch: Partial<PlayerProfile>): PlayerProfile;
+  setPendingSubmissions(items: readonly PendingScoreSubmission[]): readonly PendingScoreSubmission[];
   resetAll(): Promise<void>;
   flush(): Promise<void>;
 }
@@ -203,12 +178,18 @@ export function createStorageService(
         const loaded = parsePersistedState(await adapter.getItem(storageKey));
         const normal = mergeModeRecord(loaded.records.NORMAL, state.records.NORMAL);
         const hard = mergeModeRecord(loaded.records.HARD, state.records.HARD);
+        const rawProfile = loaded.playerProfile;
+        const playerProfile = rawProfile.playerId === DEFAULT_PLAYER_PROFILE.playerId
+          ? { ...rawProfile, playerId: generatePlayerId(Date.now()) }
+          : rawProfile;
         state = {
           version: STORAGE_SCHEMA_VERSION, bestScore: normal.bestScore, bestStage: normal.bestStage,
           records: { NORMAL: normal, HARD: hard },
           classicRecord: mergeClassicRecord(loaded.classicRecord, state.classicRecord),
           dailyRecords: mergeDailyMaps(loaded.dailyRecords, state.dailyRecords),
           settings: loaded.settings,
+          playerProfile,
+          pendingSubmissions: loaded.pendingSubmissions.length > 0 ? loaded.pendingSubmissions : state.pendingSubmissions,
         };
       } catch { /* Keep safe defaults. */ }
       return state;
@@ -220,6 +201,8 @@ export function createStorageService(
     getClassicRecord: () => state.classicRecord,
     getDailyRecord: (dateKey: string) => (isDailyDateKey(dateKey) ? (state.dailyRecords[dateKey] ?? null) : null),
     getSettings: () => state.settings,
+    getPlayerProfile: () => state.playerProfile,
+    getPendingSubmissions: () => state.pendingSubmissions,
     recordRunScore(score: number, mode: DifficultyMode = 'NORMAL'): RecordScoreResult {
       const res = recordProgress(score, 0, mode);
       return { bestScore: res.bestScore, isNewBest: res.isNewBestScore };
@@ -273,6 +256,18 @@ export function createStorageService(
         next.gameMode !== cur.gameMode || next.themeMode !== cur.themeMode || next.themePreference !== cur.themePreference
       ) { state = { ...state, settings: next }; enqueuePersist(state); }
       return state.settings;
+    },
+    updatePlayerProfile(patch: Partial<PlayerProfile>): PlayerProfile {
+      const next = sanitizePlayerProfile({ ...state.playerProfile, ...patch }, state.playerProfile);
+      state = { ...state, playerProfile: next };
+      enqueuePersist(state);
+      return state.playerProfile;
+    },
+    setPendingSubmissions(items: readonly PendingScoreSubmission[]): readonly PendingScoreSubmission[] {
+      const next = sanitizePendingSubmissions(items);
+      state = { ...state, pendingSubmissions: next };
+      enqueuePersist(state);
+      return state.pendingSubmissions;
     },
     async resetAll(): Promise<void> {
       state = createDefaultState();

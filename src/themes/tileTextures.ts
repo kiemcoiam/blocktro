@@ -33,25 +33,25 @@ function drawEmptyCell(g: Graphics, x: number, y: number, size: number, swatch: 
 
   if (isLight) {
     g.roundRect(x + inset, y + inset, inner, inner, radius)
-      .fill({ color: swatch.base, alpha: 0.74 })
-      .stroke({ width: 2, color: swatch.dark, alpha: 0.86 });
+      .fill({ color: swatch.base, alpha: 0.30 })
+      .stroke({ width: 2, color: swatch.dark, alpha: 0.78 });
     const wellPad = inset + Math.max(3, Math.round(size * 0.07));
     const wellSize = size - wellPad * 2;
     g.roundRect(x + wellPad, y + wellPad, wellSize, wellSize, Math.max(2, radius - 3))
-      .fill({ color: swatch.core, alpha: 0.44 })
-      .stroke({ width: 1, color: swatch.light, alpha: 0.62 });
+      .fill({ color: swatch.core, alpha: 0.16 })
+      .stroke({ width: 1, color: swatch.light, alpha: 0.45 });
     return;
   }
 
   g.roundRect(x + inset, y + inset, inner, inner, radius)
-    .fill({ color: swatch.base, alpha: 0.68 })
-    .stroke({ width: 2, color: swatch.dark, alpha: 0.92 });
+    .fill({ color: swatch.base, alpha: 0.34 })
+    .stroke({ width: 2, color: swatch.dark, alpha: 0.84 });
 
   const wellPad = inset + Math.max(3, Math.round(size * 0.07));
   const wellSize = size - wellPad * 2;
   g.roundRect(x + wellPad, y + wellPad, wellSize, wellSize, Math.max(2, radius - 3))
-    .fill({ color: swatch.core, alpha: 0.25 })
-    .stroke({ width: 1, color: swatch.light, alpha: 0.22 });
+    .fill({ color: swatch.core, alpha: 0.16 })
+    .stroke({ width: 1, color: swatch.light, alpha: 0.24 });
 }
 
 function drawStyleMotif(

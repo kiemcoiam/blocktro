@@ -5,6 +5,7 @@ node_modules/
 
 # Build outputs
 dist/
+dist-server/
 dist-ssr/
 build/
 coverage/
@@ -23,6 +24,7 @@ ios/DerivedData/
 
 # Env & secrets (NEVER commit to public repo)
 .env
+server/.env
 .env.local
 .env.*.local
 *.p12
