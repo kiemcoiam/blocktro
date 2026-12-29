@@ -11,6 +11,7 @@ import {
 } from '../shared/i18n';
 import { getLeaderboardStrings } from '../shared/leaderboardI18n';
 import type { DifficultyMode, GameMode } from '../shared/types';
+import { createTomoByteCreditPill } from './tomobyteCredit';
 
 export interface TitleOverlayPayload {
   readonly bestScore: number;
@@ -114,7 +115,7 @@ export function createTitleModeView(callbacks: TitleModeViewCallbacks, signal: A
     el('span', 'crt-logo-brick crt-logo-brick--c'),
     el('span', 'crt-logo-brick crt-logo-brick--a'),
   );
-  logoWrap.append(logoBricks, el('h1', 'crt-logo', 'BLOCKTRO'));
+  logoWrap.append(logoBricks, el('h1', 'crt-logo', 'BLOKBIT'));
 
   const playBtn = makeBtn('crt-btn crt-btn--primary', '', () => callbacks.onPlay(''), signal);
   const leaderboardBtn = makeBtn('crt-btn crt-btn--secondary', '', () => callbacks.onOpenLeaderboard?.(), signal);
@@ -124,7 +125,7 @@ export function createTitleModeView(callbacks: TitleModeViewCallbacks, signal: A
   const actions = el('div', 'crt-actions');
   actions.append(playBtn, secondaryRow);
 
-  root.append(logoWrap, tagline, modeRow, statGrid, diffBox, modeHintEl, dailyCard, actions);
+  root.append(logoWrap, tagline, modeRow, statGrid, diffBox, modeHintEl, dailyCard, actions, createTomoByteCreditPill());
 
   function selectMode(next: GameMode): void {
     gameMode = next;

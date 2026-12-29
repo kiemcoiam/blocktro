@@ -2,7 +2,7 @@ import { Application, Container, type Ticker } from 'pixi.js';
 import { BgmController } from '../audio/bgm'; import { SfxController } from '../audio/sfx'; import { SynthEngine } from '../audio/synthEngine'; import { VoiceAnnouncer } from '../audio/voiceAnnouncer';
 import { getRewardCardMeta } from '../core/buffs'; import { getDailyChallengeInfo } from '../core/gameModes'; import { getPieceById } from '../core/pieces'; import { RunController } from '../core/runController';
 import type { DebugBridgeHandle } from '../debug/debugBridge';
-import { createHapticsController } from '../platform/haptics'; import { createStorageService, type AppSettings } from '../platform/storage';
+import { createHapticsController } from '../platform/haptics'; import { createNativeShell } from '../platform/nativeBootstrap'; import { createStorageService, type AppSettings } from '../platform/storage';
 import { createDomainEventBus } from '../shared/eventBus'; import { formatBombBlastHint, formatHazardDropHint, formatRewardAcquiredHint, getUiStrings, type Language } from '../shared/i18n';
 import { resolveLeaderboardBoard } from '../shared/leaderboardTypes'; import { TRAY_SIZE, type DifficultyMode, type GameMode, type ThemeId, type ThemePreference } from '../shared/types';
 import { DEFAULT_THEME_ID, getNextThemeId, getThemeDefinition, resolveThemeForStage, syncDomThemeMode, toCssHex, type ThemeDefinition, type ThemeMode } from '../themes/themeRegistry';
@@ -18,11 +18,7 @@ import { SkillBarView } from './skillBarView'; import { StageClearSequence } fro
 
 const INITIAL_SEED = 20261225;
 const DEBUG_ENABLED = import.meta.env.VITE_ENABLE_DEBUG !== 'false' && import.meta.env.VITE_ENABLE_DEBUG !== '0' && (import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEBUG === 'true' || import.meta.env.VITE_ENABLE_DEBUG === '1');
-const createSafeAreaProbe = (): HTMLDivElement => {
-  const p = document.createElement('div'); p.setAttribute('aria-hidden', 'true');
-  p.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);';
-  document.body.appendChild(p); return p;
-};
+const createSafeAreaProbe = (): HTMLDivElement => { const p = document.createElement('div'); p.setAttribute('aria-hidden', 'true'); p.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);'; document.body.appendChild(p); return p; };
 const readSafeAreaInsets = (p: HTMLDivElement): SafeAreaInsets => { const s = window.getComputedStyle(p); return { top: parseFloat(s.paddingTop) || 0, right: parseFloat(s.paddingRight) || 0, bottom: parseFloat(s.paddingBottom) || 0, left: parseFloat(s.paddingLeft) || 0 }; };
 const isEditableTarget = (t: EventTarget | null): boolean => t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 const timerBucket = (s: number): number => (s < 10 ? Math.floor(s * 10) : Math.ceil(s));
@@ -44,7 +40,8 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   const sfx = new SfxController(synthEngine, activeThemeId); const unbindSfx = sfx.bindEvents(eventBus, true); const bgm = new BgmController(synthEngine, activeThemeId);
   const voiceAnnouncer = new VoiceAnnouncer({ engine: synthEngine, language: initCfg.language, muted: initCfg.voiceMuted, deferStageClearVoice: true }); const unbindVoice = voiceAnnouncer.bindEvents(eventBus);
   const haptics = createHapticsController(); const unbindHaptics = haptics.bindEvents(eventBus); const stageClearSeq = new StageClearSequence();
-  const lbSession = createLeaderboardSession(storage);
+  const nativeShell = createNativeShell({ onBackground: () => { synthEngine.setDucked(true); if (screen === 'PLAYING' && !stageIntroActive && runController.getPhase() === 'PLAYING') openPauseModal(false); }, onForeground: () => synthEngine.setDucked(screen !== 'PLAYING') });
+  const lbSession = createLeaderboardSession(storage, nativeShell.gameCenter);
 
   let debugBridge: DebugBridgeHandle | null = null; let screen: UiScreen = 'TITLE'; let pauseFromTitle = false; let stageIntroActive = false;
   let activeLang: Language = initCfg.language; let activeGameMode: GameMode = lbSession.initialChallenge?.gameMode ?? initCfg.gameMode;
@@ -74,7 +71,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   const closeTransient = (): void => { stageClearSeq.reset(); cancelInteractions(); overlays.dismissStageIntro(); stageIntroActive = false; };
   const applyTheme = (themeId: ThemeId, animateTransition = true): void => {
     activeThemeId = themeId; activeTheme = getThemeDefinition(themeId, activeThemeMode);
-    app.renderer.background.color = activeTheme.ui.appBg; syncDomThemeMode(activeThemeMode, toCssHex(activeTheme.ui.appBg));
+    app.renderer.background.color = activeTheme.ui.appBg; const bgHex = toCssHex(activeTheme.ui.appBg); syncDomThemeMode(activeThemeMode, bgHex); nativeShell.syncThemeMode(activeThemeMode, bgHex);
     const atlas = atlasCache.getAtlas(themeId, activeThemeMode);
     backgroundView.setTheme(activeTheme, animateTransition); boardView.setTextures(atlas); fxPool.setTheme(activeTheme); trayView.setTextures(atlas); dragController.setTextures(atlas);
     hudView.setTheme(activeTheme); skillBarView.setTheme(activeTheme.ui, activeThemeMode); relicTooltip.setTheme(activeTheme.ui, activeThemeMode); sfx.setTheme(themeId); bgm.setTheme(themeId);
@@ -169,6 +166,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   });
   const leaderboardView = createLeaderboardView(storage, lbSession.client, {
     onClose: () => {},
+    onOpenGameCenter: nativeShell.gameCenter.isAvailable() ? (board) => void nativeShell.gameCenter.openNativeLeaderboard(board) : undefined,
     onPlaySeed: (seed, board) => {
       const target = boardToModeDifficulty(board); activeGameMode = target.gameMode; activeDifficulty = target.difficulty;
       storage.updateSettings({ gameMode: activeGameMode, difficulty: activeDifficulty }); synthEngine.unlock(); voiceAnnouncer.preloadLanguage(activeLang); startNewRun(seed, false);
@@ -288,9 +286,9 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   window.addEventListener('keydown', onKeyDown); window.addEventListener('resize', handleResize);
   window.addEventListener('orientationchange', handleResize); window.visualViewport?.addEventListener('resize', handleResize);
   app.ticker.add(onTick); handleResize(); applyThemeMode(activeThemeMode); applyLanguage(activeLang);
-  boardView.syncBoard(runController.getBoard()); trayView.setTray(runController.getState().tray, false); openTitleScreen();
+  boardView.syncBoard(runController.getBoard()); trayView.setTray(runController.getState().tray, false); openTitleScreen(); nativeShell.markReady();
   return () => {
-    app.ticker.remove(onTick); window.removeEventListener('keydown', onKeyDown); window.removeEventListener('resize', handleResize);
+    nativeShell.destroy(); app.ticker.remove(onTick); window.removeEventListener('keydown', onKeyDown); window.removeEventListener('resize', handleResize);
     window.removeEventListener('orientationchange', handleResize); window.visualViewport?.removeEventListener('resize', handleResize);
     overlays.destroy(); leaderboardView.destroy(); buffPicker.destroy(); bombController.destroy(); skillBarView.destroy(); relicTooltip.destroy(); unbindHitStop(); unbindSfx(); unbindVoice(); unbindHaptics();
     voiceAnnouncer.destroy(); bgm.destroy(); synthEngine.destroy(); haptics.destroy(); hudView.destroy(); debugBridge?.destroy(); safeProbe.remove();

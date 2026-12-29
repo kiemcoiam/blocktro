@@ -1,3 +1,5 @@
+import { Capacitor } from '@capacitor/core';
+import { Preferences } from '@capacitor/preferences';
 import { isDailyDateKey } from '../core/gameModes';
 import { generatePlayerId, type PendingScoreSubmission, type PlayerProfile } from '../shared/leaderboardTypes';
 import type { DifficultyMode } from '../shared/types';
@@ -103,6 +105,9 @@ export function createLocalStorageAdapter(storage?: WebStorageLike | null): Stor
 }
 
 function detectCapacitorPreferences(): CapacitorPreferencesPlugin | null {
+  try {
+    if (Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('Preferences')) return Preferences;
+  } catch { /* Fall through to global bridge check. */ }
   if (typeof globalThis === 'undefined') return null;
   const prefs = (globalThis as { Capacitor?: { Plugins?: { Preferences?: unknown } } }).Capacitor?.Plugins?.Preferences;
   if (

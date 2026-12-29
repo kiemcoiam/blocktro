@@ -2,16 +2,17 @@
 
 > File này là "bộ nhớ dài hạn" giúp mọi phiên chat mới nắm toàn cảnh trong 15 giây mà không cần đọc lại lịch sử chat cũ.
 
+- **Tên thương hiệu chốt cho App Store**: **`BLOKBIT`** (`com.tomobyte.blokbit`) · đồng bộ studio **TomoByte** (`https://tomobyte.com`, slogan duy nhất `Kind tech, built together.`)
 - **Cập nhật lần cuối**: 2026-12-29
-- **Giai đoạn hiện tại**: `iPhone Retro UI & Full-Screen Polish` (Đã merge PR #24 `feat/m4-8-online-leaderboard` vào `main`; hoàn thành nhánh `feat/ui-retro-fullscreen-polish` sẵn sàng merge)
-- **Nhánh Git hiện tại**: `feat/ui-retro-fullscreen-polish`
+- **Giai đoạn hiện tại**: `M5.1 — Capacitor iOS, Taptic Haptics, Game Center, App Icon/Splash & TomoByte Co-branding` (Đã merge PR #25 `feat/ui-retro-fullscreen-polish` vào `main`; hoàn thành nhánh `feat/m5-1-capacitor-ios` sẵn sàng merge)
+- **Nhánh Git hiện tại**: `feat/m5-1-capacitor-ios`
 - **Quy ước nhánh đã chốt với User**: Khi bắt đầu Milestone mới mà PR trước đang `OPEN`, **luôn tự động merge PR cũ vào `main` trước rồi tách nhánh mới sạch từ `main`** (không cần hỏi lại).
 - **Định hướng Sản phẩm & Kiếm tiền đã chốt với User (2026-12-27)**:
   - **Mô hình kiếm tiền (0% Quảng Cáo)**: **Free-to-Try → Mua 1 lần mở khóa Trọn đời ($2.99–$3.99)** (không gắn AdMob/ATT tracking; tải miễn phí chơi chế độ Thường đầu game/2 Theme đầu → 1 gói IAP Non-Consumable mở vĩnh viễn Chế độ Khó, Endless vô tận, 5+ Theme CRT, Daily Challenge & Bảng Xếp Hạng; bắt buộc có nút `Restore Purchases`).
   - **Chế độ chơi mới**: Bổ sung **Classic Endless Mode** (xếp hình 8×8 cổ điển vô tận) + **Daily Challenge** (chung 1 `seed` theo ngày).
   - **Bảng Xếp Hạng Online**: Kết hợp **Apple Game Center** (Bạn bè + Global) và **VPS riêng của user (`d:\app\vps`, 2 VPS sẵn có)** để làm **Top Thế Giới + Top Quốc Gia (🇻🇳...) + Daily Challenge** kèm xác thực điểm chống hack bằng `src/core/` Replay.
 - **GitHub Repo**: `https://github.com/kiemcoiam/blocktro` (**Public** — không giới hạn phút GitHub Actions cho build `macos-latest` iOS; **TUYỆT ĐỐI KHÔNG** commit secret/key/`.p12`/`.p8`/`.mobileprovision`/`.env`, chỉ lưu trong GitHub Encrypted Secrets)
-- **Trạng thái Build / Test**: `npm run typecheck` (0 lỗi), `npm run test` (205/205 pass — 28 files), `npm run build` & `npm run build:server` (pass — 0 lỗi, strip 100% mã debug khỏi bản Production)
+- **Trạng thái Build / Test**: `npm run typecheck` (0 lỗi), `npm run test` (213/213 pass — 29 files), `npm run build` & `npm run build:server` (pass — 0 lỗi, strip 100% mã debug khỏi bản Production), `npx cap copy ios` (pass)
 
 ---
 
@@ -69,22 +70,25 @@
   - **VPS Backend API & Docker Traefik** (`server/src/store.ts`, `server/src/httpHandler.ts`, `server/src/index.mjs`, `server/Dockerfile`, `server/docker-compose.yml`, `server/.env.example`, `server/README.md`): API Node 22 siêu nhẹ (`GET /health`, `POST /api/v1/scores`, `GET /api/v1/leaderboard`, `POST /api/v1/profile`) rate-limit, lưu snapshot atomic, khóa lượt chính thức đầu tiên `DAILY`, sẵn sàng deploy vào `/opt/apps/blocktro-api/` qua `proxy-net` + Cloudflare Tunnel (0 secret trong repo).
   - **Client, Offline Fallback & Share Seed** (`src/platform/leaderboardClient.ts`, `src/platform/challengeShare.ts`, `src/platform/storageSchema.ts`, `src/platform/storage.ts`, `src/ui/leaderboardSessionHelper.ts`): lưu hồ sơ (`playerId`, `nickname`, `countryCode`, `friendIds`) & hàng đợi gửi điểm offline tự đồng bộ lại khi có mạng, chia sẻ mã Seed thách đấu (`?seed=...&board=...`) + sẵn sàng interface `GameCenterBridge` cho `M5.1`.
   - **Màn hình Bảng Xếp Hạng 3 Tab** (`src/ui/leaderboardView.ts`, `src/ui/leaderboardView.css`, `src/shared/leaderboardI18n.ts`, `src/ui/titleModeView.ts`, `src/ui/overlays.ts`, `src/render/app.ts`): 3 tab `THẾ GIỚI / QUỐC GIA / BẠN BÈ`, lọc `DAILY / CLASSIC / NORMAL / HARD`, đổi nickname/quốc kỳ, kết bạn bằng mã ID, nút chơi Seed & song ngữ `EN / VI` (Dark + Light Mode) + `tests/leaderboard.test.ts` (5 tests mới).
-- [x] `iPhone Retro UI & Full-Screen Polish` *(nhánh `feat/ui-retro-fullscreen-polish`)*:
+- [x] `iPhone Retro UI & Full-Screen Polish` *(đã merge PR #25 vào `main`)*:
   - **100% Full-Bleed iPhone & Xóa vệt kem đáy iOS** (`src/styles/main.css`, `src/render/backgroundView.ts`, `src/render/layout.ts`, `src/render/trayView.ts`): `#app` dùng `position: fixed; inset: 0; width: 100%; height: 100%;`, bỏ `stageMask` & `cabinetFrame` để nền CRT phủ kín 4 mép viewport kèm dot-matrix siêu mịn tĩnh ở Light Mode (Zero-GC); bổ sung `computePieceTrayCellSize(...)` phóng to linh hoạt mảnh nhỏ 1–3 ô trong khay.
   - **Tương phản Light Mode & Dọn nhiễu Khay Gạch** (`src/render/skillBarView.ts`, `src/ui/hudView.ts`, `src/render/app.ts`): luôn chạy `resolveAccentForMode(...)` trong `syncHint(...)` xóa lỗi chữ mờ ở Light Mode, lọc bỏ hint `tone === 'muted'` (`+40 ĐIỂM` thừa) ở đầu khay gạch, đồng bộ viền mực `2px`, bo `6–8px` & nút bấm arcade 3D.
   - **Xóa sạch UI Seed khỏi mọi màn hình người chơi** (`src/ui/titleModeView.ts`, `src/ui/overlays.ts`, `src/ui/leaderboardView.ts`): xóa ô Seed ở Title, bỏ dòng `SEED` ở Pause/Daily/Game Over, xóa nút `CHIA SẺ SEED` & `[CHƠI]` seed (vẫn giữ nguyên `seed` chạy ngầm trong `src/core/`, Daily Challenge, Replay Anti-Cheat & Debug Overlay); nâng cấp Logo `BLOCKTRO` 3D Arcade, gắn tem `MỚI!` trực tiếp lên thẻ điểm/màn, thu gọn hồ sơ Bảng Xếp Hạng thành 1 dòng mở/gập được và mở rộng chiều cao danh sách (`86dvh`).
   - **Chất Retro Cũ & 18 Icon SVG Thẻ Thưởng 2×2** (`src/ui/rewardIcons.ts`, `src/ui/buffPickerOverlay.ts`, `src/ui/buffPickerOverlay.css`, `src/ui/overlays.css`, `src/ui/leaderboardView.css`): tạo 18 icon SVG Retro `24×24` phủ đủ 18 `RewardCardId`, đồng bộ viền mực `2px`, hard offset shadow, nút bấm 3D & họa tiết giấy in dot-matrix ở Light Mode + bổ sung tests trong `tests/layout.test.ts` & `tests/lightTheme.test.ts`.
+- [x] `M5.1` *(nhánh `feat/m5-1-capacitor-ios`)*:
+  - **Chốt tên App Store `BLOKBIT` (`com.tomobyte.blokbit`) & Capacitor 9 iOS Native (`ios/`)**: cấu hình `capacitor.config.ts` (full-bleed `contentInset: 'never'`, `scrollEnabled: false`, nền `#070913`, `SplashScreen` & `StatusBar`), `Info.plist` (Portrait-only, `ITSAppUsesNonExemptEncryption = false`, `gamekit`), `App.entitlements` (Game Center), `LaunchScreen.storyboard` nền tối `#070913` & plugin Swift nội bộ `ios/App/App/GameCenterPlugin.swift` gọi trực tiếp Apple `GameKit` đăng ký qua `BlokbitBridgeViewController` trong `CapacitorView.swift`.
+  - **Cầu nối Native iOS & Cờ Production** (`src/platform/haptics.ts`, `src/platform/storage.ts`, `src/platform/gameCenter.ts`, `src/platform/nativeBootstrap.ts`, `src/render/app.ts`, `src/ui/leaderboardSessionHelper.ts`, `src/ui/leaderboardView.ts`): kết nối trực tiếp `@capacitor/haptics`, `@capacitor/preferences`, `GameCenterBridge` (4 bảng `com.tomobyte.blokbit.lb.{daily,classic,normal,hard}` + nút `GAME CENTER` khi chạy trên iOS), `createNativeShell` (StatusBar đồng bộ Dark/Light, ẩn SplashScreen sau frame đầu, pause/duck âm thanh khi ẩn app xuống nền) & xác nhận bản `dist/` strip 100% mã debug.
+  - **Đồng bộ Thương hiệu TomoByte (`BLOKBIT · by TomoByte`) + App Icon & Splash Screen** (`scripts/gen_ios_assets.mjs`, `src/ui/tomobyteCredit.ts`, `src/ui/titleModeView.ts`, `src/ui/overlays.ts`, `src/ui/overlays.css`, `index.html`, `public/brand/`, `public/icons/`, `ios/App/App/Assets.xcassets/`): sinh App Icon `1024×1024` RGB không alpha chuẩn App Store, Splash Screen `2732×2732` có co-branding `by [tb] TomoByte` + `Kind tech, built together.`, gắn pill `Made by [tb] TomoByte` ở đáy Title & thẻ About ở đáy Pause/Settings với khiên Hearth Obsidian `4A-v2C` đạt chuẩn WCAG AA cả Dark & Light Mode + `tests/platformNative.test.ts` (8 tests mới).
 
 ## Đang Làm / Chờ Duyệt
-- [ ] PR `feat/ui-retro-fullscreen-polish` đã sẵn sàng merge vào `main` ở đầu phiên tiếp theo.
+- [ ] PR `feat/m5-1-capacitor-ios` đã sẵn sàng merge vào `main` ở đầu phiên tiếp theo.
 
 ## Lỗi Đã Biết / Nợ Kỹ Thuật
-- Chưa có.
+- Trên Windows không có quyền symlink, `npx cap sync ios` dừng ở bước tạo symlink SPM (`ios/App/CapApp-SPM/symlinks`); dùng `npm run ios:copy` trên Windows và chạy `npx cap sync ios` trên macOS (`macos-latest` ở `M5.3`).
 
 ## Bước Tiếp Theo (Phiên Chat Kế Tiếp)
-- **Mục tiêu**: `M5.1 — Tích Hợp Capacitor iOS, Taptic Haptics, Game Center, App Icon & Splash Screen` (`docs/ROADMAP.md` Mục `M5.1`)
-- **Nhánh dự kiến**: `feat/m5-1-capacitor-ios` (tự động merge PR `feat/ui-retro-fullscreen-polish` vào `main` trước nếu đang mở, rồi tách từ `main`)
+- **Mục tiêu**: `M5.2 — Mô Hình Free-to-Try + Mua 1 Lần Mở Khóa Trọn Đời ($2.99–$3.99, 0% Quảng Cáo)` (`docs/ROADMAP.md` Mục `M5.2`)
+- **Nhánh dự kiến**: `feat/m5-2-iap-full-unlock` (tự động merge PR `feat/m5-1-capacitor-ios` vào `main` trước nếu đang mở, rồi tách từ `main`)
 - **Lộ trình tiếp nối đã chốt**:
-  1. `M5.1`: Capacitor iOS Native + Game Center + App Icon / Splash Screen
-  2. `M5.2`: Free-to-Try + 1 lần Mua Mở Khóa Trọn Đời ($2.99–$3.99, 0% Quảng cáo, có `Restore Purchases`)
-  3. `M5.3`: GitHub Actions macOS Build Pipeline & TestFlight Readiness
+  1. `M5.2`: Free-to-Try + 1 lần Mua Mở Khóa Trọn Đời ($2.99–$3.99, 0% Quảng cáo, có `Restore Purchases`)
+  2. `M5.3`: GitHub Actions macOS Build Pipeline & TestFlight Readiness

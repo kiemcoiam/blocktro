@@ -12,6 +12,7 @@ import './leaderboardView.css';
 export interface LeaderboardViewCallbacks {
   readonly onClose: () => void;
   readonly onPlaySeed?: (seed: number, board: LeaderboardBoard) => void;
+  readonly onOpenGameCenter?: (board: LeaderboardBoard) => void;
 }
 export interface LeaderboardViewController {
   open(initialBoard?: LeaderboardBoard): void; hide(): void; isVisible(): boolean; setLanguage(lang: Language): void; destroy(): void;
@@ -51,8 +52,12 @@ export function createLeaderboardView(
   const head = el('div', 'lb-head');
   const headingEl = el('h2', 'lb-heading');
   const headActions = el('div', 'lb-head-actions');
+  const gameCenterBtn = callbacks.onOpenGameCenter
+    ? makeBtn('lb-mini-btn lb-mini-btn--accent', 'GAME CENTER', () => callbacks.onOpenGameCenter?.(activeBoard), signal)
+    : null;
   const refreshBtn = makeBtn('lb-icon-btn', '↻', () => void loadBoard(), signal);
   const closeBtn = makeBtn('lb-icon-btn lb-icon-btn--close', '✕', () => { hide(); callbacks.onClose(); }, signal);
+  if (gameCenterBtn) headActions.append(gameCenterBtn);
   headActions.append(refreshBtn, closeBtn);
   head.append(headingEl, headActions);
 

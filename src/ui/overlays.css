@@ -816,3 +816,64 @@ html.theme-light .crt-theme-dot { border-color: rgba(23, 29, 46, 0.25); }
 html.theme-light .crt-sync-note { color: #544c40; }
 html.theme-light .crt-sync-note--ok { color: #166534; }
 html.theme-light .crt-sync-note--offline { color: #92400e; }
+
+/* TomoByte Studio Co-branding (4A-v2C Hearth Kiln + WCAG AA Dark/Light) */
+.tb-credit-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  align-self: center;
+  margin-top: 2px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(250, 243, 230, 0.16);
+  background: rgba(18, 14, 12, 0.72);
+  text-decoration: none;
+  font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+.tb-credit-pill:active { transform: translateY(1px); }
+.tb-credit-prefix { font-size: 10.5px; font-weight: 600; letter-spacing: 0.02em; color: #b4a79a; }
+.tb-shield-wrap { display: inline-flex; align-items: center; justify-content: center; line-height: 0; }
+.tb-shield-svg { display: block; border-radius: 4px; }
+.tb-wordmark { font-size: 12px; font-weight: 800; letter-spacing: -0.02em; }
+.tb-wordmark-tomo { color: #faf3e6; }
+.tb-wordmark-byte { color: #f08a24; }
+
+.tb-about-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  margin-top: 4px;
+  padding: 10px 12px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(250, 243, 230, 0.15);
+  background: rgba(18, 14, 12, 0.78);
+  font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+}
+.tb-about-top { display: inline-flex; align-items: center; gap: 6px; }
+.tb-about-app { font-size: 11.5px; font-weight: 800; letter-spacing: 0.06em; color: #faf3e6; }
+.tb-about-sep { font-size: 12px; color: rgba(250, 243, 230, 0.35); }
+.tb-about-slogan { font-size: 10px; font-weight: 500; letter-spacing: 0.02em; color: #b4a79a; }
+.tb-about-link { font-size: 9.5px; font-weight: 700; letter-spacing: 0.04em; color: #f08a24; text-decoration: none; }
+.tb-about-link:hover { text-decoration: underline; }
+
+html.theme-light .tb-credit-pill {
+  border-color: rgba(27, 21, 18, 0.16);
+  background: #faf4ea;
+  box-shadow: 2px 2px 0 rgba(27, 21, 18, 0.12);
+}
+html.theme-light .tb-credit-prefix { color: #6b5e54; }
+html.theme-light .tb-wordmark-tomo { color: #1b1512; }
+html.theme-light .tb-wordmark-byte { color: #c44914; }
+html.theme-light .tb-about-card {
+  border-color: rgba(27, 21, 18, 0.16);
+  background: #faf4ea;
+  box-shadow: 2px 2px 0 rgba(27, 21, 18, 0.1);
+}
+html.theme-light .tb-about-app { color: #1b1512; }
+html.theme-light .tb-about-sep { color: rgba(27, 21, 18, 0.28); }
+html.theme-light .tb-about-slogan { color: #6b5e54; }
+html.theme-light .tb-about-link { color: #c44914; }
