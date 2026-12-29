@@ -5,6 +5,7 @@ public final class BlokbitBridgeViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         super.capacitorDidLoad()
         bridge?.registerPluginInstance(GameCenterPlugin())
+        bridge?.registerPluginInstance(StoreKitPlugin())
     }
 }
 

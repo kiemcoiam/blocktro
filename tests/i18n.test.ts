@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_BUFF_IDS, BUFF_DEFINITIONS } from '../src/core/buffs';
+import { DEFAULT_ENTITLEMENT_STATE } from '../src/core/entitlements';
 import { ALL_OBJECTIVE_TYPES, OBJECTIVE_TITLES, createObjectiveConfig, createObjectiveState } from '../src/core/objectives';
 import { RunController } from '../src/core/runController';
 import {
@@ -211,6 +212,7 @@ describe('shared/i18n — bilingual EN / VI completeness & storage compatibility
       },
       playerProfile: DEFAULT_PLAYER_PROFILE,
       pendingSubmissions: [],
+      entitlement: DEFAULT_ENTITLEMENT_STATE,
     });
 
     // Invalid language values safely fall back

@@ -7,6 +7,7 @@ import { getLeaderboardStrings } from '../shared/leaderboardI18n';
 import type { BuffStack, DifficultyMode, GameMode, ThemePreference } from '../shared/types';
 import { getNextThemeMode, type ThemeMode } from '../themes/themeRegistry';
 import type { RunOverModel, StageIntroModel } from './hudModel';
+import { createIapSettingsSection } from './iapSettingsSection';
 import { createStageIntroOverlay } from './stageIntroOverlay';
 import { createThemeSelectorView } from './themeSelectorView';
 import { createTitleModeView, type TitleOverlayPayload } from './titleModeView';
@@ -20,12 +21,13 @@ export interface PauseOverlayPayload {
   readonly stageNumber: number; readonly runScore: number; readonly seed: number;
   readonly gameMode?: GameMode; readonly difficulty?: DifficultyMode;
   readonly settings: AppSettings; readonly fromTitle: boolean;
-  readonly ownedStacks?: readonly BuffStack[];
+  readonly ownedStacks?: readonly BuffStack[]; readonly fullUnlocked?: boolean;
 }
 export interface GameOverlaysCallbacks {
   readonly onPlay: (rawSeed: string) => void; readonly onSelectGameMode?: (mode: GameMode) => void;
   readonly onSelectDifficulty?: (difficulty: DifficultyMode) => void; readonly onOpenSettingsFromTitle: () => void;
   readonly onOpenLeaderboard?: () => void; readonly onShareSeed?: () => Promise<string> | void;
+  readonly onOpenUnlock?: () => void; readonly onRestorePurchases?: () => void;
   readonly onResume: () => void; readonly onRestartRun: () => void; readonly onReturnTitle: () => void; readonly onNewRun: () => void;
   readonly onToggleSetting: (key: BooleanSettingKey, nextValue: boolean) => void;
   readonly onChangeLanguage: (nextLanguage: Language) => void; readonly onChangeThemeMode?: (nextMode: ThemeMode) => void;
@@ -35,6 +37,7 @@ export interface GameOverlaysController {
   setLanguage: (lang: Language) => void; showTitle: (payload: TitleOverlayPayload) => void;
   showStageIntro: (model: StageIntroModel) => void; dismissStageIntro: () => void; isStageIntroVisible: () => boolean;
   showPause: (payload: PauseOverlayPayload) => void; updatePauseSettings: (settings: AppSettings) => void;
+  setFullUnlocked: (unlocked: boolean) => void; setSettingsIapStatus: (text: string | null, ok?: boolean) => void;
   showRunOver: (model: RunOverModel) => void; setRunOverSubmitStatus: (text: string | null, ok?: boolean) => void;
   hideModal: () => void; destroy: () => void;
 }
@@ -46,14 +49,9 @@ interface ToggleRowHandle {
 }
 
 const formatScore = (n: number): string => Math.max(0, Math.round(n)).toLocaleString('en-US');
-
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
+  const node = document.createElement(tag); if (className) node.className = className; if (text !== undefined) node.textContent = text; return node;
 }
-
 function makeBtn(className: string, text: string, onClick: () => void, signal: AbortSignal): HTMLButtonElement {
   const btn = el('button', className, text); btn.type = 'button'; btn.addEventListener('click', onClick, { signal }); return btn;
 }
@@ -111,16 +109,14 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
   const { signal } = abort;
   let currentLang: Language = DEFAULT_LANGUAGE;
   let curSettings: AppSettings = { ...DEFAULT_SETTINGS };
+  let curFullUnlocked = false;
   let lastPausePayload: PauseOverlayPayload | null = null;
   let lastRunOverModel: RunOverModel | null = null;
 
   const stageIntro = createStageIntroOverlay(callbacks.onStageIntroDone, mountParent);
-
-  const modalBackdrop = el('div', 'crt-overlay');
-  modalBackdrop.hidden = true;
+  const modalBackdrop = el('div', 'crt-overlay'); modalBackdrop.hidden = true;
   modalBackdrop.setAttribute('role', 'dialog'); modalBackdrop.setAttribute('aria-modal', 'true');
-  const panel = el('section', 'crt-panel');
-  modalBackdrop.append(panel);
+  const panel = el('section', 'crt-panel'); modalBackdrop.append(panel);
 
   // 1. Title View
   const titleView = createTitleModeView({
@@ -156,9 +152,10 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
   const sfxToggle = createToggle(() => callbacks.onToggleSetting('sfxMuted', !curSettings.sfxMuted), signal);
   const bgmToggle = createToggle(() => callbacks.onToggleSetting('bgmMuted', !curSettings.bgmMuted), signal);
   const voiceToggle = createToggle(() => callbacks.onToggleSetting('voiceMuted', !curSettings.voiceMuted), signal);
+  const iapSettings = createIapSettingsSection({ onOpenUnlock: callbacks.onOpenUnlock, onRestorePurchases: callbacks.onRestorePurchases }, signal);
   const pauseRelicsBox = el('div', 'crt-relics'); pauseRelicsBox.hidden = true;
   const settingsBox = el('div', 'crt-settings');
-  settingsBox.append(langBtn, themeBtn, themeSelector.root, crtToggle.button, sfxToggle.button, bgmToggle.button, voiceToggle.button);
+  settingsBox.append(langBtn, themeBtn, themeSelector.root, crtToggle.button, sfxToggle.button, bgmToggle.button, voiceToggle.button, iapSettings.root);
   const resumeBtn = makeBtn('crt-btn crt-btn--primary', '', callbacks.onResume, signal);
   const restartBtn = makeBtn('crt-btn crt-btn--secondary', '', callbacks.onRestartRun, signal);
   const pauseTitleBtn = makeBtn('crt-btn crt-btn--ghost', '', callbacks.onReturnTitle, signal);
@@ -195,6 +192,7 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
     themeDarkSeg.className = curSettings.themeMode === 'dark' ? 'crt-lang-seg crt-lang-seg--active' : 'crt-lang-seg';
     themeLightSeg.className = curSettings.themeMode === 'light' ? 'crt-lang-seg crt-lang-seg--active' : 'crt-lang-seg';
     themeSelector.sync(curSettings.themePreference, curSettings.themeMode, currentLang);
+    iapSettings.sync(curFullUnlocked, currentLang);
     crtToggle.setChecked(curSettings.crtEnabled, ui.toggleOn, ui.toggleOff);
     sfxToggle.setChecked(!curSettings.sfxMuted, ui.toggleOn, ui.toggleOff);
     bgmToggle.setChecked(!curSettings.bgmMuted, ui.toggleOn, ui.toggleOff);
@@ -260,14 +258,15 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
     dismissStageIntro: () => stageIntro.dismiss(),
     isStageIntroVisible: () => stageIntro.isVisible(),
     showPause(payload: PauseOverlayPayload): void {
-      stageIntro.dismiss(); hideAllViews();
-      lastPausePayload = payload; curSettings = payload.settings;
-      applyLanguage(payload.settings.language);
-      pauseMeta.hidden = payload.fromTitle;
-      restartBtn.hidden = payload.fromTitle; pauseTitleBtn.hidden = payload.fromTitle;
+      stageIntro.dismiss(); hideAllViews(); lastPausePayload = payload; curSettings = payload.settings;
+      if (typeof payload.fullUnlocked === 'boolean') curFullUnlocked = payload.fullUnlocked;
+      iapSettings.setStatus(null); applyLanguage(payload.settings.language);
+      pauseMeta.hidden = payload.fromTitle; restartBtn.hidden = payload.fromTitle; pauseTitleBtn.hidden = payload.fromTitle;
       pauseView.hidden = false; modalBackdrop.hidden = false;
     },
     updatePauseSettings: applySettings,
+    setFullUnlocked(unlocked: boolean): void { curFullUnlocked = unlocked; iapSettings.sync(curFullUnlocked, currentLang); },
+    setSettingsIapStatus(text: string | null, ok = true): void { iapSettings.setStatus(text, ok); },
     showRunOver(model: RunOverModel): void {
       stageIntro.dismiss(); hideAllViews(); lastRunOverModel = model;
       panel.classList.add('crt-panel--danger');

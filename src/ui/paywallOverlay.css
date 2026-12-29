@@ -1,0 +1,188 @@
+/* Retro CRT Lifetime Unlock Paywall (Dark & Light Mode, Apple Guideline 3.1.1 compliant) */
+.iap-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding:
+    max(16px, env(safe-area-inset-top, 0px))
+    max(16px, env(safe-area-inset-right, 0px))
+    max(16px, env(safe-area-inset-bottom, 0px))
+    max(16px, env(safe-area-inset-left, 0px));
+  background: rgba(5, 8, 20, 0.84);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+.iap-overlay[hidden] { display: none; }
+
+.iap-panel {
+  width: min(372px, 100%);
+  max-height: 92dvh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 18px 16px 16px;
+  border-radius: 10px;
+  border: 2px solid #ffc857;
+  background: linear-gradient(180deg, rgba(16, 22, 48, 0.98), rgba(8, 12, 28, 0.98));
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.65), 4px 4px 0 rgba(2, 4, 12, 0.88);
+  color: #f0f6ff;
+  text-align: center;
+}
+
+.iap-badge {
+  align-self: center;
+  padding: 4px 10px;
+  border-radius: 4px;
+  border: 1.5px solid #ffc857;
+  background: rgba(255, 200, 87, 0.16);
+  color: #ffd778;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 1.2px;
+}
+
+.iap-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: 1.2px;
+  line-height: 1.25;
+  color: #ffffff;
+  text-shadow: 2px 2px 0 rgba(2, 4, 12, 0.85);
+}
+
+.iap-subtitle {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #b7c9ec;
+}
+
+.iap-bullets {
+  list-style: none;
+  margin: 2px 0;
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-radius: 7px;
+  border: 1.5px solid rgba(59, 240, 255, 0.36);
+  background: rgba(5, 9, 24, 0.78);
+  text-align: left;
+}
+
+.iap-bullet {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 11px;
+  line-height: 1.38;
+  color: #e6f0ff;
+}
+
+.iap-bullet-mark {
+  flex-shrink: 0;
+  color: #ffc857;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.iap-status {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  line-height: 1.35;
+}
+
+.iap-status--ok {
+  border: 1.5px solid #4ade80;
+  background: rgba(74, 222, 128, 0.14);
+  color: #86efac;
+}
+
+.iap-status--info {
+  border: 1.5px solid rgba(59, 240, 255, 0.55);
+  background: rgba(59, 240, 255, 0.12);
+  color: #9ff3ff;
+}
+
+.iap-status--warn {
+  border: 1.5px solid #ff6ba6;
+  background: rgba(255, 61, 139, 0.14);
+  color: #ff9dc3;
+}
+
+.iap-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.iap-btn-unlock {
+  border-color: #ffc857;
+  background: linear-gradient(180deg, #ffd46b, #f09e24);
+  color: #120d05;
+  font-weight: 900;
+}
+
+.iap-btn-unlock:disabled,
+.iap-btn-restore:disabled,
+.iap-btn-dismiss:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.iap-fineprint {
+  margin: 0;
+  font-size: 9.5px;
+  line-height: 1.35;
+  color: #8498c4;
+}
+
+.crt-iap-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.crt-iap-pill--gold {
+  border-color: #ffc857;
+  background: rgba(255, 200, 87, 0.2);
+  color: #ffd778;
+}
+
+.crt-iap-pill--unlocked {
+  border-color: #4ade80;
+  background: rgba(74, 222, 128, 0.18);
+  color: #86efac;
+}
+
+/* Light Mode Retro Poster overrides */
+html.theme-light .iap-overlay { background: rgba(28, 24, 20, 0.56); }
+html.theme-light .iap-panel {
+  border-color: #b86d00;
+  background: #fdf8ee;
+  color: #1f1b16;
+  box-shadow: 0 12px 28px rgba(31, 27, 22, 0.24), 4px 4px 0 rgba(44, 38, 32, 0.34);
+}
+html.theme-light .iap-badge { border-color: #b86d00; background: #fff0cc; color: #8c5200; }
+html.theme-light .iap-title { color: #1f1b16; text-shadow: none; }
+html.theme-light .iap-subtitle { color: #544c40; }
+html.theme-light .iap-bullets { border-color: rgba(44, 38, 32, 0.32); background: #f4ecdc; }
+html.theme-light .iap-bullet { color: #26211b; }
+html.theme-light .iap-bullet-mark { color: #b86d00; }
+html.theme-light .iap-status--ok { border-color: #15803d; background: #dcfce7; color: #166534; }
+html.theme-light .iap-status--info { border-color: #006bb3; background: #e0f2fe; color: #075985; }
+html.theme-light .iap-status--warn { border-color: #be123c; background: #ffe4e6; color: #9f1239; }
+html.theme-light .iap-fineprint { color: #695f51; }
+html.theme-light .crt-iap-pill--gold { border-color: #b86d00; background: #fff0cc; color: #8c5200; }
+html.theme-light .crt-iap-pill--unlocked { border-color: #15803d; background: #dcfce7; color: #166534; }

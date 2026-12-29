@@ -8,7 +8,7 @@ import { resolveLeaderboardBoard } from '../shared/leaderboardTypes'; import { T
 import { DEFAULT_THEME_ID, getNextThemeId, getThemeDefinition, resolveThemeForStage, syncDomThemeMode, toCssHex, type ThemeDefinition, type ThemeMode } from '../themes/themeRegistry';
 import { createTileAtlasCache } from '../themes/tileTextures'; import { createBuffPickerOverlay } from '../ui/buffPickerOverlay';
 import { buildHudViewModel, buildStageIntroModel, canInteractWithBoard, formatMoveHint, resolveRunSeed, shouldTickStageTimer, type HudTone, type UiScreen } from '../ui/hudModel';
-import { HudView, hudToneToColor } from '../ui/hudView'; import { boardToModeDifficulty, createLeaderboardSession } from '../ui/leaderboardSessionHelper'; import { createLeaderboardView } from '../ui/leaderboardView';
+import { HudView, hudToneToColor } from '../ui/hudView'; import { createIapSession } from '../ui/iapSessionHelper'; import { boardToModeDifficulty, createLeaderboardSession } from '../ui/leaderboardSessionHelper'; import { createLeaderboardView } from '../ui/leaderboardView';
 import { buildTitlePayload, finalizeRunOver, getActiveModeBaseline, recordStageClearIfApplicable } from '../ui/modeSessionHelper'; import { createGameOverlays } from '../ui/overlays';
 import { buildRelicTooltipModel } from '../ui/relicTooltipModel'; import { RelicTooltipView } from '../ui/relicTooltipView';
 import { BackgroundView } from './backgroundView'; import { BoardView } from './boardView'; import { BombController } from './bombController';
@@ -42,20 +42,18 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   const haptics = createHapticsController(); const unbindHaptics = haptics.bindEvents(eventBus); const stageClearSeq = new StageClearSequence();
   const nativeShell = createNativeShell({ onBackground: () => { synthEngine.setDucked(true); if (screen === 'PLAYING' && !stageIntroActive && runController.getPhase() === 'PLAYING') openPauseModal(false); }, onForeground: () => synthEngine.setDucked(screen !== 'PLAYING') });
   const lbSession = createLeaderboardSession(storage, nativeShell.gameCenter);
+  const iapSession = createIapSession(storage, { onEntitlementChanged: (u) => overlays.setFullUnlocked(u), onSettingsRestoreStatus: (t, ok) => overlays.setSettingsIapStatus(t, ok) });
 
   let debugBridge: DebugBridgeHandle | null = null; let screen: UiScreen = 'TITLE'; let pauseFromTitle = false; let stageIntroActive = false;
   let activeLang: Language = initCfg.language; let activeGameMode: GameMode = lbSession.initialChallenge?.gameMode ?? initCfg.gameMode;
-  let activeDifficulty: DifficultyMode = lbSession.initialChallenge?.difficulty ?? initCfg.difficulty;
-  let pendingTitleSeed: string | undefined = lbSession.initialChallenge?.seed;
-  const initBase = getActiveModeBaseline(storage, activeGameMode, activeDifficulty);
-  let bestBeforeRun = initBase.bestScore; let bestStageBeforeRun = initBase.bestStage; let autoSeedCounter = 0;
+  let activeDifficulty: DifficultyMode = lbSession.initialChallenge?.difficulty ?? initCfg.difficulty; let pendingTitleSeed: string | undefined = lbSession.initialChallenge?.seed;
+  const initBase = getActiveModeBaseline(storage, activeGameMode, activeDifficulty); let bestBeforeRun = initBase.bestScore; let bestStageBeforeRun = initBase.bestStage; let autoSeedCounter = 0;
   let lastStageBoardStats = { obstacleCount: 0, goldCount: 0 }; let lastStageThemeKey = `${runController.getState().seed}:${runController.getState().stageNumber}`; let activeSkillBarMode: SkillBarMode = 'none';
   const nextAutoSeed = (): number => (((Date.now() & 0x7fffffff) ^ Math.imul(++autoSeedCounter, 2654435761)) >>> 0) || 1;
   const colorToTone = (c?: number): HudTone | undefined =>
     c === undefined ? undefined : c === activeTheme.ui.accentGold ? 'gold' : c === activeTheme.ui.accentSecondary ? 'magenta' : c === activeTheme.ui.textMuted ? 'muted' : 'cyan';
 
-  const root = new Container({ label: 'RootStage' });
-  const crtController = createCrtFilterController(root, initCfg.crtEnabled, undefined, activeThemeMode);
+  const root = new Container({ label: 'RootStage' }); const crtController = createCrtFilterController(root, initCfg.crtEnabled, undefined, activeThemeMode);
   const fxPool = new FxPool({
     renderer: app.renderer, eventBus, theme: activeTheme, language: activeLang, shakeTarget: root, resolution: cappedResolution,
     getCellValue: (row, col) => boardView.getRenderedCell(row, col), onChromaticFlash: (amp) => crtController.triggerFlash(amp),
@@ -105,7 +103,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     overlays.updatePauseSettings(u); if (refreshHud) syncHud(); debugBridge?.overlay.refreshNow(); return u;
   };
   const applyLanguage = (lang: Language): void => {
-    activeLang = lang; document.documentElement.lang = lang; relicTooltip.hide();
+    activeLang = lang; document.documentElement.lang = lang; relicTooltip.hide(); iapSession.setLanguage(lang);
     overlays.setLanguage(lang); leaderboardView.setLanguage(lang); buffPicker.setLanguage(lang); skillBarView.setLanguage(lang); fxPool.setLanguage(lang); voiceAnnouncer.setLanguage(lang); syncHud();
   };
   const openTitleScreen = (): void => {
@@ -115,7 +113,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   };
   const openPauseModal = (fromTitle: boolean): void => {
     closeTransient(); pauseFromTitle = fromTitle; screen = 'PAUSED'; synthEngine.setDucked(true); const st = runController.getState();
-    overlays.showPause({ stageNumber: st.stageNumber, runScore: st.runScore, seed: st.seed, gameMode: st.gameMode, difficulty: st.difficulty, settings: storage.getSettings(), fromTitle, ownedStacks: st.buffs.stacks }); syncPlayability();
+    overlays.showPause({ stageNumber: st.stageNumber, runScore: st.runScore, seed: st.seed, gameMode: st.gameMode, difficulty: st.difficulty, settings: storage.getSettings(), fromTitle, ownedStacks: st.buffs.stacks, fullUnlocked: iapSession.isFullUnlocked() }); syncPlayability();
   };
   const resumeFromPause = (): void => { if (pauseFromTitle) openTitleScreen(); else { overlays.hideModal(); screen = 'PLAYING'; syncPlayability(); syncHud(); } };
   const enterRunOver = (): void => {
@@ -141,18 +139,18 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
     trayView.setTray(runController.getState().tray, animateTray);
     syncPhaseOverlays(); syncPlayability(); syncHud(hintOverride, hintColor); debugBridge?.overlay.refreshNow();
   };
-  const startNewRun = (seedInput?: number | string, skipIntro = false): void => {
+  const startNewRunCore = (seedInput?: number | string, skipIntro = false): void => {
     closeTransient(); overlays.hideModal(); buffPicker.hide(); fxPool.reset(); crtController.resetFlash(); boardView.resetPhysics(); hitStop.reset();
     const dailyInfo = activeGameMode === 'DAILY' ? getDailyChallengeInfo() : null;
     const base = getActiveModeBaseline(storage, activeGameMode, activeDifficulty, dailyInfo?.dateKey);
     bestBeforeRun = base.bestScore; bestStageBeforeRun = base.bestStage;
     const resolvedSeed = dailyInfo ? dailyInfo.seed : (typeof seedInput === 'string' ? resolveRunSeed(seedInput, nextAutoSeed) : (seedInput ?? nextAutoSeed()));
     runController.startRun(resolvedSeed, undefined, activeDifficulty, activeGameMode, dailyInfo?.dateKey ?? null);
-    lbSession.beginRun(runController.getState());
-    hudView.snapScore(runController.getState().runScore);
+    lbSession.beginRun(runController.getState()); iapSession.beginRun(); hudView.snapScore(runController.getState().runScore);
     lastStageThemeKey = ''; debugBridge?.onReset(runController.getState().seed);
     screen = 'PLAYING'; syncAll(true); if (!skipIntro && activeGameMode !== 'CLASSIC') showStageIntro();
   };
+  const startNewRun = (seedInput?: number | string, skipIntro = false): void => iapSession.guardStartRun(() => startNewRunCore(seedInput, skipIntro));
 
   let trayRefilledThisMove = false; let goldSpawnedThisMove = false; let hazardDroppedThisMove = 0; let shieldSavedThisMove = false;
   eventBus.on('STAGE_STARTED', (e) => { lastStageBoardStats = { obstacleCount: e.obstacleCount ?? 0, goldCount: e.goldCount ?? 0 }; });
@@ -175,6 +173,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   const overlays = createGameOverlays({
     onPlay: (rawSeed) => { synthEngine.unlock(); voiceAnnouncer.preloadLanguage(activeLang); startNewRun(rawSeed, false); }, onOpenSettingsFromTitle: () => openPauseModal(true),
     onOpenLeaderboard: () => leaderboardView.open(resolveLeaderboardBoard(activeGameMode, activeDifficulty)), onShareSeed: () => lbSession.shareRunSeed(runController.getState(), activeLang),
+    onOpenUnlock: () => iapSession.openSettingsPaywall(), onRestorePurchases: () => void iapSession.restoreFromSettings(),
     onSelectGameMode: (mode) => { activeGameMode = mode; storage.updateSettings({ gameMode: mode }); overlays.showTitle(buildTitlePayload(storage, activeGameMode, activeDifficulty)); },
     onSelectDifficulty: (diff) => { activeDifficulty = diff; storage.updateSettings({ difficulty: diff }); overlays.showTitle(buildTitlePayload(storage, activeGameMode, activeDifficulty)); },
     onResume: resumeFromPause, onRestartRun: () => startNewRun(undefined, false), onReturnTitle: openTitleScreen, onNewRun: () => startNewRun(undefined, false),
@@ -226,7 +225,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
       trayRefilledThisMove = false; goldSpawnedThisMove = false; hazardDroppedThisMove = 0; shieldSavedThisMove = false;
       const outcome = runController.placePiece(slotIndex, originRow, originCol);
       if (!outcome.ok || !outcome.placeResult || !outcome.scoreBreakdown) return false;
-      lbSession.recordPlace(slotIndex, originRow, originCol); debugBridge?.recordPlacement(slotIndex, originRow, originCol); boardView.syncBoard(runController.getBoard());
+      iapSession.onPiecePlaced(); lbSession.recordPlace(slotIndex, originRow, originCol); debugBridge?.recordPlacement(slotIndex, originRow, originCol); boardView.syncBoard(runController.getBoard());
       if (trayRefilledThisMove) trayView.setTray(runController.getState().tray, true); else trayView.clearSlot(slotIndex);
       syncPhaseOverlays(true); syncPlayability(); if (hazardDroppedThisMove > 0) { sfx.playInvalid(); haptics.invalid(); }
       const rawHint = runController.getPhase() !== 'PLAYING' ? null : shieldSavedThisMove ? { text: getUiStrings(activeLang).hintShieldSaved, tone: 'gold' as HudTone }
@@ -244,7 +243,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
 
   if (debugBridgeMod) {
     debugBridge = debugBridgeMod.createDebugBridge({
-      runController, cancelInteractions, resetSession: (seed) => startNewRun(seed, true),
+      runController, cancelInteractions, resetSession: (seed) => startNewRunCore(seed, true),
       getThemeId: () => activeThemeId, setThemeId: (themeId) => applyTheme(themeId, true),
       cycleTheme: () => { const next = getNextThemeId(activeThemeId); applyTheme(next, true); return next; },
       getActiveFxCount: () => fxPool.getActiveCount(), getCrtEnabled: () => storage.getSettings().crtEnabled,
@@ -261,6 +260,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   const onKeyDown = (e: KeyboardEvent): void => {
     if (isEditableTarget(e.target) || stageIntroActive) return;
     if (e.code === 'Escape') {
+      if (iapSession.isPaywallVisible()) { e.preventDefault(); iapSession.hidePaywall(); return; }
       if (leaderboardView.isVisible()) { e.preventDefault(); leaderboardView.hide(); return; }
       if (bombController.isArmed()) { e.preventDefault(); bombController.setArmed(false); return; }
       if (screen === 'PLAYING') { e.preventDefault(); openPauseModal(false); return; }
@@ -290,7 +290,7 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
   return () => {
     nativeShell.destroy(); app.ticker.remove(onTick); window.removeEventListener('keydown', onKeyDown); window.removeEventListener('resize', handleResize);
     window.removeEventListener('orientationchange', handleResize); window.visualViewport?.removeEventListener('resize', handleResize);
-    overlays.destroy(); leaderboardView.destroy(); buffPicker.destroy(); bombController.destroy(); skillBarView.destroy(); relicTooltip.destroy(); unbindHitStop(); unbindSfx(); unbindVoice(); unbindHaptics();
+    overlays.destroy(); iapSession.destroy(); leaderboardView.destroy(); buffPicker.destroy(); bombController.destroy(); skillBarView.destroy(); relicTooltip.destroy(); unbindHitStop(); unbindSfx(); unbindVoice(); unbindHaptics();
     voiceAnnouncer.destroy(); bgm.destroy(); synthEngine.destroy(); haptics.destroy(); hudView.destroy(); debugBridge?.destroy(); safeProbe.remove();
     crtController.destroy(); fxPool.destroy(); dragController.destroy(); boardView.destroy(); trayView.destroy(); backgroundView.destroy(); atlasCache.destroy();
     app.destroy({ removeView: true }, { children: true });
