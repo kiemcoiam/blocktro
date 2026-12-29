@@ -4,7 +4,7 @@
 
 - **Tên thương hiệu chốt cho App Store**: **`BLOKBIT`** (`com.tomobyte.blokbit`) · đồng bộ studio **TomoByte** (`https://tomobyte.com`, slogan duy nhất `Kind tech, built together.`)
 - **Cập nhật lần cuối**: 2026-12-29
-- **Giai đoạn hiện tại**: `M5.3 — Hoàn tất & Đã merge PR #28 vào main` (Build `Verify iOS Release Build (Unsigned)` trên `macos-latest` xanh 100%, đã đồng bộ tên 7 GitHub Secrets chuẩn TomoByte/`readbook`, sẵn sàng nạp Secrets & đẩy bản TestFlight Internal đầu tiên)
+- **Giai đoạn hiện tại**: `TestFlight Internal Build đầu tiên ĐÃ UPLOAD THÀNH CÔNG` (Đã merge PR #28 & PR #29 vào `main`; đã cấu hình xong Apple Developer Portal, App Store Connect App `BLOKBIT` ID `6853619442`, IAP `$2.99`, 4 bảng Game Center, 7 GitHub Encrypted Secrets & upload xanh bản TestFlight đầu tiên ở run `#52518779916`)
 - **Nhánh Git hiện tại**: `main`
 - **Quy ước nhánh đã chốt với User**: Khi bắt đầu Milestone mới mà PR trước đang `OPEN`, **luôn tự động merge PR cũ vào `main` trước rồi tách nhánh mới sạch từ `main`** (không cần hỏi lại).
 - **Định hướng Sản phẩm & Kiếm tiền đã chốt với User (2026-12-27)**:
@@ -88,16 +88,19 @@
   - **GitHub Actions `macos-latest` Build / Archive / TestFlight Pipeline** (`.github/workflows/ios-build.yml`): 3 chế độ `verify-unsigned` (0 secret, biên dịch `xcodebuild` arm64 Release đã pass 100%), `archive-ipa` (ký bằng 4 GitHub Encrypted Secrets + xuất `.ipa` artifact), và `testflight` (ký + sinh `ExportOptions.plist` bằng `python3 plistlib` + kiểm tra hậu archive `Info.plist` + upload thẳng lên App Store Connect qua API Key `.p8` & dọn sạch Keychain/file tạm ở `if: always()`). Đã đồng bộ tên 7 Secrets chuẩn TomoByte (`APPLE_TEAM_ID`, `APPLE_DIST_CERT_P12_BASE64`, `APPLE_DIST_CERT_PASSWORD`, `APPLE_PROVISIONING_PROFILE_BASE64`, `ASC_API_KEY_ID`, `ASC_API_ISSUER_ID`, `ASC_API_KEY_P8_BASE64`) khớp 100% quy trình `readbook`.
   - **Script Tiền Phát Hành, Unit Tests & Checklist App Store Connect** (`scripts/check_ios_release.mjs`, `scripts/check_ios_release.d.mts`, `tests/iosReleaseReadiness.test.ts`, `docs/IOS_RELEASE_CHECKLIST.md`, `package.json`): thêm `npm run ios:check` (41 kiểm tra tự động gồm App Icon 1024×1024 RGB không alpha, Splash, Bundle/IAP/Game Center IDs, strip debug `dist/`, 0 secret bị track trong Git) + 5 unit tests mới & hướng dẫn nạp Secrets qua `gh secret set` / Web UI + test TestFlight.
 
+- [x] `TestFlight Internal First Build` *(đã merge PR #29 `fix/ios-spm-archive-signing` vào `main` — run `#52518779916` PASS 100% trong 3m14s)*:
+  - **Sửa lỗi ký Capacitor SwiftPM & phòng `ITMS-90474`** (`.github/workflows/ios-build.yml`, `ios/App/App/Info.plist`): chỉ gán `CODE_SIGN_STYLE = Manual` + `PROVISIONING_PROFILE_SPECIFIER` riêng cho target `App` (`504EC3181FED79650016851F`) trên runner macOS (giữ nguyên bundle SwiftPM `Capacitor_Capacitor` ở chế độ Automatic) và thêm `UIRequiresFullScreen = true` cho iPad Portrait-only.
+  - **Hoàn tất cấu hình Apple Developer Portal & App Store Connect**:
+    - App ID `com.tomobyte.blokbit` (đã bật `GAME_CENTER` + `IN_APP_PURCHASE`) & Provisioning Profile `BLOKBIT App Store` (`ACTIVE`, khớp Apple Distribution Cert hạn `2027-12-26`).
+    - App Store Connect App **`BLOKBIT`** (`Apple ID: 6853619442`, SKU `tomobyte-blokbit`), IAP Non-Consumable `com.tomobyte.blokbit.full_unlock` (`$2.99`, 175 quốc gia, song ngữ `en-US` & `vi`), bật Game Center + đủ **4 Leaderboards** (`daily`, `classic`, `normal`, `hard`, song ngữ `EN / VI`), nhóm **`TomoByte Internal`** (`hasAccessToAllBuilds = true`).
+    - Đã nạp đủ **7 GitHub Encrypted Secrets** lên `kiemcoiam/blocktro` (0 secret trong Git) và upload xanh bản **TestFlight `v1.0.0`** (`run #52518779916`).
+
 ## Đang Làm / Chờ Duyệt
-- [ ] Nạp 7 GitHub Encrypted Secrets cho `kiemcoiam/blocktro` (dùng lại 6/7 secrets hiện có của studio TomoByte, tạo mới duy nhất Provisioning Profile cho `com.tomobyte.blokbit`) và chạy `Actions → iOS Build & TestFlight → mode: testflight` để đẩy bản TestFlight Internal đầu tiên lên iPhone thật.
+- [ ] Chờ Apple xử lý build `v1.0.0` (~5–15 phút trên App Store Connect → TestFlight), thêm tài khoản Apple ID của bạn vào nhóm `TomoByte Internal` (nếu chưa tự thêm) và cài test thực tế trên iPhone thật theo checklist trong `docs/IOS_RELEASE_CHECKLIST.md`.
 
 ## Lỗi Đã Biết / Nợ Kỹ Thuật
 - Trên Windows không có quyền symlink, `npx cap sync ios` dừng ở bước tạo symlink SPM (`ios/App/CapApp-SPM/symlinks`); dùng `npm run ios:copy` trên Windows và để `.github/workflows/ios-build.yml` chạy `npx cap sync ios` tự động trên `macos-latest`.
-- Lưu ý trước khi Submit App Store: `project.pbxproj` hiện đặt `TARGETED_DEVICE_FAMILY = "1,2"` (iPhone + iPad) trong khi `Info.plist` chỉ bật Portrait cho iPad — nếu Apple báo `ITMS-90474` (iPad multitasking) hoặc bạn chỉ muốn phát hành iPhone-only như Say Sưa, đổi `TARGETED_DEVICE_FAMILY = 1` hoặc thêm `UIRequiresFullScreen = true` ở bản build kế tiếp.
+- Trước khi bấm **Submit for Review** trên App Store Connect, cần bổ sung Review Screenshot cho gói IAP `com.tomobyte.blokbit.full_unlock`, App Store screenshots (iPhone 6.7"/6.5"), Privacy Policy URL & App Privacy declaration.
 
 ## Bước Tiếp Theo (Phiên Chat Kế Tiếp)
-- **Mục tiêu**: Đẩy & kiểm thử bản **TestFlight Internal** đầu tiên của **BLOKBIT (`com.tomobyte.blokbit`)** trên iPhone thật, xử lý mọi phản hồi Apple/TestFlight (nếu có) và chuẩn bị Submit for Review.
-- **Lộ trình hoàn tất App Store**:
-  1. Tạo App ID `com.tomobyte.blokbit` (bật Game Center + In-App Purchase), tạo App Store Distribution Provisioning Profile, tạo App `BLOKBIT` + IAP `com.tomobyte.blokbit.full_unlock` + 4 bảng Game Center trên App Store Connect.
-  2. Nạp 7 GitHub Encrypted Secrets vào `kiemcoiam/blocktro` theo `docs/IOS_RELEASE_CHECKLIST.md` và chạy `Actions → iOS Build & TestFlight → mode: testflight`.
-  3. Cài qua TestFlight trên iPhone thật, test 60fps, Taptic Haptics, Game Center, Free-to-Try 20 ván + StoreKit 2 Sandbox Purchase & Restore Purchases, rồi Submit for Review (và deploy `server/` Online Leaderboard lên VPS nếu cần).
+- **Mục tiêu**: Kiểm thử bản **TestFlight Internal `v1.0.0`** của **BLOKBIT** trên iPhone thật (60fps, tràn màn hình, Dark/Light Mode + StatusBar, Taptic Haptics, âm thanh nền/foreground, Game Center, Free-to-Try 20 ván + StoreKit 2 Sandbox Purchase & Restore Purchases) → xử lý mọi phản hồi UX/bug thực chiến → chuẩn bị metadata & Submit App Store Review.
