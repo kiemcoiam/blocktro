@@ -125,7 +125,7 @@ export class SkillBarView {
     }
     this.hintText.visible = true;
     if (this.hintText.text !== text) this.hintText.text = text;
-    this.hintText.style.fill = color;
+    this.hintText.style.fill = resolveAccentForMode(color, this.mode);
     this.hintText.position.set(zoneX + zoneW / 2, skillBarRect.y + skillBarRect.height / 2);
     fitWidth(this.hintText, Math.max(44, zoneW - 4));
   }
@@ -210,9 +210,11 @@ export class SkillBarView {
       node.root.hitArea = new Rectangle(-3, -5, pillW + 6, pillH + 10);
       node.bg
         .clear()
-        .roundRect(0, 0, pillW, pillH, 6)
+        .roundRect(0, 2, pillW, pillH, 5)
+        .fill({ color: light ? 0x2c2620 : 0x04060f, alpha: light ? 0.16 : 0.45 })
+        .roundRect(0, 0, pillW, pillH, 5)
         .fill({ color: selected ? (light ? 0xffeef6 : 0x2b1640) : this.ui.hudBannerBg, alpha: 0.98 })
-        .stroke({ width: selected ? 2.2 : 1.5, color: selected ? this.ui.accentGold : accent, alpha: 0.98 });
+        .stroke({ width: selected ? 2.2 : 1.8, color: selected ? this.ui.accentGold : accent, alpha: 0.98 });
       node.label.text = formatBadgePillLabel(stack, this.language);
       node.label.style.fill = accent;
       node.label.position.set(pillW / 2, pillH / 2);
@@ -244,11 +246,12 @@ export class SkillBarView {
     node.root.position.set(x, y); node.root.visible = true; node.root.alpha = alpha;
     node.root.hitArea = new Rectangle(-6, -6, w + 12, h + 12);
     const light = this.mode === 'light';
-    node.bg.clear().roundRect(0, 2, w, h, 9).fill({ color: light ? 0x1a2033 : 0x04060f, alpha: light ? 0.14 : 0.36 })
-      .roundRect(0, 0, w, h, 9).fill({ color: highlighted ? (light ? 0xffe0eb : 0x35123a) : this.ui.hudBannerBg, alpha: 0.98 })
-      .stroke({ width: highlighted ? 2.5 : 1.9, color: accent, alpha: 0.98 });
-    node.bg.roundRect(3, 2, Math.max(8, w - 6), Math.max(5, Math.floor(h * 0.28)), 5).fill({ color: accent, alpha: highlighted ? 0.24 : 0.14 });
+    node.bg.clear()
+      .roundRect(0, 3, w, h, 6).fill({ color: light ? 0x2c2620 : 0x04060f, alpha: light ? 0.34 : 0.72 })
+      .roundRect(0, 0, w, h, 6).fill({ color: highlighted ? (light ? 0xffe2ec : 0x35123a) : this.ui.hudBannerBg, alpha: 0.98 })
+      .stroke({ width: highlighted ? 2.4 : 2, color: accent, alpha: 0.98 });
+    node.bg.rect(3, h - 3.5, Math.max(6, w - 6), 2.5).fill({ color: accent, alpha: highlighted ? 0.42 : 0.26 });
     node.label.text = text; node.label.style.fill = highlighted ? (light ? this.ui.accentSecondary : this.ui.accentGold) : accent;
-    node.label.position.set(w / 2, h / 2); fitWidth(node.label, Math.max(48, w - 12));
+    node.label.position.set(w / 2, h / 2 - 0.5); fitWidth(node.label, Math.max(48, w - 12));
   }
 }

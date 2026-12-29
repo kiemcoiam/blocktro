@@ -4,6 +4,15 @@
   --sab: env(safe-area-inset-bottom, 0px);
   --sal: env(safe-area-inset-left, 0px);
   --font-retro: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", "Courier New", monospace;
+  --retro-radius-panel: 8px;
+  --retro-radius-card: 7px;
+  --retro-radius-btn: 6px;
+  --retro-ink-light: #221f1a;
+  --retro-border-dark: rgba(114, 152, 232, 0.62);
+  --retro-border-light: #2c2620;
+  --retro-shadow-dark: 4px 4px 0 rgba(2, 4, 12, 0.88);
+  --retro-shadow-light: 4px 4px 0 rgba(44, 38, 32, 0.24);
+  --retro-dot-light: radial-gradient(rgba(44, 38, 32, 0.065) 1px, transparent 1px);
 }
 
 *,
@@ -15,11 +24,9 @@
 }
 
 html,
-body,
-#app {
+body {
   width: 100%;
   height: 100%;
-  height: 100dvh;
   overflow: hidden;
   background-color: #070913;
   overscroll-behavior: none;
@@ -28,6 +35,17 @@ body,
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: #070913;
+  overscroll-behavior: none;
+  touch-action: none;
 }
 
 #app canvas {

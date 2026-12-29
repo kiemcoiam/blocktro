@@ -7,6 +7,7 @@ import {
   boardCellToPoint,
   clampResolution,
   computePieceOffsetInSlot,
+  computePieceTrayCellSize,
   computePortraitLayout,
   findTraySlotAtPoint,
   pointToBoardCell,
@@ -213,6 +214,37 @@ describe('coordinate helpers', () => {
       expect(offset.y).toBeGreaterThanOrEqual(slot.y);
       expect(offset.x + shape.w * layout.trayCellSize).toBeLessThanOrEqual(slot.x + slot.width);
       expect(offset.y + shape.h * layout.trayCellSize).toBeLessThanOrEqual(slot.y + slot.height);
+    }
+  });
+
+  it('scales small 1-3 cell tray pieces up without overflowing while keeping 4-5 cell pieces unchanged', () => {
+    const slot = layout.traySlotRects[0]!;
+    const boardCap = Math.floor(layout.cellSize * 0.72);
+
+    const smallShapes = [
+      { w: 1, h: 1 },
+      { w: 1, h: 2 },
+      { w: 2, h: 2 },
+      { w: 3, h: 1 },
+      { w: 3, h: 3 },
+    ];
+    for (const s of smallShapes) {
+      const scaled = computePieceTrayCellSize(slot, s.w, s.h, layout.trayCellSize, layout.cellSize);
+      expect(scaled).toBeGreaterThan(layout.trayCellSize);
+      expect(scaled).toBeLessThanOrEqual(boardCap);
+      expect(scaled * s.w).toBeLessThanOrEqual(slot.width);
+      expect(scaled * s.h).toBeLessThanOrEqual(slot.height);
+    }
+
+    const largeShapes = [
+      { w: 4, h: 1 },
+      { w: 1, h: 4 },
+      { w: 5, h: 1 },
+      { w: 1, h: 5 },
+    ];
+    for (const s of largeShapes) {
+      const unchanged = computePieceTrayCellSize(slot, s.w, s.h, layout.trayCellSize, layout.cellSize);
+      expect(unchanged).toBe(layout.trayCellSize);
     }
   });
 });

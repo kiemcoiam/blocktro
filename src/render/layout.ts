@@ -275,3 +275,23 @@ export function computePieceOffsetInSlot(
     y: slotRect.y + Math.floor((slotRect.height - pixelHeight) / 2),
   };
 }
+
+/**
+ * Pure Zero-GC helper that scales small pieces (max span <= 3) up inside their tray slot
+ * while keeping 4-5 cell pieces at baseTrayCellSize so nothing overflows.
+ */
+export function computePieceTrayCellSize(
+  slotRect: Rect,
+  pieceWidth: number,
+  pieceHeight: number,
+  baseTrayCellSize: number,
+  boardCellSize: number,
+): number {
+  const maxSpan = Math.max(1, pieceWidth, pieceHeight);
+  if (maxSpan > 3) return baseTrayCellSize;
+  const boost = maxSpan === 1 ? 1.32 : maxSpan === 2 ? 1.26 : 1.18;
+  const minSlotAxis = Math.min(slotRect.width, slotRect.height);
+  const slotCap = Math.floor((minSlotAxis * 0.82) / maxSpan);
+  const boardCap = Math.floor(boardCellSize * 0.72);
+  return Math.max(baseTrayCellSize, Math.min(Math.round(baseTrayCellSize * boost), slotCap, boardCap));
+}

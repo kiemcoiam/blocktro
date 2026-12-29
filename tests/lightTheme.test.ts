@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ALL_BUFF_IDS, ALL_MYSTERY_CARD_IDS, ALL_PACT_IDS, ALL_STAGE_BOOST_IDS, getRewardCardMeta,
+} from '../src/core/rewardCatalog';
+import {
   DEFAULT_SETTINGS, createMemoryStorageAdapter, createStorageService, parsePersistedState, sanitizeSettings,
 } from '../src/platform/storage';
 import { CRT_DEFAULT_CONFIG, CRT_LIGHT_CONFIG, CrtFlashState, getCrtConfigForMode } from '../src/render/crtFilter';
@@ -7,12 +10,13 @@ import { FxSimulation, MAX_PARTICLES } from '../src/render/fxModel';
 import { computePortraitLayout } from '../src/render/layout';
 import { MAX_SCORE_ORBS, ScoreFlySimulation } from '../src/render/scoreFxModel';
 import { getUiStrings } from '../src/shared/i18n';
-import { TILE_COLORS, type ThemeId } from '../src/shared/types';
+import { TILE_COLORS, type RewardCardId, type ThemeId } from '../src/shared/types';
 import {
   DEFAULT_THEME_MODE, LIGHT_THEME_REGISTRY, THEME_IDS, THEME_REGISTRY,
   getNextThemeMode, getThemeDefinition, isThemeMode, resolveAccentForMode, type ThemeMode,
 } from '../src/themes/themeRegistry';
 import { TileAtlasCache, type TileAtlasLike } from '../src/themes/tileTextures';
+import { REWARD_ICON_SVGS, getRewardIconSvg } from '../src/ui/rewardIcons';
 
 function relativeLuminance(hex: number): number {
   const srgb = [(hex >> 16) & 0xff, (hex >> 8) & 0xff, hex & 0xff].map((v) => {
@@ -194,5 +198,30 @@ describe('Light / Dark Theme Mode (feat/light-theme)', () => {
     expect(vi.settingThemeMode).toBe('GIAO DIỆN');
     expect(vi.themeDark).toBe('TỐI');
     expect(vi.themeLight).toBe('SÁNG');
+  });
+
+  it('provides high-contrast Light Mode accents and Retro SVG icons for all 18 reward cards', () => {
+    const allCardIds: readonly RewardCardId[] = [
+      ...ALL_BUFF_IDS,
+      ...ALL_STAGE_BOOST_IDS,
+      ...ALL_MYSTERY_CARD_IDS,
+      ...ALL_PACT_IDS,
+    ];
+    expect(allCardIds).toHaveLength(18);
+    expect(Object.keys(REWARD_ICON_SVGS)).toHaveLength(18);
+
+    const lightHudBg = getThemeDefinition('DEEP_SPACE', 'light').ui.hudPanelBg;
+    for (const cardId of allCardIds) {
+      const meta = getRewardCardMeta(cardId);
+      const lightAccent = resolveAccentForMode(meta.accentColor, 'light');
+      expect(relativeLuminance(lightAccent)).toBeLessThan(0.32);
+      expect(contrastRatio(lightAccent, lightHudBg)).toBeGreaterThanOrEqual(3.2);
+
+      const svg = getRewardIconSvg(cardId);
+      expect(svg.startsWith('<svg ')).toBe(true);
+      expect(svg.endsWith('</svg>')).toBe(true);
+      expect(svg).toContain('viewBox="0 0 24 24"');
+      expect(svg).toContain('currentColor');
+    }
   });
 });

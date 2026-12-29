@@ -231,9 +231,10 @@ export async function mountApp(container: HTMLElement): Promise<() => void> {
       lbSession.recordPlace(slotIndex, originRow, originCol); debugBridge?.recordPlacement(slotIndex, originRow, originCol); boardView.syncBoard(runController.getBoard());
       if (trayRefilledThisMove) trayView.setTray(runController.getState().tray, true); else trayView.clearSlot(slotIndex);
       syncPhaseOverlays(true); syncPlayability(); if (hazardDroppedThisMove > 0) { sfx.playInvalid(); haptics.invalid(); }
-      const hint = runController.getPhase() !== 'PLAYING' ? null : shieldSavedThisMove ? { text: getUiStrings(activeLang).hintShieldSaved, tone: 'gold' as HudTone }
+      const rawHint = runController.getPhase() !== 'PLAYING' ? null : shieldSavedThisMove ? { text: getUiStrings(activeLang).hintShieldSaved, tone: 'gold' as HudTone }
         : hazardDroppedThisMove > 0 ? { text: formatHazardDropHint(hazardDroppedThisMove, activeLang), tone: 'magenta' as HudTone }
           : formatMoveHint(outcome.placeResult, outcome.scoreBreakdown, goldSpawnedThisMove, activeLang);
+      const hint = rawHint && rawHint.tone !== 'muted' ? rawHint : null;
       syncHud(hint?.text, hint ? hudToneToColor(hint.tone, activeTheme.ui) : undefined, true); debugBridge?.overlay.refreshNow(); return true;
     },
     onPickup: (cells) => { relicTooltip.hide(); synthEngine.unlock(); voiceAnnouncer.preloadLanguage(activeLang); sfx.playPickup(cells); haptics.pickup(); },
