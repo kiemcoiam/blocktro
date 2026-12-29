@@ -235,7 +235,7 @@ export class HudView {
     this.scoreHalo.clear()
       .ellipse(this.scoreAnchorX, this.scoreAnchorY, Math.min(96, plateW * 0.46), this.scorePlateH * 0.58)
       .fill({ color: this.scoreGlowColor, alpha: this.isLight ? 0.22 : 0.36 })
-      .roundRect(this.scoreAnchorX - plateW / 2 - 1, this.scoreAnchorY - this.scorePlateH / 2 - 1, plateW + 2, this.scorePlateH + 2, 10)
+      .roundRect(this.scoreAnchorX - plateW / 2 - 1, this.scoreAnchorY - this.scorePlateH / 2 - 1, plateW + 2, this.scorePlateH + 2, 7)
       .stroke({ width: 2.2, color: this.scoreGlowColor, alpha: 0.92 });
     this.scoreHalo.alpha = this.scoreGlowAlpha;
     this.scoreHalo.visible = this.scoreGlowAlpha > 0.01;
@@ -244,16 +244,22 @@ export class HudView {
   private redrawThemeChrome(): void {
     if (!this.layout) return;
     const { hudRect } = this.layout;
-    this.panelBg.clear().roundRect(hudRect.x, hudRect.y, hudRect.width, hudRect.height, 12)
-      .fill({ color: this.ui.hudPanelBg, alpha: this.isLight ? 0.46 : 0.48 }).stroke({ width: 1.5, color: this.ui.hudPanelBorder, alpha: this.isLight ? 0.72 : 0.58 });
+    this.panelBg.clear();
+    if (this.isLight) this.panelBg.roundRect(hudRect.x + 3, hudRect.y + 3, hudRect.width, hudRect.height, 8).fill({ color: 0x2c2620, alpha: 0.16 });
+    this.panelBg.roundRect(hudRect.x, hudRect.y, hudRect.width, hudRect.height, 8)
+      .fill({ color: this.ui.hudPanelBg, alpha: this.isLight ? 0.62 : 0.52 }).stroke({ width: 2, color: this.ui.hudPanelBorder, alpha: this.isLight ? 0.92 : 0.68 });
     const plateW = this.scorePlateW;
-    this.scorePlate.clear()
-      .roundRect(this.scoreAnchorX - plateW / 2, this.scoreAnchorY - this.scorePlateH / 2, plateW, this.scorePlateH, 9)
-      .fill({ color: this.ui.hudBannerBg, alpha: this.isLight ? 0.68 : 0.66 }).stroke({ width: 1.2, color: this.ui.accentPrimary, alpha: this.isLight ? 0.62 : 0.48 });
+    this.scorePlate.clear();
+    if (this.isLight) this.scorePlate.roundRect(this.scoreAnchorX - plateW / 2 + 2, this.scoreAnchorY - this.scorePlateH / 2 + 2, plateW, this.scorePlateH, 7).fill({ color: 0x2c2620, alpha: 0.14 });
+    this.scorePlate
+      .roundRect(this.scoreAnchorX - plateW / 2, this.scoreAnchorY - this.scorePlateH / 2, plateW, this.scorePlateH, 7)
+      .fill({ color: this.ui.hudBannerBg, alpha: this.isLight ? 0.78 : 0.7 }).stroke({ width: 2, color: this.ui.accentPrimary, alpha: this.isLight ? 0.85 : 0.58 });
     this.pauseBtn.root.position.set(this.pauseX, this.pauseY);
     this.pauseBtn.root.hitArea = new Rectangle(-8, -8, PAUSE_W + 16, PAUSE_H + 16);
-    this.pauseBtn.bg.clear().roundRect(0, 0, PAUSE_W, PAUSE_H, 8)
-      .fill({ color: this.ui.hudBannerBg, alpha: this.isLight ? 0.62 : 0.58 }).stroke({ width: 1.5, color: this.ui.accentGold, alpha: 0.82 });
+    this.pauseBtn.bg.clear()
+      .roundRect(0, 2.5, PAUSE_W, PAUSE_H, 6).fill({ color: this.isLight ? 0x2c2620 : 0x04060f, alpha: this.isLight ? 0.28 : 0.62 })
+      .roundRect(0, 0, PAUSE_W, PAUSE_H, 6)
+      .fill({ color: this.ui.hudBannerBg, alpha: this.isLight ? 0.86 : 0.72 }).stroke({ width: 2, color: this.ui.accentGold, alpha: 0.92 });
     this.pauseBtn.label.style.fill = this.ui.accentGold;
     this.pauseBtn.label.position.set(PAUSE_W / 2, PAUSE_H / 2);
     this.redrawScoreHalo();
@@ -266,8 +272,8 @@ export class HudView {
   private redrawBannerChrome(borderColor: number): void {
     if (this.lastBannerColor === borderColor) return;
     this.lastBannerColor = borderColor;
-    this.bannerBg.clear().roundRect(this.bannerX, this.bannerY, this.bannerW, this.bannerH, 6)
-      .fill({ color: this.ui.hudBannerBg, alpha: this.isLight ? 0.54 : 0.52 }).stroke({ width: 1.1, color: borderColor, alpha: 0.62 });
+    this.bannerBg.clear().roundRect(this.bannerX, this.bannerY, this.bannerW, this.bannerH, 5)
+      .fill({ color: this.ui.hudBannerBg, alpha: this.isLight ? 0.66 : 0.56 }).stroke({ width: 1.5, color: borderColor, alpha: this.isLight ? 0.82 : 0.68 });
   }
 
   private redrawProgressBar(ratio: number, color: number): void {

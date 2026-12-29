@@ -2,7 +2,7 @@ import { Container, Graphics, Sprite } from 'pixi.js';
 import { getPieceById } from '../core/pieces';
 import { TRAY_SIZE, type PieceInstance } from '../shared/types';
 import type { TileTextureAtlas } from '../themes/tileTextures';
-import { computePieceOffsetInSlot, type Point2D, type PortraitLayout } from './layout';
+import { computePieceOffsetInSlot, computePieceTrayCellSize, type Point2D, type PortraitLayout } from './layout';
 
 const MAX_PIECE_CELLS = 9; // Covers up to SQUARE_3 (3x3)
 const POP_IN_DURATION = 0.24;
@@ -235,7 +235,7 @@ export class TrayView {
 
     const def = getPieceById(piece.defId);
     const slotRect = this.layout.traySlotRects[slotIndex]!;
-    const cellSize = this.layout.trayCellSize;
+    const cellSize = computePieceTrayCellSize(slotRect, def.width, def.height, this.layout.trayCellSize, this.layout.cellSize);
     const origin = computePieceOffsetInSlot(slotRect, def.width, def.height, cellSize);
     const texture = this.atlas.colors[piece.colorId];
 
@@ -266,30 +266,32 @@ export class TrayView {
     const light = palette.mode === 'light';
 
     this.backdropGraphics.clear();
+    if (light) {
+      this.backdropGraphics
+        .roundRect(trayRect.x + 3, trayRect.y + 3, trayRect.width, trayRect.height, 8)
+        .fill({ color: 0x2c2620, alpha: 0.16 });
+    }
     this.backdropGraphics
-      .roundRect(trayRect.x, trayRect.y, trayRect.width, trayRect.height, 12)
-      .fill({ color: palette.trayBg, alpha: light ? 0.36 : 0.40 })
-      .stroke({ width: 1.5, color: palette.trayBorder, alpha: light ? 0.72 : 0.56 });
+      .roundRect(trayRect.x, trayRect.y, trayRect.width, trayRect.height, 8)
+      .fill({ color: palette.trayBg, alpha: light ? 0.56 : 0.44 })
+      .stroke({ width: 2, color: palette.trayBorder, alpha: light ? 0.92 : 0.68 });
 
     for (let i = 0; i < TRAY_SIZE; i += 1) {
       const rect = traySlotRects[i]!;
       this.backdropGraphics
-        .roundRect(rect.x, rect.y, rect.width, rect.height, 9)
-        .fill({ color: palette.slotBg, alpha: light ? 0.28 : 0.30 })
-        .stroke({ width: 1, color: palette.slotBorder, alpha: light ? 0.56 : 0.36 });
+        .roundRect(rect.x, rect.y, rect.width, rect.height, 6)
+        .fill({ color: palette.slotBg, alpha: light ? 0.36 : 0.32 })
+        .stroke({ width: 1.5, color: palette.slotBorder, alpha: light ? 0.72 : 0.44 });
 
-      // Crisp retro corner accents inside each tray slot
       const tick = 5;
-      const x0 = rect.x + 4;
-      const y0 = rect.y + 4;
-      const x1 = rect.x + rect.width - 4;
-      const y1 = rect.y + rect.height - 4;
+      const x0 = rect.x + 4; const y0 = rect.y + 4;
+      const x1 = rect.x + rect.width - 4; const y1 = rect.y + rect.height - 4;
       this.backdropGraphics
         .moveTo(x0, y0 + tick).lineTo(x0, y0).lineTo(x0 + tick, y0)
         .moveTo(x1 - tick, y0).lineTo(x1, y0).lineTo(x1, y0 + tick)
         .moveTo(x0, y1 - tick).lineTo(x0, y1).lineTo(x0 + tick, y1)
         .moveTo(x1 - tick, y1).lineTo(x1, y1).lineTo(x1, y1 - tick)
-        .stroke({ width: 1, color: palette.trayBorder, alpha: light ? 0.52 : 0.35 });
+        .stroke({ width: 1.2, color: palette.trayBorder, alpha: light ? 0.64 : 0.42 });
     }
   }
 }

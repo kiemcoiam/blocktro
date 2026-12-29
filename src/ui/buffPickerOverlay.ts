@@ -13,6 +13,7 @@ import {
   type Language,
 } from '../shared/i18n';
 import type { BuffId, BuffStack, MysteryCardId, PactId, RewardCardId, RewardOffer, StageBoostId } from '../shared/types';
+import { getRewardIconSvg } from './rewardIcons';
 import './buffPickerOverlay.css';
 
 export interface BuffPickerShowPayload {
@@ -152,6 +153,12 @@ export function createBuffPickerOverlay(
     const catPill = el('span', 'buff-card__cat', getRewardCategoryLabel(offer.category, lang));
     topRow.appendChild(catPill);
 
+    const makeIconBadge = (compact = false): HTMLDivElement => {
+      const box = el('div', compact ? 'buff-card__icon buff-card__icon--sm' : 'buff-card__icon');
+      box.innerHTML = getRewardIconSvg(offer.cardId);
+      return box;
+    };
+
     if (offer.category === 'RELIC') {
       const buffId = offer.cardId as BuffId;
       const text = getBuffText(buffId, lang);
@@ -159,23 +166,26 @@ export function createBuffPickerOverlay(
       topRow.appendChild(el('span', 'buff-card__level', formatBuffLevelBadge(lvl, lang)));
       const footRow = el('div', 'buff-card__foot');
       footRow.append(el('span', 'buff-card__stack', text.stackHint), el('span', 'buff-card__hotkey', `[${index + 1}]`));
-      card.append(topRow, el('div', 'buff-card__name', text.name), el('p', 'buff-card__desc', text.description), footRow);
+      card.append(topRow, makeIconBadge(), el('div', 'buff-card__name', text.name), el('p', 'buff-card__desc', text.description), footRow);
     } else if (offer.category === 'STAGE_BOOST') {
       const text = getStageBoostText(offer.cardId as StageBoostId, lang);
       topRow.appendChild(el('span', 'buff-card__tag', text.shortTag));
       const footRow = el('div', 'buff-card__foot');
       footRow.append(el('span', 'buff-card__stack', text.footHint), el('span', 'buff-card__hotkey', `[${index + 1}]`));
-      card.append(topRow, el('div', 'buff-card__name', text.name), el('p', 'buff-card__desc', text.description), footRow);
+      card.append(topRow, makeIconBadge(), el('div', 'buff-card__name', text.name), el('p', 'buff-card__desc', text.description), footRow);
     } else if (offer.category === 'MYSTERY') {
       const text = getMysteryText(offer.cardId as MysteryCardId, lang);
       topRow.appendChild(el('span', 'buff-card__tag', text.shortTag));
-      const emblem = el('div', 'buff-card__mystery-emblem', text.shortTag);
+      const emblem = makeIconBadge();
+      emblem.classList.add('buff-card__icon--mystery');
       const footRow = el('div', 'buff-card__foot');
       footRow.append(el('span', 'buff-card__stack', text.footHint), el('span', 'buff-card__hotkey', `[${index + 1}]`));
       card.append(topRow, emblem, el('div', 'buff-card__name', text.name), el('p', 'buff-card__desc', text.description), footRow);
     } else {
       const text = getPactText(offer.cardId as PactId, lang);
       topRow.appendChild(el('span', 'buff-card__tag', text.shortTag));
+      const pactHead = el('div', 'buff-card__pact-head');
+      pactHead.append(makeIconBadge(true), el('div', 'buff-card__name', text.name));
       const pactBody = el('div', 'buff-card__pact-body');
       const proRow = el('div', 'buff-card__pro');
       proRow.append(el('span', 'buff-card__pact-prefix', ui.introProPrefix), el('span', '', text.proText));
@@ -184,7 +194,7 @@ export function createBuffPickerOverlay(
       pactBody.append(proRow, conRow);
       const footRow = el('div', 'buff-card__foot');
       footRow.append(el('span', 'buff-card__stack', lang === 'vi' ? 'Rủi ro cao' : 'High stakes'), el('span', 'buff-card__hotkey', `[${index + 1}]`));
-      card.append(topRow, el('div', 'buff-card__name', text.name), pactBody, footRow);
+      card.append(topRow, pactHead, pactBody, footRow);
     }
 
     card.addEventListener('click', () => commitPick(offer.cardId), { signal });

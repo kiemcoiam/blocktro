@@ -1,7 +1,7 @@
 import { DEFAULT_SETTINGS, type AppSettings } from '../platform/storage';
 import {
-  DEFAULT_LANGUAGE, formatPauseMeta, formatSeedMeta, getBuffText,
-  getNextLanguage, getUiStrings, type Language,
+  DEFAULT_LANGUAGE, formatDailyStageLabel, getBuffText, getDifficultyLabel,
+  getGameModeLabel, getNextLanguage, getUiStrings, type Language,
 } from '../shared/i18n';
 import { getLeaderboardStrings } from '../shared/leaderboardI18n';
 import type { BuffStack, DifficultyMode, GameMode, ThemePreference } from '../shared/types';
@@ -54,35 +54,54 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, t
 }
 
 function makeBtn(className: string, text: string, onClick: () => void, signal: AbortSignal): HTMLButtonElement {
-  const btn = el('button', className, text);
-  btn.type = 'button';
-  btn.addEventListener('click', onClick, { signal });
-  return btn;
+  const btn = el('button', className, text); btn.type = 'button'; btn.addEventListener('click', onClick, { signal }); return btn;
 }
 
 function createToggle(onClick: () => void, signal: AbortSignal): ToggleRowHandle {
-  const button = makeBtn('crt-toggle-row', '', onClick, signal);
-  button.setAttribute('role', 'switch');
-  const labelSpan = el('span');
-  const pill = el('span', 'crt-toggle-pill crt-toggle-pill--on', 'ON');
+  const button = makeBtn('crt-toggle-row', '', onClick, signal); button.setAttribute('role', 'switch');
+  const labelSpan = el('span'); const pill = el('span', 'crt-toggle-pill crt-toggle-pill--on', 'ON');
   button.append(labelSpan, pill);
   return {
     button,
     setLabel: (text: string) => { labelSpan.textContent = text; },
     setChecked(checked: boolean, onText: string, offText: string): void {
-      button.setAttribute('aria-checked', String(checked));
-      pill.textContent = checked ? onText : offText;
+      button.setAttribute('aria-checked', String(checked)); pill.textContent = checked ? onText : offText;
       pill.className = checked ? 'crt-toggle-pill crt-toggle-pill--on' : 'crt-toggle-pill--off crt-toggle-pill';
     },
   };
 }
 
-function createStatBox(gold = false): { readonly box: HTMLDivElement; readonly labelEl: HTMLDivElement; readonly value: HTMLDivElement } {
+function createStatBox(gold = false) {
   const box = el('div', 'crt-stat-box');
+  const ribbon = el('span', gold ? 'crt-stat-ribbon crt-stat-ribbon--gold' : 'crt-stat-ribbon crt-stat-ribbon--cyan');
+  ribbon.hidden = true;
   const labelEl = el('div', 'crt-stat-label');
   const value = el('div', gold ? 'crt-stat-value crt-stat-value--gold' : 'crt-stat-value', '0');
-  box.append(labelEl, value);
-  return { box, labelEl, value };
+  box.append(ribbon, labelEl, value);
+  return { box, labelEl, value, ribbon };
+}
+
+function formatCleanPauseMeta(payload: PauseOverlayPayload, lang: Language): string {
+  const mode = payload.gameMode ?? 'ROGUELITE';
+  const totalTxt = lang === 'vi' ? `TỔNG ${formatScore(payload.runScore)}` : `TOTAL ${formatScore(payload.runScore)}`;
+  if (mode === 'CLASSIC') return `${getGameModeLabel('CLASSIC', lang)}  •  ${totalTxt}`;
+  if (mode === 'DAILY') return `${formatDailyStageLabel(payload.stageNumber, lang)}  •  ${totalTxt}`;
+  const diffLabel = getDifficultyLabel(payload.difficulty ?? 'NORMAL', lang);
+  const stageTxt = lang === 'vi' ? `MÀN ${payload.stageNumber}` : `STAGE ${payload.stageNumber}`;
+  return `${stageTxt}  •  ${totalTxt}  •  ${diffLabel}`;
+}
+
+function formatCleanModeMeta(model: RunOverModel, lang: Language): string {
+  const ui = getUiStrings(lang);
+  if (model.gameMode === 'CLASSIC') return lang === 'vi' ? 'CỔ ĐIỂN VÔ TẬN' : 'CLASSIC ENDLESS';
+  if (model.gameMode === 'DAILY') {
+    const base = getGameModeLabel('DAILY', lang);
+    return !model.isDailyOfficialRun && model.dailyOfficialScore !== null
+      ? `${base}  •  ${ui.dailyOfficialLabel}: ${formatScore(model.dailyOfficialScore)}`
+      : base;
+  }
+  const diffLabel = getDifficultyLabel(model.difficulty, lang);
+  return lang === 'vi' ? `CHẾ ĐỘ ${diffLabel}` : `${diffLabel} MODE`;
 }
 
 /** Lightweight bilingual EN/VI Retro CRT overlays kept `hidden` during active play for 60fps Zero-GC. */
@@ -149,32 +168,18 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
   const runOverView = el('div', 'crt-view'); runOverView.hidden = true;
   const runOverHeading = el('h2', 'crt-heading crt-heading--danger');
   const failBadge = el('span', 'crt-badge crt-badge--reason');
-  const newBestBadge = el('span', 'crt-badge crt-badge--best'); newBestBadge.hidden = true;
-  const newBestStageBadge = el('span', 'crt-badge crt-badge--stage'); newBestStageBadge.hidden = true;
   const dailyOfficialBadge = el('span', 'crt-badge crt-badge--stage'); dailyOfficialBadge.hidden = true;
-  const submitStatusBadge = el('span', 'crt-badge crt-badge--sync'); submitStatusBadge.hidden = true;
   const finalScoreStat = createStatBox(true);
   const midStat = createStatBox();
   const bestScoreStat = createStatBox(true);
   const overGrid = el('div', 'crt-stat-grid'); overGrid.append(finalScoreStat.box, midStat.box, bestScoreStat.box);
-  const overSeedMeta = el('p', 'crt-meta');
+  const overModeMeta = el('p', 'crt-meta');
   const newRunBtn = makeBtn('crt-btn crt-btn--primary', '', callbacks.onNewRun, signal);
   const overLeaderboardBtn = makeBtn('crt-btn crt-btn--secondary', '', () => callbacks.onOpenLeaderboard?.(), signal);
-  const shareSeedBtn = makeBtn('crt-btn crt-btn--secondary', '', () => {
-    const res = callbacks.onShareSeed?.();
-    if (res && typeof (res as Promise<string>).then === 'function') {
-      void (res as Promise<string>).then((toast) => {
-        if (toast) {
-          shareSeedBtn.textContent = toast;
-          setTimeout(() => { shareSeedBtn.textContent = getLeaderboardStrings(currentLang).btnShareSeed; }, 1800);
-        }
-      });
-    }
-  }, signal);
-  const overSocialRow = el('div', 'crt-actions-row'); overSocialRow.append(overLeaderboardBtn, shareSeedBtn);
   const overTitleBtn = makeBtn('crt-btn crt-btn--ghost', '', callbacks.onReturnTitle, signal);
-  const overActions = el('div', 'crt-actions'); overActions.append(newRunBtn, overSocialRow, overTitleBtn);
-  runOverView.append(runOverHeading, failBadge, newBestBadge, newBestStageBadge, dailyOfficialBadge, submitStatusBadge, overGrid, overSeedMeta, overActions);
+  const overActions = el('div', 'crt-actions'); overActions.append(newRunBtn, overLeaderboardBtn, overTitleBtn);
+  const submitStatusNote = el('p', 'crt-sync-note'); submitStatusNote.hidden = true;
+  runOverView.append(runOverHeading, failBadge, dailyOfficialBadge, overGrid, overModeMeta, overActions, submitStatusNote);
   panel.append(titleView.root, pauseView, runOverView);
   mountParent.appendChild(modalBackdrop);
 
@@ -208,11 +213,7 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
   const syncRunOverMeta = (model: RunOverModel, lang: Language): void => {
     const ui = getUiStrings(lang);
     midStat.labelEl.textContent = model.gameMode === 'CLASSIC' ? ui.statLines : ui.statStage;
-    let meta = formatSeedMeta(model.seed, lang, model.difficulty, model.gameMode);
-    if (model.gameMode === 'DAILY' && !model.isDailyOfficialRun && model.dailyOfficialScore !== null) {
-      meta = `${meta}  •  ${ui.dailyOfficialLabel}: ${formatScore(model.dailyOfficialScore)}`;
-    }
-    overSeedMeta.textContent = meta;
+    overModeMeta.textContent = formatCleanModeMeta(model, lang);
   };
   const applyLanguage = (lang: Language): void => {
     currentLang = lang;
@@ -224,18 +225,18 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
     restartBtn.textContent = ui.btnRestartRun; pauseTitleBtn.textContent = ui.btnTitleScreen;
     if (lastPausePayload) {
       pauseHeading.textContent = lastPausePayload.fromTitle ? ui.settingsHeading : ui.pauseHeading;
-      pauseMeta.textContent = formatPauseMeta(lastPausePayload.stageNumber, lastPausePayload.runScore, lastPausePayload.seed, lang, lastPausePayload.difficulty, lastPausePayload.gameMode);
+      pauseMeta.textContent = formatCleanPauseMeta(lastPausePayload, lang);
       resumeBtn.textContent = lastPausePayload.fromTitle ? ui.btnBack : ui.btnResume;
       renderPauseRelics(lastPausePayload.ownedStacks, lastPausePayload.fromTitle, lang);
     } else {
       pauseHeading.textContent = ui.pauseHeading; resumeBtn.textContent = ui.btnResume;
     }
-    runOverHeading.textContent = ui.runOverHeading; newBestBadge.textContent = ui.badgeNewBest;
-    newBestStageBadge.textContent = ui.badgeNewBestStage; dailyOfficialBadge.textContent = ui.badgeDailyOfficial;
+    const newRibbonText = lang === 'vi' ? 'MỚI!' : 'NEW!';
+    runOverHeading.textContent = ui.runOverHeading; dailyOfficialBadge.textContent = ui.badgeDailyOfficial;
+    finalScoreStat.ribbon.textContent = newRibbonText; midStat.ribbon.textContent = newRibbonText;
     finalScoreStat.labelEl.textContent = ui.statFinal; midStat.labelEl.textContent = ui.statStage;
     bestScoreStat.labelEl.textContent = ui.statBest; newRunBtn.textContent = ui.btnNewRun;
-    const lbUi = getLeaderboardStrings(lang);
-    overLeaderboardBtn.textContent = lbUi.btnOpenLeaderboard; shareSeedBtn.textContent = lbUi.btnShareSeed;
+    overLeaderboardBtn.textContent = getLeaderboardStrings(lang).btnOpenLeaderboard;
     overTitleBtn.textContent = ui.btnTitleScreen;
     if (lastRunOverModel) syncRunOverMeta(lastRunOverModel, lang);
     syncSettingsPills();
@@ -270,10 +271,10 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
       stageIntro.dismiss(); hideAllViews(); lastRunOverModel = model;
       panel.classList.add('crt-panel--danger');
       failBadge.textContent = model.failReasonLabel;
-      newBestBadge.hidden = !model.isNewBest;
-      newBestStageBadge.hidden = !model.isNewBestStage;
+      finalScoreStat.ribbon.hidden = !model.isNewBest;
+      midStat.ribbon.hidden = !model.isNewBestStage;
       dailyOfficialBadge.hidden = !(model.gameMode === 'DAILY' && model.isDailyOfficialRun);
-      submitStatusBadge.hidden = true;
+      submitStatusNote.hidden = true;
       finalScoreStat.value.textContent = formatScore(model.finalScore);
       midStat.value.textContent = model.gameMode === 'CLASSIC' ? String(model.linesCleared) : `${model.stageReached} / ${model.bestStage}`;
       bestScoreStat.value.textContent = formatScore(model.bestScore);
@@ -281,10 +282,10 @@ export function createGameOverlays(callbacks: GameOverlaysCallbacks, mountParent
       runOverView.hidden = false; modalBackdrop.hidden = false;
     },
     setRunOverSubmitStatus(text: string | null, ok = true): void {
-      if (!text) { submitStatusBadge.hidden = true; return; }
-      submitStatusBadge.textContent = text;
-      submitStatusBadge.className = ok ? 'crt-badge crt-badge--sync-ok' : 'crt-badge crt-badge--sync';
-      submitStatusBadge.hidden = false;
+      if (!text) { submitStatusNote.hidden = true; return; }
+      submitStatusNote.textContent = text;
+      submitStatusNote.className = ok ? 'crt-sync-note crt-sync-note--ok' : 'crt-sync-note crt-sync-note--offline';
+      submitStatusNote.hidden = false;
     },
     hideModal(): void { modalBackdrop.hidden = true; hideAllViews(); },
     destroy(): void { stageIntro.destroy(); abort.abort(); modalBackdrop.remove(); },

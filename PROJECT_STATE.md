@@ -2,16 +2,16 @@
 
 > File này là "bộ nhớ dài hạn" giúp mọi phiên chat mới nắm toàn cảnh trong 15 giây mà không cần đọc lại lịch sử chat cũ.
 
-- **Cập nhật lần cuối**: 2026-12-27
-- **Giai đoạn hiện tại**: `M4.8 — Bảng Xếp Hạng Online (Thế Giới, Quốc Gia, Bạn Bè) qua VPS Riêng + Replay Anti-Cheat` (Đã merge PR #23 `feat/m4-7-classic-daily-modes` vào `main`; hoàn thành nhánh `feat/m4-8-online-leaderboard` sẵn sàng merge)
-- **Nhánh Git hiện tại**: `feat/m4-8-online-leaderboard`
+- **Cập nhật lần cuối**: 2026-12-29
+- **Giai đoạn hiện tại**: `iPhone Retro UI & Full-Screen Polish` (Đã merge PR #24 `feat/m4-8-online-leaderboard` vào `main`; hoàn thành nhánh `feat/ui-retro-fullscreen-polish` sẵn sàng merge)
+- **Nhánh Git hiện tại**: `feat/ui-retro-fullscreen-polish`
 - **Quy ước nhánh đã chốt với User**: Khi bắt đầu Milestone mới mà PR trước đang `OPEN`, **luôn tự động merge PR cũ vào `main` trước rồi tách nhánh mới sạch từ `main`** (không cần hỏi lại).
 - **Định hướng Sản phẩm & Kiếm tiền đã chốt với User (2026-12-27)**:
   - **Mô hình kiếm tiền (0% Quảng Cáo)**: **Free-to-Try → Mua 1 lần mở khóa Trọn đời ($2.99–$3.99)** (không gắn AdMob/ATT tracking; tải miễn phí chơi chế độ Thường đầu game/2 Theme đầu → 1 gói IAP Non-Consumable mở vĩnh viễn Chế độ Khó, Endless vô tận, 5+ Theme CRT, Daily Challenge & Bảng Xếp Hạng; bắt buộc có nút `Restore Purchases`).
   - **Chế độ chơi mới**: Bổ sung **Classic Endless Mode** (xếp hình 8×8 cổ điển vô tận) + **Daily Challenge** (chung 1 `seed` theo ngày).
   - **Bảng Xếp Hạng Online**: Kết hợp **Apple Game Center** (Bạn bè + Global) và **VPS riêng của user (`d:\app\vps`, 2 VPS sẵn có)** để làm **Top Thế Giới + Top Quốc Gia (🇻🇳...) + Daily Challenge** kèm xác thực điểm chống hack bằng `src/core/` Replay.
 - **GitHub Repo**: `https://github.com/kiemcoiam/blocktro` (**Public** — không giới hạn phút GitHub Actions cho build `macos-latest` iOS; **TUYỆT ĐỐI KHÔNG** commit secret/key/`.p12`/`.p8`/`.mobileprovision`/`.env`, chỉ lưu trong GitHub Encrypted Secrets)
-- **Trạng thái Build / Test**: `npm run typecheck` (0 lỗi), `npm run test` (203/203 pass — 28 files), `npm run build` & `npm run build:server` (pass — 0 lỗi, strip 100% mã debug khỏi bản Production)
+- **Trạng thái Build / Test**: `npm run typecheck` (0 lỗi), `npm run test` (205/205 pass — 28 files), `npm run build` & `npm run build:server` (pass — 0 lỗi, strip 100% mã debug khỏi bản Production)
 
 ---
 
@@ -64,21 +64,26 @@
   - **Daily Challenge (Thử Thách Hằng Ngày chung 1 Seed `YYYYMMDD`)** (`src/core/gameModes.ts`, `src/platform/storageSchema.ts`, `src/platform/storage.ts`, `src/ui/modeSessionHelper.ts`, `src/ui/titleModeView.ts`): tự sinh `seed = YYYYMMDD` đồng nhất luật chuẩn `NORMAL` cho mọi người chơi, khóa bất biến điểm/màn **lượt chính thức đầu tiên** khi hoàn tất lượt (`RUN_OVER`) và vẫn cho luyện lại để nâng `TODAY BEST` (lưu tối đa 30 ngày gần nhất).
   - **Bộ chọn Chủ đề CRT (Theme Selector)** (`src/themes/themeRegistry.ts`, `src/ui/themeSelectorView.ts`, `src/ui/overlays.ts`, `src/render/app.ts`): chọn tức thì `AUTO / TỰ XOAY` (xoay vòng mỗi màn) hoặc cố định 1 trong 5 chủ đề CRT kèm chấm màu live đồng bộ cả Dark & Light Mode + âm thanh BGM/SFX.
   - Song ngữ `EN / VI` hoàn chỉnh (`src/shared/i18nCatalog.ts`, `src/shared/i18n.ts`) + `tests/gameModes.test.ts` (6 tests mới).
-- [x] `M4.8` *(nhánh `feat/m4-8-online-leaderboard`)*:
+- [x] `M4.8` *(đã merge PR #24 vào `main`)*:
   - **Replay Anti-Cheat 100% Pure Core** (`src/core/runReplay.ts`, `src/shared/leaderboardTypes.ts`): ghi gọn hành động thực (`P/R/B/K/S/T` gom tick timer Zero-GC) và tái chạy toàn bộ ván qua `RunController` để xác thực điểm thật cho cả 4 bảng (`DAILY / CLASSIC / NORMAL / HARD`), từ chối điểm giả, nước đi gian lận & lượt dùng Debug cheat.
   - **VPS Backend API & Docker Traefik** (`server/src/store.ts`, `server/src/httpHandler.ts`, `server/src/index.mjs`, `server/Dockerfile`, `server/docker-compose.yml`, `server/.env.example`, `server/README.md`): API Node 22 siêu nhẹ (`GET /health`, `POST /api/v1/scores`, `GET /api/v1/leaderboard`, `POST /api/v1/profile`) rate-limit, lưu snapshot atomic, khóa lượt chính thức đầu tiên `DAILY`, sẵn sàng deploy vào `/opt/apps/blocktro-api/` qua `proxy-net` + Cloudflare Tunnel (0 secret trong repo).
   - **Client, Offline Fallback & Share Seed** (`src/platform/leaderboardClient.ts`, `src/platform/challengeShare.ts`, `src/platform/storageSchema.ts`, `src/platform/storage.ts`, `src/ui/leaderboardSessionHelper.ts`): lưu hồ sơ (`playerId`, `nickname`, `countryCode`, `friendIds`) & hàng đợi gửi điểm offline tự đồng bộ lại khi có mạng, chia sẻ mã Seed thách đấu (`?seed=...&board=...`) + sẵn sàng interface `GameCenterBridge` cho `M5.1`.
   - **Màn hình Bảng Xếp Hạng 3 Tab** (`src/ui/leaderboardView.ts`, `src/ui/leaderboardView.css`, `src/shared/leaderboardI18n.ts`, `src/ui/titleModeView.ts`, `src/ui/overlays.ts`, `src/render/app.ts`): 3 tab `THẾ GIỚI / QUỐC GIA / BẠN BÈ`, lọc `DAILY / CLASSIC / NORMAL / HARD`, đổi nickname/quốc kỳ, kết bạn bằng mã ID, nút chơi Seed & song ngữ `EN / VI` (Dark + Light Mode) + `tests/leaderboard.test.ts` (5 tests mới).
+- [x] `iPhone Retro UI & Full-Screen Polish` *(nhánh `feat/ui-retro-fullscreen-polish`)*:
+  - **100% Full-Bleed iPhone & Xóa vệt kem đáy iOS** (`src/styles/main.css`, `src/render/backgroundView.ts`, `src/render/layout.ts`, `src/render/trayView.ts`): `#app` dùng `position: fixed; inset: 0; width: 100%; height: 100%;`, bỏ `stageMask` & `cabinetFrame` để nền CRT phủ kín 4 mép viewport kèm dot-matrix siêu mịn tĩnh ở Light Mode (Zero-GC); bổ sung `computePieceTrayCellSize(...)` phóng to linh hoạt mảnh nhỏ 1–3 ô trong khay.
+  - **Tương phản Light Mode & Dọn nhiễu Khay Gạch** (`src/render/skillBarView.ts`, `src/ui/hudView.ts`, `src/render/app.ts`): luôn chạy `resolveAccentForMode(...)` trong `syncHint(...)` xóa lỗi chữ mờ ở Light Mode, lọc bỏ hint `tone === 'muted'` (`+40 ĐIỂM` thừa) ở đầu khay gạch, đồng bộ viền mực `2px`, bo `6–8px` & nút bấm arcade 3D.
+  - **Xóa sạch UI Seed khỏi mọi màn hình người chơi** (`src/ui/titleModeView.ts`, `src/ui/overlays.ts`, `src/ui/leaderboardView.ts`): xóa ô Seed ở Title, bỏ dòng `SEED` ở Pause/Daily/Game Over, xóa nút `CHIA SẺ SEED` & `[CHƠI]` seed (vẫn giữ nguyên `seed` chạy ngầm trong `src/core/`, Daily Challenge, Replay Anti-Cheat & Debug Overlay); nâng cấp Logo `BLOCKTRO` 3D Arcade, gắn tem `MỚI!` trực tiếp lên thẻ điểm/màn, thu gọn hồ sơ Bảng Xếp Hạng thành 1 dòng mở/gập được và mở rộng chiều cao danh sách (`86dvh`).
+  - **Chất Retro Cũ & 18 Icon SVG Thẻ Thưởng 2×2** (`src/ui/rewardIcons.ts`, `src/ui/buffPickerOverlay.ts`, `src/ui/buffPickerOverlay.css`, `src/ui/overlays.css`, `src/ui/leaderboardView.css`): tạo 18 icon SVG Retro `24×24` phủ đủ 18 `RewardCardId`, đồng bộ viền mực `2px`, hard offset shadow, nút bấm 3D & họa tiết giấy in dot-matrix ở Light Mode + bổ sung tests trong `tests/layout.test.ts` & `tests/lightTheme.test.ts`.
 
 ## Đang Làm / Chờ Duyệt
-- [ ] PR `feat/m4-8-online-leaderboard` đã sẵn sàng merge vào `main` ở đầu phiên tiếp theo.
+- [ ] PR `feat/ui-retro-fullscreen-polish` đã sẵn sàng merge vào `main` ở đầu phiên tiếp theo.
 
 ## Lỗi Đã Biết / Nợ Kỹ Thuật
 - Chưa có.
 
 ## Bước Tiếp Theo (Phiên Chat Kế Tiếp)
 - **Mục tiêu**: `M5.1 — Tích Hợp Capacitor iOS, Taptic Haptics, Game Center, App Icon & Splash Screen` (`docs/ROADMAP.md` Mục `M5.1`)
-- **Nhánh dự kiến**: `feat/m5-1-capacitor-ios` (tự động merge PR `feat/m4-8-online-leaderboard` vào `main` trước nếu đang mở, rồi tách từ `main`)
+- **Nhánh dự kiến**: `feat/m5-1-capacitor-ios` (tự động merge PR `feat/ui-retro-fullscreen-polish` vào `main` trước nếu đang mở, rồi tách từ `main`)
 - **Lộ trình tiếp nối đã chốt**:
   1. `M5.1`: Capacitor iOS Native + Game Center + App Icon / Splash Screen
   2. `M5.2`: Free-to-Try + 1 lần Mua Mở Khóa Trọn Đời ($2.99–$3.99, 0% Quảng cáo, có `Restore Purchases`)

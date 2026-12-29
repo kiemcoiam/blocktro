@@ -2,7 +2,6 @@ import { getDailyChallengeInfo, type DailyChallengeInfo } from '../core/gameMode
 import type { ClassicRecord, DailyRecord } from '../platform/storage';
 import {
   DEFAULT_LANGUAGE,
-  formatDailySeedLine,
   getDifficultyHint,
   getDifficultyLabel,
   getGameModeHint,
@@ -106,16 +105,18 @@ export function createTitleModeView(callbacks: TitleModeViewCallbacks, signal: A
   const dailyStatusEl = el('span', 'crt-daily-pill');
   dailyCard.append(dailySeedEl, dailyStatusEl);
 
-  const seedRow = el('label', 'crt-seed-row');
-  const seedLabelEl = el('span', 'crt-seed-label');
-  const seedInput = el('input', 'crt-seed-input');
-  seedInput.type = 'text'; seedInput.maxLength = 24; seedInput.autocomplete = 'off'; seedInput.spellcheck = false;
-  seedInput.addEventListener('keydown', (e: KeyboardEvent) => {
-    if (e.code === 'Enter') { e.preventDefault(); e.stopPropagation(); callbacks.onPlay(seedInput.value); }
-  }, { signal });
-  seedRow.append(seedLabelEl, seedInput);
+  const logoWrap = el('div', 'crt-logo-wrap');
+  const logoBricks = el('div', 'crt-logo-bricks');
+  logoBricks.setAttribute('aria-hidden', 'true');
+  logoBricks.append(
+    el('span', 'crt-logo-brick crt-logo-brick--a'),
+    el('span', 'crt-logo-brick crt-logo-brick--b'),
+    el('span', 'crt-logo-brick crt-logo-brick--c'),
+    el('span', 'crt-logo-brick crt-logo-brick--a'),
+  );
+  logoWrap.append(logoBricks, el('h1', 'crt-logo', 'BLOCKTRO'));
 
-  const playBtn = makeBtn('crt-btn crt-btn--primary', '', () => callbacks.onPlay(seedInput.value), signal);
+  const playBtn = makeBtn('crt-btn crt-btn--primary', '', () => callbacks.onPlay(''), signal);
   const leaderboardBtn = makeBtn('crt-btn crt-btn--secondary', '', () => callbacks.onOpenLeaderboard?.(), signal);
   const settingsBtn = makeBtn('crt-btn crt-btn--ghost', '', callbacks.onOpenSettings, signal);
   const secondaryRow = el('div', 'crt-actions-row');
@@ -123,7 +124,7 @@ export function createTitleModeView(callbacks: TitleModeViewCallbacks, signal: A
   const actions = el('div', 'crt-actions');
   actions.append(playBtn, secondaryRow);
 
-  root.append(el('h1', 'crt-logo', 'BLOCKTRO'), tagline, modeRow, statGrid, diffBox, modeHintEl, dailyCard, seedRow, actions);
+  root.append(logoWrap, tagline, modeRow, statGrid, diffBox, modeHintEl, dailyCard, actions);
 
   function selectMode(next: GameMode): void {
     gameMode = next;
@@ -134,8 +135,6 @@ export function createTitleModeView(callbacks: TitleModeViewCallbacks, signal: A
   function syncView(): void {
     const ui = getUiStrings(lang);
     tagline.textContent = ui.titleTagline;
-    seedLabelEl.textContent = ui.seedLabel;
-    seedInput.placeholder = ui.seedPlaceholder;
     playBtn.textContent = ui.btnPlay;
     leaderboardBtn.textContent = getLeaderboardStrings(lang).btnOpenLeaderboard;
     settingsBtn.textContent = ui.btnSettings;
@@ -155,7 +154,6 @@ export function createTitleModeView(callbacks: TitleModeViewCallbacks, signal: A
     diffBox.hidden = gameMode !== 'ROGUELITE';
     modeHintEl.hidden = gameMode !== 'CLASSIC';
     dailyCard.hidden = gameMode !== 'DAILY';
-    seedRow.hidden = gameMode === 'DAILY';
 
     if (gameMode === 'CLASSIC') {
       const rec = lastPayload.classicRecord ?? { bestScore: 0, bestLines: 0, bestCombo: 0 };
@@ -172,7 +170,7 @@ export function createTitleModeView(callbacks: TitleModeViewCallbacks, signal: A
       statA.valueEl.textContent = hasOfficial ? formatNum(rec.officialScore!) : '--';
       statB.labelEl.textContent = ui.dailyTodayBestLabel;
       statB.valueEl.textContent = rec && rec.bestScore > 0 ? formatNum(rec.bestScore) : '-';
-      dailySeedEl.textContent = formatDailySeedLine(info.displayDate, info.seed, lang);
+      dailySeedEl.textContent = lang === 'vi' ? `HẰNG NGÀY  •  ${info.displayDate}` : `DAILY  •  ${info.displayDate}`;
       dailyStatusEl.textContent = hasOfficial ? ui.dailyPracticeBadge : ui.dailyOfficialReady;
       dailyStatusEl.className = hasOfficial ? 'crt-daily-pill crt-daily-pill--done' : 'crt-daily-pill crt-daily-pill--ready';
     } else {
@@ -190,7 +188,6 @@ export function createTitleModeView(callbacks: TitleModeViewCallbacks, signal: A
       lastPayload = payload;
       if (payload.gameMode) gameMode = payload.gameMode;
       if (payload.difficulty) difficulty = payload.difficulty;
-      if (payload.seedValue !== undefined) seedInput.value = payload.seedValue;
       syncView();
     },
     setLanguage(nextLang: Language): void {

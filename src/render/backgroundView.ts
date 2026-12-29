@@ -15,13 +15,11 @@ const SHOOTING_STAR_COUNT = 3;
 export class BackgroundView {
   readonly container = new Container({ label: 'BackgroundView', eventMode: 'none' });
 
-  private readonly clippedLayer = new Container({ label: 'BackgroundClippedLayer' });
-  private readonly stageMask = new Graphics();
   private readonly backdropGraphics = new Graphics();
+  private readonly dotMatrix = new Graphics();
   private readonly breathGlow = new Graphics();
   private readonly ambientLayer = new Container({ label: 'BackgroundAmbientLayer' });
   private readonly transitionVeil = new Graphics();
-  private readonly cabinetFrame = new Graphics();
 
   private readonly textures: AmbientTextureSet;
   private readonly sprites = new Array<Sprite>(PARTICLE_COUNT);
@@ -55,15 +53,15 @@ export class BackgroundView {
     }
 
     this.transitionVeil.visible = false;
-    this.clippedLayer.mask = this.stageMask;
-    this.clippedLayer.addChild(this.backdropGraphics, this.breathGlow, this.ambientLayer, this.transitionVeil);
-    this.container.addChild(this.stageMask, this.clippedLayer, this.cabinetFrame);
+    this.dotMatrix.visible = false;
+    this.container.addChild(this.backdropGraphics, this.dotMatrix, this.breathGlow, this.ambientLayer, this.transitionVeil);
   }
 
   applyLayout(layout: PortraitLayout): void {
-    this.stageRect = layout.stageRect;
-    this.redrawStageGeometry(layout.stageRect);
-    this.reseedParticles(layout.stageRect);
+    const fullRect: Rect = { x: 0, y: 0, width: layout.viewport.width, height: layout.viewport.height };
+    this.stageRect = fullRect;
+    this.redrawStageGeometry(fullRect);
+    this.reseedParticles(fullRect);
   }
 
   setTheme(theme: ThemeDefinition, animateTransition = true): void {
@@ -143,8 +141,21 @@ export class BackgroundView {
   private redrawStageGeometry(rect: Rect): void {
     const { ui, background: bg } = this.theme;
     const light = this.theme.mode === 'light';
-    this.stageMask.clear().roundRect(rect.x + 1, rect.y + 1, rect.width - 2, rect.height - 2, 16).fill({ color: 0xffffff });
     drawThemeBackdrop(this.backdropGraphics, rect, this.theme);
+
+    this.dotMatrix.clear();
+    if (light) {
+      const step = 14;
+      for (let y = rect.y + 7; y < rect.y + rect.height; y += step) {
+        for (let x = rect.x + 7; x < rect.x + rect.width; x += step) {
+          this.dotMatrix.rect(x, y, 1.5, 1.5);
+        }
+      }
+      this.dotMatrix.fill({ color: 0x2c2620, alpha: 0.055 });
+      this.dotMatrix.visible = true;
+    } else {
+      this.dotMatrix.visible = false;
+    }
 
     this.breathGlow.clear()
       .ellipse(rect.x + rect.width * 0.5, rect.y + rect.height * 0.28, rect.width * 0.48, rect.height * 0.16)
@@ -155,10 +166,6 @@ export class BackgroundView {
     this.transitionVeil.clear()
       .rect(rect.x, rect.y, rect.width, rect.height)
       .fill({ color: light ? ui.hudPanelBg : bg.primaryGlow, alpha: 1 });
-
-    this.cabinetFrame.clear()
-      .roundRect(rect.x + 1, rect.y + 1, rect.width - 2, rect.height - 2, 16)
-      .stroke({ width: 1.5, color: ui.cabinetBorder, alpha: light ? 0.5 : 0.34 });
   }
 
   private reseedParticles(rect: Rect): void {
