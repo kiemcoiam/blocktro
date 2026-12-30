@@ -65,6 +65,7 @@ describe('M5.3 iOS CI & TestFlight Release Readiness', () => {
     expect(workflow).toContain('secrets.ASC_API_KEY_ID');
     expect(workflow).toContain('secrets.ASC_API_ISSUER_ID');
     expect(workflow).toContain('secrets.ASC_API_KEY_P8_BASE64');
+    expect(workflow).toContain('vars.VITE_LEADERBOARD_API_URL');
     expect(workflow).toContain('plistlib.dump');
     expect(workflow).toContain('security delete-keychain');
     expect(workflow).toContain('xcrun altool --upload-app');
