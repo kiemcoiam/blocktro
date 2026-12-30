@@ -4,8 +4,8 @@
 
 - **Tên thương hiệu chốt cho App Store**: **`BLOKBIT`** (`com.tomobyte.blokbit`) · đồng bộ studio **TomoByte** (`https://tomobyte.com`, slogan duy nhất `Kind tech, built together.`)
 - **Cập nhật lần cuối**: 2026-12-30
-- **Giai đoạn hiện tại**: `TestFlight Internal Build đầu tiên ĐÃ UPLOAD THÀNH CÔNG` + đã merge PR #30 tinh gọn BXH + đã deploy Online Leaderboard API lên VPS GreenCloud SG (`blokbit-api.tomobyte.com`) & gắn `VITE_LEADERBOARD_API_URL` vào GitHub Actions iOS
-- **Nhánh Git hiện tại**: `feat/leaderboard-vps-deploy`
+- **Giai đoạn hiện tại**: `TestFlight v1.0.0 (build 15) ĐÃ UPLOAD THÀNH CÔNG` (có Online Leaderboard `https://blokbit-api.tomobyte.com` + BXH 3 bảng) + đã merge PR #31 vào `main` & cập nhật VPS GreenCloud SG (`mem_limit: 256m`, log rotation `10m × 2`, `healthy`)
+- **Nhánh Git hiện tại**: `main`
 - **Quy ước nhánh đã chốt với User**: Khi bắt đầu Milestone mới mà PR trước đang `OPEN`, **luôn tự động merge PR cũ vào `main` trước rồi tách nhánh mới sạch từ `main`** (không cần hỏi lại).
 - **Định hướng Sản phẩm & Kiếm tiền đã chốt với User (2026-12-27)**:
   - **Mô hình kiếm tiền (0% Quảng Cáo)**: **Free-to-Try 20 ván đầy đủ (không hiện bộ đếm lượt trên Title/HUD) → Mua 1 lần Mở Khóa Trọn Đời (`com.tomobyte.blokbit.full_unlock`, fallback `$2.99`, 0% AdMob/ATT)** kèm nút `Restore Purchases` ở cả Paywall & Cài đặt (chuẩn Apple Guideline 3.1.1).
@@ -99,19 +99,18 @@
   - **Gộp `NORMAL` + `HARD` → 1 bảng `ROGUELITE` (`VƯỢT MÀN`)** (`src/shared/leaderboardTypes.ts`, `src/shared/leaderboardI18n.ts`, `src/platform/gameCenter.ts`, `src/platform/leaderboardClient.ts`, `src/platform/storageSchema.ts`, `server/src/store.ts`, `server/src/httpHandler.ts`): còn đúng 3 bảng khớp 1-1 với 3 chế độ chơi (`HẰNG NGÀY / VƯỢT MÀN / CỔ ĐIỂN` — `DAILY / ROGUELITE / CLASSIC`), giữ nguyên thưởng qua màn `×1.5` ở `HARD`, tái sử dụng ID Game Center `com.tomobyte.blokbit.lb.normal` cho `ROGUELITE`, tự động migrate save local (`pendingSubmissions`) & snapshot VPS cũ (`NORMAL`/`HARD` → `ROGUELITE` giữ điểm cao hơn).
   - **Bỏ hoàn toàn tab Bạn bè & mã ID thủ công** (`src/ui/leaderboardView.ts`, `src/ui/leaderboardView.css`, `server/src/store.ts`, `server/src/httpHandler.ts`): chỉ còn 2 tab 50/50 (`THẾ GIỚI / QUỐC GIA`), dòng hồ sơ gọn 1 hàng `🇻🇳 NICKNAME` + nút `SỬA` (bỏ khung thêm bạn, chip bạn bè & nút `CHÉP ID`), vẫn giữ nút **`GAME CENTER`** cho iOS.
   - Cập nhật `scripts/check_ios_release.mjs` (40/40 checks), `tests/leaderboard.test.ts`, `tests/platformNative.test.ts`, `docs/ARCHITECTURE_MAP.md` & `docs/IOS_RELEASE_CHECKLIST.md`.
-- [x] `VPS Online Leaderboard Deploy & iOS CI Wiring` *(nhánh `feat/leaderboard-vps-deploy`)*:
-  - **Deploy API lên VPS GreenCloud SG (`/opt/apps/blokbit-api/`)**: container `blocktro-api` (Node 22 + Pure `src/core/` Replay Anti-Cheat) chạy `healthy` trên `proxy-net` sau `traefik:80`, cấu hình `Host(\`blokbit-api.tomobyte.com\`)`, bổ sung giới hạn RAM `256m` & log rotation (`server/docker-compose.yml`).
-  - **Gắn `VITE_LEADERBOARD_API_URL` vào GitHub Actions iOS Build** (`.github/workflows/ios-build.yml`, `tests/iosReleaseReadiness.test.ts`, `docs/IOS_RELEASE_CHECKLIST.md`, `server/README.md`): đặt Repository Variable `VITE_LEADERBOARD_API_URL = https://blokbit-api.tomobyte.com` và truyền tự động vào bước `npm run build` ở cả `verify-unsigned` và `release-ios` (`archive-ipa` / `testflight`).
+- [x] `VPS Online Leaderboard Deploy & iOS CI Wiring` *(đã merge PR #31 vào `main` — `00940d1`)*:
+  - **Deploy & harden API trên VPS GreenCloud SG (`/opt/apps/blokbit-api/`)**: container `blocktro-api` (Node 22 + Pure `src/core/` Replay Anti-Cheat) chạy `healthy` trên `proxy-net` sau `traefik:80`, cấu hình `Host(\`blokbit-api.tomobyte.com\`)`, đã áp dụng `mem_limit: 256m` & log rotation (`json-file`, `max-size: 10m`, `max-file: 2`). Định tuyến nội bộ qua `traefik:80` trả `200 OK` (`{"ok":true,"service":"blocktro-leaderboard-api"}`).
+  - **Gắn `VITE_LEADERBOARD_API_URL` vào GitHub Actions iOS Build & Upload TestFlight `v1.0.0 (build 15)`** (`.github/workflows/ios-build.yml`, `tests/iosReleaseReadiness.test.ts`, `docs/IOS_RELEASE_CHECKLIST.md`, `server/README.md`): đã upload xanh **TestFlight `v1.0.0 (build 15)`** (`run #52678923634`, 3m23s) có nhúng sẵn `Online Leaderboard API: https://blokbit-api.tomobyte.com` + BXH 3 bảng (`DAILY / ROGUELITE / CLASSIC`).
 
 ## Đang Làm / Chờ Duyệt
-- [ ] Merge PR `feat/leaderboard-vps-deploy` vào `main` (sau khi merge, chạy `git pull && docker compose up -d` trên `/opt/apps/blokbit-api/` để áp dụng giới hạn RAM/log mới).
 - [ ] Trên **Cloudflare Dashboard → zone `tomobyte.com` → DNS**: thêm 1 bản ghi `CNAME` tên `blokbit-api` trỏ tới `<newvps-tunnel-uuid>.cfargotunnel.com` (**Proxied**), đảm bảo không bị WAF geo-block chặn ngoài VN, rồi kiểm tra `https://blokbit-api.tomobyte.com/health`.
 - [ ] Trên App Store Connect → Game Center → Leaderboards: đổi tên hiển thị bảng `com.tomobyte.blokbit.lb.normal` thành `Roguelite / Vượt Màn` và xóa bảng `com.tomobyte.blokbit.lb.hard` trước khi submit review.
-- [ ] Chạy build TestFlight kế tiếp (có BXH 3 bảng + Online Leaderboard `https://blokbit-api.tomobyte.com`) và test thực tế trên iPhone theo checklist trong `docs/IOS_RELEASE_CHECKLIST.md`.
+- [ ] Test thực tế bản **TestFlight `v1.0.0 (build 15)`** trên iPhone (có BXH 3 bảng + Online Leaderboard `https://blokbit-api.tomobyte.com`) theo checklist trong `docs/IOS_RELEASE_CHECKLIST.md`.
 
 ## Lỗi Đã Biết / Nợ Kỹ Thuật
 - Trên Windows không có quyền symlink, `npx cap sync ios` dừng ở bước tạo symlink SPM (`ios/App/CapApp-SPM/symlinks`); dùng `npm run ios:copy` trên Windows và để `.github/workflows/ios-build.yml` chạy `npx cap sync ios` tự động trên `macos-latest`.
 - Trước khi bấm **Submit for Review** trên App Store Connect, cần bổ sung Review Screenshot cho gói IAP `com.tomobyte.blokbit.full_unlock`, App Store screenshots (iPhone 6.7"/6.5"), Privacy Policy URL & App Privacy declaration.
 
 ## Bước Tiếp Theo (Phiên Chat Kế Tiếp)
-- **Mục tiêu**: Xác minh HTTPS public `https://blokbit-api.tomobyte.com/health` (sau khi thêm CNAME Cloudflare cho `tomobyte.com`), bắn bản **TestFlight** mới có Online Leaderboard + BXH 3 bảng, rồi kiểm thử thực chiến trên iPhone thật (60fps, full-bleed, Dark/Light + StatusBar, Audio/Taptic, Online Leaderboard + Game Center, Free-to-Try 20 ván + StoreKit 2 Sandbox Purchase & Restore Purchases) → xử lý phản hồi & chuẩn bị Submit App Store Review.
+- **Mục tiêu**: Xác minh HTTPS public `https://blokbit-api.tomobyte.com/health` (sau khi thêm CNAME Cloudflare cho `tomobyte.com`), kiểm thử thực chiến bản **TestFlight `v1.0.0 (build 15)`** trên iPhone thật (60fps, full-bleed, Dark/Light + StatusBar, Audio/Taptic, Online Leaderboard 3 bảng + Game Center, Free-to-Try 20 ván + StoreKit 2 Sandbox Purchase & Restore Purchases) → xử lý phản hồi & chuẩn bị Submit App Store Review.
