@@ -9,18 +9,18 @@ Lightweight Node 22 + Pure `src/core/` Replay Anti-Cheat API designed for Docker
 - `POST /api/v1/profile` — Update player `nickname` and `countryCode` across ranked records.
 
 ## Deploy on VPS (Docker + Traefik + Cloudflare Tunnel)
-1. Clone/pull repo to `/opt/apps/blocktro-api/`:
+1. Clone/pull repo to `/opt/apps/blokbit-api/` (or `/opt/apps/blocktro-api/`):
    ```bash
    cp server/.env.example server/.env
-   # Edit server/.env and set BLOCKTRO_API_HOST to your public API hostname
+   # Edit server/.env and set BLOCKTRO_API_HOST=blokbit-api.tomobyte.com (your public API hostname)
    ```
 2. Build & start container:
    ```bash
    docker compose -f server/docker-compose.yml --env-file server/.env up -d --build
    ```
-3. Add Cloudflare Tunnel DNS route for your `BLOCKTRO_API_HOST` pointing to your tunnel UUID.
+3. Add Cloudflare DNS CNAME record for your `BLOCKTRO_API_HOST` pointing to `<tunnel-uuid>.cfargotunnel.com` (Proxied).
    - **Important for Global Leaderboard**: If your Cloudflare zone has a country geo-block rule (e.g., Vietnam-only), add a WAF skip/exception for `BLOCKTRO_API_HOST` so players worldwide can reach the leaderboard API.
-4. Set client env var before building web/iOS:
+4. Set GitHub Actions Repository Variable so web/iOS TestFlight builds embed the API URL automatically:
    ```bash
-   VITE_LEADERBOARD_API_URL=https://<your-blocktro-api-host>
+   gh variable set VITE_LEADERBOARD_API_URL --body "https://<your-api-host>"
    ```

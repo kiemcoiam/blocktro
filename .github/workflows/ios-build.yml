@@ -68,7 +68,14 @@ jobs:
         run: npm ci
 
       - name: Run typecheck, unit tests, production build & iOS release checks
+        env:
+          VITE_LEADERBOARD_API_URL: ${{ vars.VITE_LEADERBOARD_API_URL }}
         run: |
+          if [ -n "$VITE_LEADERBOARD_API_URL" ]; then
+            echo "Online Leaderboard API: $VITE_LEADERBOARD_API_URL"
+          else
+            echo "Online Leaderboard API: not set (offline + Game Center mode)"
+          fi
           npm run typecheck
           npm run test
           npm run build
@@ -138,7 +145,14 @@ jobs:
         run: npm ci
 
       - name: Run typecheck, unit tests, production build & iOS release checks
+        env:
+          VITE_LEADERBOARD_API_URL: ${{ vars.VITE_LEADERBOARD_API_URL }}
         run: |
+          if [ -n "$VITE_LEADERBOARD_API_URL" ]; then
+            echo "Online Leaderboard API: $VITE_LEADERBOARD_API_URL"
+          else
+            echo "Online Leaderboard API: not set (offline + Game Center mode)"
+          fi
           npm run typecheck
           npm run test
           npm run build

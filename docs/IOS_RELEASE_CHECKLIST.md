@@ -103,6 +103,16 @@ gh secret list
 
 > Lưu file chứng chỉ gốc ở thư mục bảo mật ngoài dự án (vd: Password Manager / ổ mã hóa), **tuyệt đối không chép vào `D:\app\xephinh`**.
 
+### Biến môi trường không nhạy cảm (GitHub Actions Repository Variable)
+
+Để bản build iOS/TestFlight tự động kết nối **Online Leaderboard VPS** (ngoài Game Center), cấu hình 1 biến công khai (không cần Secret):
+
+```powershell
+gh variable set VITE_LEADERBOARD_API_URL --body "https://blokbit-api.tomobyte.com"
+```
+
+Nếu chưa đặt biến này, ứng dụng tự động vận hành ở chế độ Offline Fallback + Apple Game Center mà không báo lỗi.
+
 ---
 
 ## 4. Chạy Pipeline GitHub Actions (`.github/workflows/ios-build.yml`)

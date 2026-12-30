@@ -5,6 +5,7 @@ services:
       dockerfile: server/Dockerfile
     container_name: blocktro-api
     restart: unless-stopped
+    mem_limit: 256m
     environment:
       - PORT=8787
       - DATA_DIR=/data
@@ -17,9 +18,15 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=proxy-net"
-      - "traefik.http.routers.blocktro-api.rule=Host(`${BLOCKTRO_API_HOST:-blocktro-api.example.com}`)"
+      - "traefik.http.routers.blocktro-api.rule=Host(`${BLOCKTRO_API_HOST:-blokbit-api.example.com}`)"
       - "traefik.http.routers.blocktro-api.entrypoints=web"
+      - "traefik.http.routers.blocktro-api.service=blocktro-api"
       - "traefik.http.services.blocktro-api.loadbalancer.server.port=8787"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "2"
 
 volumes:
   blocktro_data:
