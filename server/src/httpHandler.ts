@@ -3,9 +3,9 @@ import { verifyRunReplay } from '../../src/core/runReplay';
 import {
   DEFAULT_COUNTRY_CODE,
   DEFAULT_NICKNAME,
-  isLeaderboardBoard,
   isLeaderboardScope,
   normalizeCountryCode,
+  normalizeLeaderboardBoard,
   normalizeNickname,
   normalizePlayerId,
   type ScoreSubmitResult,
@@ -122,9 +122,9 @@ export function createLeaderboardHttpHandler(options: HttpHandlerOptions): (req:
     }
 
     if (method === 'GET' && pathname === '/api/v1/leaderboard') {
-      const rawBoard = (parsedUrl.searchParams.get('board') ?? 'DAILY').toUpperCase();
+      const board = normalizeLeaderboardBoard(parsedUrl.searchParams.get('board') ?? 'DAILY');
       const rawScope = (parsedUrl.searchParams.get('scope') ?? 'GLOBAL').toUpperCase();
-      if (!isLeaderboardBoard(rawBoard)) {
+      if (!board) {
         return jsonResponse(400, { ok: false, error: 'Invalid board parameter' }, corsOrigin);
       }
       if (!isLeaderboardScope(rawScope)) {
@@ -132,19 +132,16 @@ export function createLeaderboardHttpHandler(options: HttpHandlerOptions): (req:
       }
 
       const rawDate = parsedUrl.searchParams.get('date');
-      const dailyDateKey = rawBoard === 'DAILY'
+      const dailyDateKey = board === 'DAILY'
         ? (isDailyDateKey(rawDate) ? rawDate : formatDailyDateKey(new Date(nowMs)))
         : null;
-      const rawFriends = parsedUrl.searchParams.get('friends') ?? '';
-      const friendIds = rawFriends ? rawFriends.split(',').slice(0, 60) : [];
       const limit = Number(parsedUrl.searchParams.get('limit') ?? '100');
 
       const data = options.store.queryLeaderboard({
-        board: rawBoard,
+        board,
         scope: rawScope,
         countryCode: parsedUrl.searchParams.get('country'),
         dailyDateKey,
-        friendIds,
         playerId: parsedUrl.searchParams.get('playerId'),
         limit: Number.isFinite(limit) ? limit : 100,
         nowIso,
@@ -191,7 +188,8 @@ export function createLeaderboardHttpHandler(options: HttpHandlerOptions): (req:
         } satisfies ScoreSubmitResult, corsOrigin);
       }
 
-      if (obj.board !== undefined && obj.board !== verified.board) {
+      const claimedBoard = obj.board !== undefined ? normalizeLeaderboardBoard(obj.board) : undefined;
+      if (obj.board !== undefined && claimedBoard !== verified.board) {
         return jsonResponse(422, {
           ok: false,
           status: 'rejected',

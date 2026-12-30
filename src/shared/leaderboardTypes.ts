@@ -3,14 +3,13 @@ import type { DifficultyMode, GameMode, RewardCardId, RunFailReason, RunPhase } 
 export const RUN_REPLAY_VERSION = 1;
 export const MAX_PLAYER_NICKNAME_LENGTH = 16;
 export const MIN_PLAYER_NICKNAME_LENGTH = 2;
-export const MAX_FRIEND_IDS = 50;
 export const MAX_PENDING_SUBMISSIONS = 10;
 
-export type LeaderboardBoard = 'DAILY' | 'CLASSIC' | 'NORMAL' | 'HARD';
-export type LeaderboardScope = 'GLOBAL' | 'COUNTRY' | 'FRIENDS';
+export type LeaderboardBoard = 'DAILY' | 'ROGUELITE' | 'CLASSIC';
+export type LeaderboardScope = 'GLOBAL' | 'COUNTRY';
 
-export const LEADERBOARD_BOARDS: readonly LeaderboardBoard[] = ['DAILY', 'CLASSIC', 'NORMAL', 'HARD'];
-export const LEADERBOARD_SCOPES: readonly LeaderboardScope[] = ['GLOBAL', 'COUNTRY', 'FRIENDS'];
+export const LEADERBOARD_BOARDS: readonly LeaderboardBoard[] = ['DAILY', 'ROGUELITE', 'CLASSIC'];
+export const LEADERBOARD_SCOPES: readonly LeaderboardScope[] = ['GLOBAL', 'COUNTRY'];
 
 export interface CountryOption {
   readonly code: string;
@@ -86,7 +85,6 @@ export interface PlayerProfile {
   readonly playerId: string;
   readonly nickname: string;
   readonly countryCode: string;
-  readonly friendIds: readonly string[];
 }
 
 export interface PendingScoreSubmission {
@@ -159,17 +157,25 @@ export interface GameCenterBridge {
 }
 
 export function isLeaderboardBoard(value: unknown): value is LeaderboardBoard {
-  return value === 'DAILY' || value === 'CLASSIC' || value === 'NORMAL' || value === 'HARD';
+  return value === 'DAILY' || value === 'ROGUELITE' || value === 'CLASSIC';
+}
+
+export function normalizeLeaderboardBoard(value: unknown): LeaderboardBoard | null {
+  if (typeof value !== 'string') return null;
+  const upper = value.trim().toUpperCase();
+  if (upper === 'DAILY' || upper === 'ROGUELITE' || upper === 'CLASSIC') return upper;
+  if (upper === 'NORMAL' || upper === 'HARD') return 'ROGUELITE';
+  return null;
 }
 
 export function isLeaderboardScope(value: unknown): value is LeaderboardScope {
-  return value === 'GLOBAL' || value === 'COUNTRY' || value === 'FRIENDS';
+  return value === 'GLOBAL' || value === 'COUNTRY';
 }
 
-export function resolveLeaderboardBoard(gameMode: GameMode, difficulty: DifficultyMode): LeaderboardBoard {
+export function resolveLeaderboardBoard(gameMode: GameMode, _difficulty?: DifficultyMode): LeaderboardBoard {
   if (gameMode === 'DAILY') return 'DAILY';
   if (gameMode === 'CLASSIC') return 'CLASSIC';
-  return difficulty === 'HARD' ? 'HARD' : 'NORMAL';
+  return 'ROGUELITE';
 }
 
 export function getCountryOption(code: string): CountryOption {

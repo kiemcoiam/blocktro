@@ -1,11 +1,10 @@
-import { copyTextToClipboard } from '../platform/challengeShare';
 import type { LeaderboardClient } from '../platform/leaderboardClient';
 import type { StorageService } from '../platform/storage';
 import { DEFAULT_LANGUAGE, type Language } from '../shared/i18n';
 import { formatCountryOptionLabel, getLeaderboardBoardLabel, getLeaderboardScopeLabel, getLeaderboardStrings } from '../shared/leaderboardI18n';
 import {
-  COUNTRY_OPTIONS, LEADERBOARD_BOARDS, LEADERBOARD_SCOPES, MAX_FRIEND_IDS, getCountryOption, normalizeCountryCode,
-  normalizeNickname, normalizePlayerId, type LeaderboardBoard, type LeaderboardEntry, type LeaderboardResponse, type LeaderboardScope,
+  COUNTRY_OPTIONS, LEADERBOARD_BOARDS, LEADERBOARD_SCOPES, getCountryOption, normalizeCountryCode,
+  normalizeNickname, type LeaderboardBoard, type LeaderboardEntry, type LeaderboardResponse, type LeaderboardScope,
 } from '../shared/leaderboardTypes';
 import './leaderboardView.css';
 
@@ -85,12 +84,11 @@ export function createLeaderboardView(
   const profileSummaryRow = el('div', 'lb-profile-summary');
   const profileSummaryText = el('span', 'lb-profile-summary-text');
   const profileSummaryActions = el('div', 'lb-profile-actions');
-  const copyIdBtn = makeBtn('lb-mini-btn', '', () => void handleCopyId(), signal);
   const editProfileBtn = makeBtn('lb-mini-btn', '', () => {
     profileEditing = !profileEditing;
     syncProfileBar();
   }, signal);
-  profileSummaryActions.append(copyIdBtn, editProfileBtn);
+  profileSummaryActions.append(editProfileBtn);
   profileSummaryRow.append(profileSummaryText, profileSummaryActions);
 
   const profileEditRow = el('div', 'lb-profile-row lb-profile-edit');
@@ -102,21 +100,10 @@ export function createLeaderboardView(
   profileEditRow.append(nickInput, countrySelect, saveProfileBtn);
   profileBox.append(profileSummaryRow, profileEditRow);
 
-  const friendsBox = el('div', 'lb-friends-box');
-  friendsBox.hidden = true;
-  const friendAddRow = el('div', 'lb-profile-row');
-  const friendInput = el('input', 'lb-input');
-  friendInput.type = 'text'; friendInput.maxLength = 24; friendInput.autocomplete = 'off'; friendInput.spellcheck = false;
-  const addFriendBtn = makeBtn('lb-mini-btn lb-mini-btn--accent', '', handleAddFriend, signal);
-  friendAddRow.append(friendInput, addFriendBtn);
-  const friendChips = el('div', 'lb-friend-chips');
-  const friendsHintEl = el('p', 'lb-friends-hint');
-  friendsBox.append(friendAddRow, friendChips, friendsHintEl);
-
   const listWrap = el('div', 'lb-list');
   const myRankFooter = el('div', 'lb-my-rank');
 
-  panel.append(head, boardRow, scopeRow, statusBar, profileBox, friendsBox, listWrap, myRankFooter);
+  panel.append(head, boardRow, scopeRow, statusBar, profileBox, listWrap, myRankFooter);
   mountParent.appendChild(backdrop);
 
   const showToast = (msg: string): void => {
@@ -131,21 +118,10 @@ export function createLeaderboardView(
     }
     countrySelect.value = selected;
   };
-  const renderFriendChips = (): void => {
-    const profile = storage.getPlayerProfile(); friendChips.replaceChildren();
-    for (const fid of profile.friendIds) {
-      const chip = el('span', 'lb-friend-chip');
-      const removeBtn = makeBtn('lb-chip-x', '×', () => {
-        storage.updatePlayerProfile({ friendIds: storage.getPlayerProfile().friendIds.filter((id) => id !== fid) });
-        renderFriendChips(); void loadBoard();
-      }, signal);
-      chip.append(el('span', undefined, fid), removeBtn); friendChips.append(chip);
-    }
-  };
   const syncProfileBar = (): void => {
     const p = storage.getPlayerProfile();
     const flag = getCountryOption(p.countryCode).flag;
-    profileSummaryText.textContent = `${flag} ${p.nickname}  •  ${p.playerId}`;
+    profileSummaryText.textContent = `${flag} ${p.nickname}`;
     editProfileBtn.textContent = profileEditing ? (lang === 'vi' ? 'ĐÓNG' : 'DONE') : (lang === 'vi' ? 'SỬA' : 'EDIT');
     editProfileBtn.className = profileEditing ? 'lb-mini-btn lb-mini-btn--accent' : 'lb-mini-btn';
     profileEditRow.hidden = !profileEditing;
@@ -153,7 +129,7 @@ export function createLeaderboardView(
   const syncProfileInputs = (): void => {
     const p = storage.getPlayerProfile();
     nickInput.value = p.nickname; countrySelect.value = p.countryCode;
-    syncProfileBar(); renderFriendChips();
+    syncProfileBar();
   };
   async function handleSaveProfile(): Promise<void> {
     const s = getLeaderboardStrings(lang);
@@ -163,16 +139,6 @@ export function createLeaderboardView(
     });
     profileEditing = false;
     syncProfileInputs(); showToast(s.profileSavedToast); await client.syncProfile(next); void loadBoard();
-  }
-  async function handleCopyId(): Promise<void> {
-    if (await copyTextToClipboard(storage.getPlayerProfile().playerId)) showToast(getLeaderboardStrings(lang).copiedToast);
-  }
-  function handleAddFriend(): void {
-    const s = getLeaderboardStrings(lang); const p = storage.getPlayerProfile();
-    const clean = normalizePlayerId(friendInput.value);
-    if (!clean || clean === p.playerId || p.friendIds.includes(clean) || p.friendIds.length >= MAX_FRIEND_IDS) { showToast(s.friendInvalidToast); return; }
-    storage.updatePlayerProfile({ friendIds: [...p.friendIds, clean] }); friendInput.value = '';
-    renderFriendChips(); showToast(s.friendAddedToast); void loadBoard();
   }
 
   const formatEntryDetail = (entry: LeaderboardEntry, board: LeaderboardBoard): string => {
@@ -188,7 +154,7 @@ export function createLeaderboardView(
 
     listWrap.replaceChildren();
     if (res.entries.length === 0) {
-      const emptyMsg = res.scope === 'GLOBAL' ? s.emptyGlobal : res.scope === 'COUNTRY' ? s.emptyCountry : s.emptyFriends;
+      const emptyMsg = res.scope === 'GLOBAL' ? s.emptyGlobal : s.emptyCountry;
       listWrap.append(el('p', 'lb-empty', emptyMsg));
     } else {
       for (const entry of res.entries) {
@@ -244,12 +210,7 @@ export function createLeaderboardView(
     closeBtn.setAttribute('aria-label', s.btnClose);
     closeBtn.title = s.btnClose;
     saveProfileBtn.textContent = s.btnSaveProfile;
-    copyIdBtn.textContent = lang === 'vi' ? 'CHÉP' : 'COPY';
-    addFriendBtn.textContent = s.btnAddFriend;
     nickInput.placeholder = s.profileNicknamePlaceholder;
-    friendInput.placeholder = s.friendInputPlaceholder;
-    friendsHintEl.textContent = s.friendsHint;
-    friendsBox.hidden = activeScope !== 'FRIENDS';
     syncProfileBar();
 
     for (const b of LEADERBOARD_BOARDS) {

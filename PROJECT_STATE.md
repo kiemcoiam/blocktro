@@ -3,16 +3,16 @@
 > File này là "bộ nhớ dài hạn" giúp mọi phiên chat mới nắm toàn cảnh trong 15 giây mà không cần đọc lại lịch sử chat cũ.
 
 - **Tên thương hiệu chốt cho App Store**: **`BLOKBIT`** (`com.tomobyte.blokbit`) · đồng bộ studio **TomoByte** (`https://tomobyte.com`, slogan duy nhất `Kind tech, built together.`)
-- **Cập nhật lần cuối**: 2026-12-29
-- **Giai đoạn hiện tại**: `TestFlight Internal Build đầu tiên ĐÃ UPLOAD THÀNH CÔNG` (Đã merge PR #28 & PR #29 vào `main`; đã cấu hình xong Apple Developer Portal, App Store Connect App `BLOKBIT` ID `6853619442`, IAP `$2.99`, 4 bảng Game Center, 7 GitHub Encrypted Secrets & upload xanh bản TestFlight đầu tiên ở run `#52518779916`)
-- **Nhánh Git hiện tại**: `main`
+- **Cập nhật lần cuối**: 2026-12-30
+- **Giai đoạn hiện tại**: `TestFlight Internal Build đầu tiên ĐÃ UPLOAD THÀNH CÔNG` + đang mở PR tinh gọn Bảng Xếp Hạng (3 bảng `DAILY / ROGUELITE / CLASSIC`, 2 tab `GLOBAL / COUNTRY`, bỏ Bạn bè)
+- **Nhánh Git hiện tại**: `refactor/leaderboard-merge-modes-drop-friends`
 - **Quy ước nhánh đã chốt với User**: Khi bắt đầu Milestone mới mà PR trước đang `OPEN`, **luôn tự động merge PR cũ vào `main` trước rồi tách nhánh mới sạch từ `main`** (không cần hỏi lại).
 - **Định hướng Sản phẩm & Kiếm tiền đã chốt với User (2026-12-27)**:
   - **Mô hình kiếm tiền (0% Quảng Cáo)**: **Free-to-Try 20 ván đầy đủ (không hiện bộ đếm lượt trên Title/HUD) → Mua 1 lần Mở Khóa Trọn Đời (`com.tomobyte.blokbit.full_unlock`, fallback `$2.99`, 0% AdMob/ATT)** kèm nút `Restore Purchases` ở cả Paywall & Cài đặt (chuẩn Apple Guideline 3.1.1).
   - **Chế độ chơi mới**: Bổ sung **Classic Endless Mode** (xếp hình 8×8 cổ điển vô tận) + **Daily Challenge** (chung 1 `seed` theo ngày).
   - **Bảng Xếp Hạng Online**: Kết hợp **Apple Game Center** (Bạn bè + Global) và **VPS riêng của user (`d:\app\vps`, 2 VPS sẵn có)** để làm **Top Thế Giới + Top Quốc Gia (🇻🇳...) + Daily Challenge** kèm xác thực điểm chống hack bằng `src/core/` Replay.
 - **GitHub Repo**: `https://github.com/kiemcoiam/blocktro` (**Public** — không giới hạn phút GitHub Actions cho build `macos-latest` iOS; **TUYỆT ĐỐI KHÔNG** commit secret/key/`.p12`/`.p8`/`.mobileprovision`/`.env`, chỉ lưu trong GitHub Encrypted Secrets)
-- **Trạng thái Build / Test**: `npm run typecheck` (0 lỗi), `npm run test` (225/225 pass — 31 files), `npm run build` & `npm run build:server` (pass — 0 lỗi, strip 100% mã debug khỏi bản Production), `npm run ios:check` (41/41 pass)
+- **Trạng thái Build / Test**: `npm run typecheck` (0 lỗi), `npm run test` (225/225 pass — 31 files), `npm run build` & `npm run build:server` (pass — 0 lỗi, strip 100% mã debug khỏi bản Production), `npm run ios:check` (40/40 pass)
 
 ---
 
@@ -95,8 +95,15 @@
     - App Store Connect App **`BLOKBIT`** (`Apple ID: 6853619442`, SKU `tomobyte-blokbit`), IAP Non-Consumable `com.tomobyte.blokbit.full_unlock` (`$2.99`, 175 quốc gia, song ngữ `en-US` & `vi`), bật Game Center + đủ **4 Leaderboards** (`daily`, `classic`, `normal`, `hard`, song ngữ `EN / VI`), nhóm **`TomoByte Internal`** (`hasAccessToAllBuilds = true`).
     - Đã nạp đủ **7 GitHub Encrypted Secrets** lên `kiemcoiam/blocktro` (0 secret trong Git) và upload xanh bản **TestFlight `v1.0.0`** (`run #52518779916`).
 
+- [x] `Leaderboard Simplification` *(nhánh `refactor/leaderboard-merge-modes-drop-friends`)*:
+  - **Gộp `NORMAL` + `HARD` → 1 bảng `ROGUELITE` (`VƯỢT MÀN`)** (`src/shared/leaderboardTypes.ts`, `src/shared/leaderboardI18n.ts`, `src/platform/gameCenter.ts`, `src/platform/leaderboardClient.ts`, `src/platform/storageSchema.ts`, `server/src/store.ts`, `server/src/httpHandler.ts`): còn đúng 3 bảng khớp 1-1 với 3 chế độ chơi (`HẰNG NGÀY / VƯỢT MÀN / CỔ ĐIỂN` — `DAILY / ROGUELITE / CLASSIC`), giữ nguyên thưởng qua màn `×1.5` ở `HARD`, tái sử dụng ID Game Center `com.tomobyte.blokbit.lb.normal` cho `ROGUELITE`, tự động migrate save local (`pendingSubmissions`) & snapshot VPS cũ (`NORMAL`/`HARD` → `ROGUELITE` giữ điểm cao hơn).
+  - **Bỏ hoàn toàn tab Bạn bè & mã ID thủ công** (`src/ui/leaderboardView.ts`, `src/ui/leaderboardView.css`, `server/src/store.ts`, `server/src/httpHandler.ts`): chỉ còn 2 tab 50/50 (`THẾ GIỚI / QUỐC GIA`), dòng hồ sơ gọn 1 hàng `🇻🇳 NICKNAME` + nút `SỬA` (bỏ khung thêm bạn, chip bạn bè & nút `CHÉP ID`), vẫn giữ nút **`GAME CENTER`** cho iOS.
+  - Cập nhật `scripts/check_ios_release.mjs` (40/40 checks), `tests/leaderboard.test.ts`, `tests/platformNative.test.ts`, `docs/ARCHITECTURE_MAP.md` & `docs/IOS_RELEASE_CHECKLIST.md`.
+
 ## Đang Làm / Chờ Duyệt
-- [ ] Chờ Apple xử lý build `v1.0.0` (~5–15 phút trên App Store Connect → TestFlight), thêm tài khoản Apple ID của bạn vào nhóm `TomoByte Internal` (nếu chưa tự thêm) và cài test thực tế trên iPhone thật theo checklist trong `docs/IOS_RELEASE_CHECKLIST.md`.
+- [ ] Merge PR `refactor/leaderboard-merge-modes-drop-friends` vào `main`.
+- [ ] Trên App Store Connect → Game Center → Leaderboards: đổi tên hiển thị bảng `com.tomobyte.blokbit.lb.normal` thành `Roguelite / Vượt Màn` và xóa bảng `com.tomobyte.blokbit.lb.hard` trước khi submit review.
+- [ ] Chạy test bản TestFlight trên iPhone thật theo checklist trong `docs/IOS_RELEASE_CHECKLIST.md` (và build bản TestFlight kế tiếp sau khi merge PR tinh gọn Bảng Xếp Hạng).
 
 ## Lỗi Đã Biết / Nợ Kỹ Thuật
 - Trên Windows không có quyền symlink, `npx cap sync ios` dừng ở bước tạo symlink SPM (`ios/App/CapApp-SPM/symlinks`); dùng `npm run ios:copy` trên Windows và để `.github/workflows/ios-build.yml` chạy `npx cap sync ios` tự động trên `macos-latest`.

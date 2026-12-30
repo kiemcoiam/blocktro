@@ -48,7 +48,7 @@ export function parseChallengeFromUrl(search?: string): ChallengeLinkParams | nu
   if (board === 'CLASSIC') return { seed, gameMode: 'CLASSIC', difficulty: 'NORMAL' };
   if (board === 'DAILY') return { seed, gameMode: 'DAILY', difficulty: 'NORMAL' };
   if (board === 'HARD') return { seed, gameMode: 'ROGUELITE', difficulty: 'HARD' };
-  if (board === 'NORMAL') return { seed, gameMode: 'ROGUELITE', difficulty: 'NORMAL' };
+  if (board === 'ROGUELITE' || board === 'NORMAL') return { seed, gameMode: 'ROGUELITE', difficulty: 'NORMAL' };
   return { seed };
 }
 

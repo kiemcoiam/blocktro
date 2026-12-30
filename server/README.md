@@ -5,7 +5,7 @@ Lightweight Node 22 + Pure `src/core/` Replay Anti-Cheat API designed for Docker
 ## Endpoints
 - `GET /health` — Service health & record count.
 - `POST /api/v1/scores` — Submit run replay (`seed + actions`). Server replays the full game via `src/core/runReplay.ts` and stores only authoritative verified scores.
-- `GET /api/v1/leaderboard?board=DAILY|CLASSIC|NORMAL|HARD&scope=GLOBAL|COUNTRY|FRIENDS&country=VN&friends=ID1,ID2&date=YYYYMMDD&playerId=BLK-XXXXXX&limit=100`
+- `GET /api/v1/leaderboard?board=DAILY|ROGUELITE|CLASSIC&scope=GLOBAL|COUNTRY&country=VN&date=YYYYMMDD&playerId=BLK-XXXXXX&limit=100`
 - `POST /api/v1/profile` — Update player `nickname` and `countryCode` across ranked records.
 
 ## Deploy on VPS (Docker + Traefik + Cloudflare Tunnel)

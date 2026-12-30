@@ -16,7 +16,7 @@
 | **Export Compliance** | `ITSAppUsesNonExemptEncryption = false` | `ios/App/App/Info.plist` |
 | **Privacy Manifest** | `NSPrivacyTracking = false`, `UserDefaults (CA92.1)` | `ios/App/App/PrivacyInfo.xcprivacy` |
 | **In-App Purchase (Non-Consumable)** | `com.tomobyte.blokbit.full_unlock` (`$2.99`, 0% Ads) | `src/core/entitlements.ts`, `Blokbit.storekit` |
-| **Game Center Leaderboards** | `com.tomobyte.blokbit.lb.{daily,classic,normal,hard}` | `src/platform/gameCenter.ts`, `GameCenterPlugin.swift` |
+| **Game Center Leaderboards** | `com.tomobyte.blokbit.lb.{daily,normal,classic}` (`DAILY`, `ROGUELITE`, `CLASSIC`) | `src/platform/gameCenter.ts`, `GameCenterPlugin.swift` |
 
 ---
 
@@ -41,11 +41,10 @@
    - Localization `en-US`: Display Name `BLOKBIT Full Unlock`, Description `One-time lifetime unlock for BLOKBIT. Unlimited runs across all modes and CRT themes with zero ads.`
    - Localization `vi`: Display Name `Mở Khóa Trọn Đời BLOKBIT`, Description `Mở khóa trọn đời BLOKBIT chỉ 1 lần mua. Chơi vô hạn mọi chế độ và trọn bộ chủ đề CRT, 0% quảng cáo.`
    - Gắn gói IAP này vào phiên bản phát hành trước khi Submit for Review.
-3. **Tạo 4 Bảng Xếp Hạng Game Center** (Services → Game Center → Leaderboards, Classic/Recurring):
-   - `com.tomobyte.blokbit.lb.daily` — Daily Challenge (High to Low, Integer)
-   - `com.tomobyte.blokbit.lb.classic` — Classic Endless (High to Low, Integer)
-   - `com.tomobyte.blokbit.lb.normal` — Roguelite Normal (High to Low, Integer)
-   - `com.tomobyte.blokbit.lb.hard` — Roguelite Hard (High to Low, Integer)
+3. **Tạo 3 Bảng Xếp Hạng Game Center** (Services → Game Center → Leaderboards, Classic/Recurring):
+   - `com.tomobyte.blokbit.lb.daily` — Daily Challenge / Hằng Ngày (High to Low, Integer)
+   - `com.tomobyte.blokbit.lb.normal` — Roguelite / Vượt Màn (High to Low, Integer — gộp chung Thường & Khó)
+   - `com.tomobyte.blokbit.lb.classic` — Classic Endless / Cổ Điển (High to Low, Integer)
 4. **App Store Connect API Key (`.p8`)**:
    - Vào **Users and Access → Integrations → App Store Connect API → Generate API Key** (Role: **App Manager**).
    - Lưu lại `Key ID`, `Issuer ID`, và tải file `AuthKey_<KEY_ID>.p8` (chỉ tải được 1 lần duy nhất).

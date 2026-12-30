@@ -2,6 +2,7 @@ import {
   DEFAULT_COUNTRY_CODE,
   DEFAULT_NICKNAME,
   normalizeCountryCode,
+  normalizeLeaderboardBoard,
   normalizeNickname,
   normalizePlayerId,
   type LeaderboardBoard,
@@ -56,7 +57,6 @@ export interface LeaderboardQueryInput {
   readonly scope: LeaderboardScope;
   readonly countryCode?: string | null;
   readonly dailyDateKey?: string | null;
-  readonly friendIds?: readonly string[];
   readonly playerId?: string | null;
   readonly limit?: number;
   readonly nowIso?: string;
@@ -171,14 +171,6 @@ export class MemoryLeaderboardStore implements LeaderboardStore {
     let sorted = this.getSortedBoardRecords(input.board, periodKey);
     if (input.scope === 'COUNTRY' && countryCode) {
       sorted = sorted.filter((r) => r.countryCode === countryCode);
-    } else if (input.scope === 'FRIENDS') {
-      const allowed = new Set<string>();
-      if (playerId) allowed.add(playerId);
-      for (const rawId of input.friendIds ?? []) {
-        const clean = normalizePlayerId(rawId);
-        if (clean) allowed.add(clean);
-      }
-      sorted = sorted.filter((r) => allowed.has(r.playerId));
     }
 
     const entries: LeaderboardEntry[] = [];
@@ -236,21 +228,20 @@ export class MemoryLeaderboardStore implements LeaderboardStore {
     if (typeof raw !== 'object' || raw === null) return 0;
     const obj = raw as Record<string, unknown>;
     if (obj.version !== LEADERBOARD_SNAPSHOT_VERSION || !Array.isArray(obj.records)) return 0;
-    let count = 0;
     for (const entry of obj.records) {
       if (typeof entry !== 'object' || entry === null) continue;
       const r = entry as Record<string, unknown>;
       const playerId = normalizePlayerId(r.playerId);
-      const board = r.board;
+      const board = normalizeLeaderboardBoard(r.board);
       if (
         !playerId ||
-        (board !== 'DAILY' && board !== 'CLASSIC' && board !== 'NORMAL' && board !== 'HARD') ||
+        board === null ||
         typeof r.periodKey !== 'string' ||
         typeof r.score !== 'number' ||
         !Number.isFinite(r.score)
       ) continue;
       const key = makeRecordKey(board, r.periodKey, playerId);
-      this.records.set(key, {
+      const nextRec: StoredLeaderboardRecord = {
         key,
         board,
         periodKey: r.periodKey,
@@ -264,10 +255,13 @@ export class MemoryLeaderboardStore implements LeaderboardStore {
         verified: r.verified !== false,
         createdAt: typeof r.createdAt === 'string' ? r.createdAt : new Date().toISOString(),
         updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt : new Date().toISOString(),
-      });
-      count += 1;
+      };
+      const existing = this.records.get(key);
+      if (!existing || nextRec.score > existing.score || (nextRec.score === existing.score && nextRec.stage > existing.stage)) {
+        this.records.set(key, nextRec);
+      }
     }
-    return count;
+    return this.records.size;
   }
 
   private getSortedBoardRecords(board: LeaderboardBoard, periodKey: string): StoredLeaderboardRecord[] {

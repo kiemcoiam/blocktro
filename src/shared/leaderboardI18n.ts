@@ -7,29 +7,21 @@ export interface LeaderboardUiStrings {
   readonly btnClose: string;
   readonly btnRefresh: string;
   readonly btnSaveProfile: string;
-  readonly btnCopyId: string;
-  readonly btnAddFriend: string;
   readonly btnPlaySeed: string;
   readonly heading: string;
   readonly tabGlobal: string;
   readonly tabCountry: string;
-  readonly tabFriends: string;
   readonly boardDaily: string;
+  readonly boardRoguelite: string;
   readonly boardClassic: string;
-  readonly boardNormal: string;
-  readonly boardHard: string;
   readonly profileNicknameLabel: string;
   readonly profileNicknamePlaceholder: string;
   readonly profileCountryLabel: string;
-  readonly friendCodeLabel: string;
-  readonly friendInputPlaceholder: string;
-  readonly friendsHint: string;
   readonly statusOnline: string;
   readonly statusOffline: string;
   readonly statusLoading: string;
   readonly emptyGlobal: string;
   readonly emptyCountry: string;
-  readonly emptyFriends: string;
   readonly yourRankLabel: string;
   readonly unrankedLabel: string;
   readonly colRank: string;
@@ -41,8 +33,6 @@ export interface LeaderboardUiStrings {
   readonly copiedToast: string;
   readonly sharedToast: string;
   readonly profileSavedToast: string;
-  readonly friendAddedToast: string;
-  readonly friendInvalidToast: string;
   readonly submitVerifiedPrefix: string;
   readonly submitQueuedOffline: string;
   readonly submitRejected: string;
@@ -57,29 +47,21 @@ const EN_LEADERBOARD: LeaderboardUiStrings = {
   btnClose: 'BACK',
   btnRefresh: 'SYNC',
   btnSaveProfile: 'SAVE',
-  btnCopyId: 'COPY ID',
-  btnAddFriend: 'ADD',
   btnPlaySeed: 'PLAY',
   heading: 'LEADERBOARD',
   tabGlobal: 'GLOBAL',
   tabCountry: 'COUNTRY',
-  tabFriends: 'FRIENDS',
   boardDaily: 'DAILY',
+  boardRoguelite: 'ROGUELITE',
   boardClassic: 'CLASSIC',
-  boardNormal: 'NORMAL',
-  boardHard: 'HARD',
   profileNicknameLabel: 'NICKNAME',
   profileNicknamePlaceholder: '2-16 chars',
   profileCountryLabel: 'FLAG',
-  friendCodeLabel: 'YOUR ID',
-  friendInputPlaceholder: 'Friend ID (BLK-...)',
-  friendsHint: 'Add friends by ID • Apple Game Center sync ready in iOS app',
   statusOnline: 'ONLINE • REPLAY VERIFIED',
   statusOffline: 'OFFLINE • LOCAL FALLBACK',
   statusLoading: 'SYNCING SCORES...',
   emptyGlobal: 'No verified scores yet. Be the first on the board!',
   emptyCountry: 'No verified scores in this country yet.',
-  emptyFriends: 'Add a friend ID above or share your ID to compete!',
   yourRankLabel: 'YOUR RANK',
   unrankedLabel: 'UNRANKED',
   colRank: '#',
@@ -91,8 +73,6 @@ const EN_LEADERBOARD: LeaderboardUiStrings = {
   copiedToast: 'COPIED!',
   sharedToast: 'CHALLENGE SHARED!',
   profileSavedToast: 'PROFILE SAVED',
-  friendAddedToast: 'FRIEND ADDED',
-  friendInvalidToast: 'INVALID FRIEND ID',
   submitVerifiedPrefix: 'VERIFIED',
   submitQueuedOffline: 'OFFLINE • QUEUED FOR SYNC',
   submitRejected: 'REPLAY NOT ACCEPTED',
@@ -107,29 +87,21 @@ const VI_LEADERBOARD: LeaderboardUiStrings = {
   btnClose: 'QUAY LẠI',
   btnRefresh: 'CẬP NHẬT',
   btnSaveProfile: 'LƯU',
-  btnCopyId: 'CHÉP MÃ',
-  btnAddFriend: 'THÊM',
   btnPlaySeed: 'CHƠI',
   heading: 'BẢNG XẾP HẠNG',
   tabGlobal: 'THẾ GIỚI',
   tabCountry: 'QUỐC GIA',
-  tabFriends: 'BẠN BÈ',
   boardDaily: 'HẰNG NGÀY',
+  boardRoguelite: 'VƯỢT MÀN',
   boardClassic: 'CỔ ĐIỂN',
-  boardNormal: 'THƯỜNG',
-  boardHard: 'KHÓ',
   profileNicknameLabel: 'BIỆT DANH',
   profileNicknamePlaceholder: '2-16 ký tự',
   profileCountryLabel: 'QUỐC KỲ',
-  friendCodeLabel: 'MÃ CỦA BẠN',
-  friendInputPlaceholder: 'Nhập mã bạn (BLK-...)',
-  friendsHint: 'Kết bạn bằng mã ID • Sẵn sàng đồng bộ Apple Game Center trên iOS',
   statusOnline: 'TRỰC TUYẾN • XÁC THỰC REPLAY',
   statusOffline: 'NGOẠI TUYẾN • LƯU TẠM CỤC BỘ',
   statusLoading: 'ĐANG ĐỒNG BỘ BẢNG XẾP HẠNG...',
   emptyGlobal: 'Chưa có điểm xác thực. Hãy là người đầu tiên lên bảng!',
   emptyCountry: 'Chưa có điểm xác thực ở quốc gia này.',
-  emptyFriends: 'Nhập mã ID bạn bè ở trên hoặc gửi mã của bạn để so tài!',
   yourRankLabel: 'HẠNG CỦA BẠN',
   unrankedLabel: 'CHƯA CÓ HẠNG',
   colRank: '#',
@@ -141,8 +113,6 @@ const VI_LEADERBOARD: LeaderboardUiStrings = {
   copiedToast: 'ĐÃ SAO CHÉP!',
   sharedToast: 'ĐÃ CHIA SẺ THÁCH ĐẤU!',
   profileSavedToast: 'ĐÃ LƯU HỒ SƠ',
-  friendAddedToast: 'ĐÃ THÊM BẠN BÈ',
-  friendInvalidToast: 'MÃ BẠN BÈ KHÔNG HỢP LỆ',
   submitVerifiedPrefix: 'ĐÃ XÁC THỰC',
   submitQueuedOffline: 'NGOẠI TUYẾN • CHỜ ĐỒNG BỘ',
   submitRejected: 'REPLAY KHÔNG HỢP LỆ',
@@ -159,9 +129,8 @@ export function getLeaderboardBoardLabel(board: LeaderboardBoard, language: Lang
   const s = getLeaderboardStrings(language);
   switch (board) {
     case 'DAILY': return s.boardDaily;
+    case 'ROGUELITE': return s.boardRoguelite;
     case 'CLASSIC': return s.boardClassic;
-    case 'NORMAL': return s.boardNormal;
-    case 'HARD': return s.boardHard;
   }
 }
 
@@ -170,7 +139,6 @@ export function getLeaderboardScopeLabel(scope: LeaderboardScope, language: Lang
   switch (scope) {
     case 'GLOBAL': return s.tabGlobal;
     case 'COUNTRY': return s.tabCountry;
-    case 'FRIENDS': return s.tabFriends;
   }
 }
 

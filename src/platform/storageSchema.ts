@@ -7,8 +7,8 @@ import {
 import { DEFAULT_GAME_MODE, isDailyDateKey, isGameMode } from '../core/gameModes';
 import { DEFAULT_LANGUAGE, isLanguage, type Language } from '../shared/i18n';
 import {
-  DEFAULT_COUNTRY_CODE, DEFAULT_NICKNAME, MAX_FRIEND_IDS, MAX_PENDING_SUBMISSIONS,
-  isLeaderboardBoard, normalizeCountryCode, normalizeNickname, normalizePlayerId,
+  DEFAULT_COUNTRY_CODE, DEFAULT_NICKNAME, MAX_PENDING_SUBMISSIONS,
+  normalizeCountryCode, normalizeLeaderboardBoard, normalizeNickname, normalizePlayerId,
   type PendingScoreSubmission, type PlayerProfile,
 } from '../shared/leaderboardTypes';
 import type { DifficultyMode, GameMode, ThemePreference } from '../shared/types';
@@ -62,7 +62,6 @@ export const DEFAULT_PLAYER_PROFILE: PlayerProfile = Object.freeze({
   playerId: 'BLK-PLAYER',
   nickname: DEFAULT_NICKNAME,
   countryCode: DEFAULT_COUNTRY_CODE,
-  friendIds: Object.freeze([]),
 });
 
 export const DEFAULT_PERSISTED_STATE: PersistedState = Object.freeze({
@@ -90,7 +89,7 @@ export function createDefaultState(): PersistedState {
     classicRecord: { ...DEFAULT_CLASSIC_RECORD },
     dailyRecords: {},
     settings: { ...DEFAULT_SETTINGS },
-    playerProfile: { ...DEFAULT_PLAYER_PROFILE, friendIds: [] },
+    playerProfile: { ...DEFAULT_PLAYER_PROFILE },
     pendingSubmissions: [],
     entitlement: createDefaultEntitlementState(),
   };
@@ -98,25 +97,13 @@ export function createDefaultState(): PersistedState {
 
 export function sanitizePlayerProfile(raw: unknown, fallback: PlayerProfile = DEFAULT_PLAYER_PROFILE): PlayerProfile {
   const base = fallback;
-  if (typeof raw !== 'object' || raw === null) return { ...base, friendIds: [...base.friendIds] };
+  if (typeof raw !== 'object' || raw === null) return { ...base };
   const obj = raw as Record<string, unknown>;
   const playerId = normalizePlayerId(obj.playerId) ?? base.playerId;
-  const seen = new Set<string>();
-  const friendIds: string[] = [];
-  if (Array.isArray(obj.friendIds)) {
-    for (const item of obj.friendIds) {
-      const id = normalizePlayerId(item);
-      if (id && id !== playerId && !seen.has(id) && friendIds.length < MAX_FRIEND_IDS) {
-        seen.add(id);
-        friendIds.push(id);
-      }
-    }
-  }
   return {
     playerId,
     nickname: normalizeNickname(obj.nickname, base.nickname),
     countryCode: normalizeCountryCode(obj.countryCode, base.countryCode),
-    friendIds,
   };
 }
 
@@ -126,10 +113,11 @@ export function sanitizePendingSubmissions(raw: unknown): readonly PendingScoreS
   for (const item of raw) {
     if (out.length >= MAX_PENDING_SUBMISSIONS || typeof item !== 'object' || item === null) continue;
     const obj = item as Record<string, unknown>;
+    const board = normalizeLeaderboardBoard(obj.board);
     if (
       typeof obj.id === 'string' &&
       obj.id.length > 0 &&
-      isLeaderboardBoard(obj.board) &&
+      board !== null &&
       typeof obj.claimedScore === 'number' &&
       Number.isFinite(obj.claimedScore) &&
       typeof obj.replay === 'object' &&
@@ -137,7 +125,7 @@ export function sanitizePendingSubmissions(raw: unknown): readonly PendingScoreS
     ) {
       out.push({
         id: obj.id.slice(0, 48),
-        board: obj.board,
+        board,
         dailyDateKey: typeof obj.dailyDateKey === 'string' && isDailyDateKey(obj.dailyDateKey) ? obj.dailyDateKey : null,
         claimedScore: nonNegInt(obj.claimedScore),
         stageReached: Math.max(1, nonNegInt(obj.stageReached)),

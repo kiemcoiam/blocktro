@@ -11,12 +11,11 @@ import { createNativeShell, isDebugEnabled } from '../src/platform/nativeBootstr
 import { TOMOBYTE_BRAND, buildTomoByteShieldSvg } from '../src/ui/tomobyteCredit';
 
 describe('M5.1 Game Center Bridge', () => {
-  it('maps all 4 leaderboard boards to com.tomobyte.blokbit IDs', () => {
+  it('maps all 3 leaderboard boards to com.tomobyte.blokbit IDs', () => {
     expect(getGameCenterLeaderboardId('DAILY')).toBe('com.tomobyte.blokbit.lb.daily');
+    expect(getGameCenterLeaderboardId('ROGUELITE')).toBe('com.tomobyte.blokbit.lb.normal');
     expect(getGameCenterLeaderboardId('CLASSIC')).toBe('com.tomobyte.blokbit.lb.classic');
-    expect(getGameCenterLeaderboardId('NORMAL')).toBe('com.tomobyte.blokbit.lb.normal');
-    expect(getGameCenterLeaderboardId('HARD')).toBe('com.tomobyte.blokbit.lb.hard');
-    expect(Object.keys(GAME_CENTER_LEADERBOARD_IDS)).toHaveLength(4);
+    expect(Object.keys(GAME_CENTER_LEADERBOARD_IDS)).toHaveLength(3);
   });
 
   it('guards non-native hosts and detects valid native GameCenter plugins', () => {
@@ -60,10 +59,10 @@ describe('M5.1 Game Center Bridge', () => {
       score: 12450,
     });
 
-    expect(await bridge.openNativeLeaderboard('HARD')).toBe(true);
+    expect(await bridge.openNativeLeaderboard('ROGUELITE')).toBe(true);
     expect(authenticate).toHaveBeenCalledTimes(1);
     expect(openLeaderboard).toHaveBeenCalledWith({
-      leaderboardId: 'com.tomobyte.blokbit.lb.hard',
+      leaderboardId: 'com.tomobyte.blokbit.lb.normal',
     });
   });
 
@@ -81,7 +80,7 @@ describe('M5.1 Game Center Bridge', () => {
       },
     });
     expect((await broken.authenticate()).authenticated).toBe(false);
-    expect(await broken.submitScore('NORMAL', 999)).toBe(false);
+    expect(await broken.submitScore('ROGUELITE', 999)).toBe(false);
   });
 });
 
