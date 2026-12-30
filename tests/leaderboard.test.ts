@@ -119,13 +119,16 @@ function createHandlerFetch(handler: ReturnType<typeof createLeaderboardHttpHand
 }
 
 describe('M4.8 Online Leaderboard & Replay Anti-Cheat', () => {
-  it('verifies authentic CLASSIC, NORMAL, HARD and DAILY replays with exact authoritative score', () => {
+  it('verifies authentic CLASSIC, ROGUELITE (NORMAL & HARD) and DAILY replays into 3 unified boards', () => {
     const daily = getDailyChallengeInfo(new Date(2026, 11, 27));
-    const cases: Array<{ seed: number; gameMode: GameMode; difficulty: DifficultyMode; dailyDateKey: string | null }> = [
-      { seed: 777123, gameMode: 'CLASSIC', difficulty: 'NORMAL', dailyDateKey: null },
-      { seed: 424242, gameMode: 'ROGUELITE', difficulty: 'NORMAL', dailyDateKey: null },
-      { seed: 999888, gameMode: 'ROGUELITE', difficulty: 'HARD', dailyDateKey: null },
-      { seed: daily.seed, gameMode: 'DAILY', difficulty: 'NORMAL', dailyDateKey: daily.dateKey },
+    const cases: Array<{
+      seed: number; gameMode: GameMode; difficulty: DifficultyMode; dailyDateKey: string | null;
+      expectedBoard: 'CLASSIC' | 'ROGUELITE' | 'DAILY';
+    }> = [
+      { seed: 777123, gameMode: 'CLASSIC', difficulty: 'NORMAL', dailyDateKey: null, expectedBoard: 'CLASSIC' },
+      { seed: 424242, gameMode: 'ROGUELITE', difficulty: 'NORMAL', dailyDateKey: null, expectedBoard: 'ROGUELITE' },
+      { seed: 999888, gameMode: 'ROGUELITE', difficulty: 'HARD', dailyDateKey: null, expectedBoard: 'ROGUELITE' },
+      { seed: daily.seed, gameMode: 'DAILY', difficulty: 'NORMAL', dailyDateKey: daily.dateKey, expectedBoard: 'DAILY' },
     ];
 
     for (const tc of cases) {
@@ -135,6 +138,7 @@ describe('M4.8 Online Leaderboard & Replay Anti-Cheat', () => {
 
       const verified = verifyRunReplay(replay, { claimedScore: state.runScore, requireRunOver: true });
       expect(verified.ok).toBe(true);
+      expect(verified.board).toBe(tc.expectedBoard);
       expect(verified.verifiedScore).toBe(state.runScore);
       expect(verified.verifiedStage).toBe(state.stageNumber);
       expect(verified.phase).toBe('RUN_OVER');
@@ -170,15 +174,17 @@ describe('M4.8 Online Leaderboard & Replay Anti-Cheat', () => {
     expect(badDaily.code).toBe('INVALID_DAILY_SEED');
   });
 
-  it('serves Global, Country and Friends tabs, locks Daily first official run, and persists snapshots', () => {
+  it('serves Global & Country tabs, merges Normal/Hard into ROGUELITE, rejects Friends scope, and migrates legacy snapshots', () => {
     const store = new MemoryLeaderboardStore();
     const handler = createLeaderboardHttpHandler({ store });
 
     const runA = playDeterministicRunToEnd({ seed: 1001, gameMode: 'CLASSIC', difficulty: 'NORMAL' });
     const runB = playDeterministicRunToEnd({ seed: 1002, gameMode: 'CLASSIC', difficulty: 'NORMAL' });
     const runC = playDeterministicRunToEnd({ seed: 1003, gameMode: 'CLASSIC', difficulty: 'NORMAL' });
+    const runRogueNormal = playDeterministicRunToEnd({ seed: 424242, gameMode: 'ROGUELITE', difficulty: 'NORMAL' });
+    const runRogueHard = playDeterministicRunToEnd({ seed: 999888, gameMode: 'ROGUELITE', difficulty: 'HARD' });
 
-    const postScore = (playerId: string, nickname: string, countryCode: string, run: typeof runA) => {
+    const postScore = (playerId: string, nickname: string, countryCode: string, board: string, run: typeof runA) => {
       const res = handler({
         method: 'POST',
         url: '/api/v1/scores',
@@ -186,7 +192,7 @@ describe('M4.8 Online Leaderboard & Replay Anti-Cheat', () => {
           playerId,
           nickname,
           countryCode,
-          board: 'CLASSIC',
+          board,
           dailyDateKey: null,
           claimedScore: run.state.runScore,
           replay: run.replay,
@@ -196,9 +202,17 @@ describe('M4.8 Online Leaderboard & Replay Anti-Cheat', () => {
       return { status: res.status, body: JSON.parse(res.body) as ScoreSubmitResult };
     };
 
-    expect(postScore('BLK-ALICE1', 'Alice', 'VN', runA).body.ok).toBe(true);
-    expect(postScore('BLK-BOB002', 'Bob', 'US', runB).body.ok).toBe(true);
-    expect(postScore('BLK-MINH03', 'Minh', 'VN', runC).body.ok).toBe(true);
+    expect(postScore('BLK-ALICE1', 'Alice', 'VN', 'CLASSIC', runA).body.ok).toBe(true);
+    expect(postScore('BLK-BOB002', 'Bob', 'US', 'CLASSIC', runB).body.ok).toBe(true);
+    expect(postScore('BLK-MINH03', 'Minh', 'VN', 'CLASSIC', runC).body.ok).toBe(true);
+
+    // Both NORMAL (even via legacy board name) and HARD merge into the single ROGUELITE board keeping max score
+    expect(postScore('BLK-ALICE1', 'Alice', 'VN', 'NORMAL', runRogueNormal).body.ok).toBe(true);
+    expect(postScore('BLK-ALICE1', 'Alice', 'VN', 'ROGUELITE', runRogueHard).body.ok).toBe(true);
+    const rogueRes = JSON.parse(handler({ method: 'GET', url: '/api/v1/leaderboard?board=ROGUELITE&scope=GLOBAL&playerId=BLK-ALICE1' }).body) as LeaderboardResponse;
+    expect(rogueRes.board).toBe('ROGUELITE');
+    expect(rogueRes.totalPlayers).toBe(1);
+    expect(rogueRes.entries[0]!.score).toBe(Math.max(runRogueNormal.state.runScore, runRogueHard.state.runScore));
 
     // Global tab returns all 3 ranked descending
     const globalRes = JSON.parse(handler({ method: 'GET', url: '/api/v1/leaderboard?board=CLASSIC&scope=GLOBAL&playerId=BLK-ALICE1' }).body) as LeaderboardResponse;
@@ -211,10 +225,9 @@ describe('M4.8 Online Leaderboard & Replay Anti-Cheat', () => {
     expect(vnRes.totalPlayers).toBe(2);
     expect(vnRes.entries.every((e) => e.countryCode === 'VN')).toBe(true);
 
-    // Friends tab filters to playerId + friendIds
-    const friendsRes = JSON.parse(handler({ method: 'GET', url: '/api/v1/leaderboard?board=CLASSIC&scope=FRIENDS&playerId=BLK-ALICE1&friends=BLK-BOB002' }).body) as LeaderboardResponse;
-    expect(friendsRes.totalPlayers).toBe(2);
-    expect(friendsRes.entries.map((e) => e.playerId).sort()).toEqual(['BLK-ALICE1', 'BLK-BOB002']);
+    // Removed Friends scope is cleanly rejected
+    const friendsRes = handler({ method: 'GET', url: '/api/v1/leaderboard?board=CLASSIC&scope=FRIENDS&playerId=BLK-ALICE1' });
+    expect(friendsRes.status).toBe(400);
 
     // Daily official run locks the first score of the day
     const daily = getDailyChallengeInfo(new Date(2026, 11, 27));
@@ -242,8 +255,22 @@ describe('M4.8 Online Leaderboard & Replay Anti-Cheat', () => {
 
     // Snapshot round-trip preserves all verified records
     const restored = new MemoryLeaderboardStore();
-    expect(restored.importSnapshot(store.exportSnapshot())).toBe(4);
-    expect(restored.getTotalRecords()).toBe(4);
+    expect(restored.importSnapshot(store.exportSnapshot())).toBe(5);
+    expect(restored.getTotalRecords()).toBe(5);
+
+    // Legacy snapshot migration collapses NORMAL + HARD into ROGUELITE keeping highest score
+    const migrated = new MemoryLeaderboardStore();
+    const migratedCount = migrated.importSnapshot({
+      version: 1,
+      records: [
+        { key: 'NORMAL:ALL:BLK-LEG001', board: 'NORMAL', periodKey: 'ALL', playerId: 'BLK-LEG001', nickname: 'Leg', countryCode: 'VN', score: 4200, stage: 3, lines: 20, seed: 1, verified: true, createdAt: '2026-12-27T00:00:00.000Z', updatedAt: '2026-12-27T00:00:00.000Z' },
+        { key: 'HARD:ALL:BLK-LEG001', board: 'HARD', periodKey: 'ALL', playerId: 'BLK-LEG001', nickname: 'Leg', countryCode: 'VN', score: 7800, stage: 5, lines: 34, seed: 2, verified: true, createdAt: '2026-12-27T01:00:00.000Z', updatedAt: '2026-12-27T01:00:00.000Z' },
+      ],
+    });
+    expect(migratedCount).toBe(1);
+    const migratedBoard = migrated.queryLeaderboard({ board: 'ROGUELITE', scope: 'GLOBAL', playerId: 'BLK-LEG001' });
+    expect(migratedBoard.entries[0]!.score).toBe(7800);
+    expect(migratedBoard.entries[0]!.stage).toBe(5);
   });
 
   it('queues scores offline safely and auto-flushes when VPS API becomes reachable', async () => {
@@ -274,6 +301,13 @@ describe('M4.8 Online Leaderboard & Replay Anti-Cheat', () => {
     expect(offlineBoard.entries.length).toBe(1);
     expect(offlineBoard.entries[0]!.score).toBe(run.state.runScore);
 
+    // Offline ROGUELITE picks the higher local record between NORMAL and HARD
+    storage.recordRunProgress(3500, 3, 'NORMAL');
+    storage.recordRunProgress(6200, 4, 'HARD');
+    const offlineRoguelite = await offlineClient.fetchLeaderboard({ board: 'ROGUELITE', scope: 'GLOBAL' });
+    expect(offlineRoguelite.entries[0]!.score).toBe(6200);
+    expect(offlineRoguelite.entries[0]!.stage).toBe(4);
+
     // Online client connects to live handler and auto-flushes pending queue
     const store = new MemoryLeaderboardStore();
     const handler = createLeaderboardHttpHandler({ store });
@@ -299,10 +333,16 @@ describe('M4.8 Online Leaderboard & Replay Anti-Cheat', () => {
       for (const s of LEADERBOARD_SCOPES) expect(getLeaderboardScopeLabel(s, lang).length).toBeGreaterThan(0);
     }
 
-    const url = buildChallengeShareUrl(20261227, 'HARD', 'https://blocktro.app/play?foo=1');
-    expect(url).toBe('https://blocktro.app/play?seed=20261227&board=HARD');
-    const parsed = parseChallengeFromUrl('?seed=20261227&board=HARD');
-    expect(parsed).toEqual({ seed: '20261227', gameMode: 'ROGUELITE', difficulty: 'HARD' });
+    expect(LEADERBOARD_BOARDS).toEqual(['DAILY', 'ROGUELITE', 'CLASSIC']);
+    expect(LEADERBOARD_SCOPES).toEqual(['GLOBAL', 'COUNTRY']);
+    expect(getLeaderboardBoardLabel('ROGUELITE', 'vi')).toBe('VƯỢT MÀN');
+    expect(getLeaderboardBoardLabel('ROGUELITE', 'en')).toBe('ROGUELITE');
+
+    const url = buildChallengeShareUrl(20261227, 'ROGUELITE', 'https://blocktro.app/play?foo=1');
+    expect(url).toBe('https://blocktro.app/play?seed=20261227&board=ROGUELITE');
+    const parsed = parseChallengeFromUrl('?seed=20261227&board=ROGUELITE');
+    expect(parsed).toEqual({ seed: '20261227', gameMode: 'ROGUELITE', difficulty: 'NORMAL' });
+    expect(parseChallengeFromUrl('?seed=20261227&board=HARD')).toEqual({ seed: '20261227', gameMode: 'ROGUELITE', difficulty: 'HARD' });
 
     const shareVi = buildChallengeShareText({ seed: 98765, score: 12345, board: 'CLASSIC', language: 'vi', shareUrl: url });
     expect(shareVi).toContain('98765');

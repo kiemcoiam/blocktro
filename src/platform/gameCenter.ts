@@ -3,9 +3,8 @@ import type { GameCenterBridge, LeaderboardBoard } from '../shared/leaderboardTy
 
 export const GAME_CENTER_LEADERBOARD_IDS: Readonly<Record<LeaderboardBoard, string>> = Object.freeze({
   DAILY: 'com.tomobyte.blokbit.lb.daily',
+  ROGUELITE: 'com.tomobyte.blokbit.lb.normal',
   CLASSIC: 'com.tomobyte.blokbit.lb.classic',
-  NORMAL: 'com.tomobyte.blokbit.lb.normal',
-  HARD: 'com.tomobyte.blokbit.lb.hard',
 });
 
 export interface GameCenterAuthResult {

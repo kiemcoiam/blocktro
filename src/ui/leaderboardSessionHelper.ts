@@ -48,7 +48,6 @@ export function formatSubmitStatusText(
 export function boardToModeDifficulty(board: LeaderboardBoard): { readonly gameMode: GameMode; readonly difficulty: DifficultyMode } {
   if (board === 'CLASSIC') return { gameMode: 'CLASSIC', difficulty: 'NORMAL' };
   if (board === 'DAILY') return { gameMode: 'DAILY', difficulty: 'NORMAL' };
-  if (board === 'HARD') return { gameMode: 'ROGUELITE', difficulty: 'HARD' };
   return { gameMode: 'ROGUELITE', difficulty: 'NORMAL' };
 }
 

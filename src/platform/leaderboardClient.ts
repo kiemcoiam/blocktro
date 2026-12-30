@@ -1,6 +1,6 @@
 import { formatDailyDateKey } from '../core/gameModes';
 import {
-  MAX_PENDING_SUBMISSIONS, normalizePlayerId, type GameCenterBridge, type LeaderboardBoard, type LeaderboardEntry,
+  MAX_PENDING_SUBMISSIONS, type GameCenterBridge, type LeaderboardBoard, type LeaderboardEntry,
   type LeaderboardResponse, type LeaderboardScope, type PendingScoreSubmission, type PlayerProfile, type RunReplayPayload,
   type ScoreSubmitPayload, type ScoreSubmitResult,
 } from '../shared/leaderboardTypes';
@@ -63,10 +63,16 @@ function buildOfflineLeaderboard(storage: StorageService, options: FetchBoardOpt
     const rec = storage.getDailyRecord(dateKey);
     myScore = rec?.officialScore ?? rec?.bestScore ?? 0;
     myStage = rec?.officialStage ?? rec?.bestStage ?? 1;
-  } else if (options.board === 'NORMAL' || options.board === 'HARD') {
-    const rec = storage.getModeRecord(options.board);
-    myScore = rec.bestScore;
-    myStage = Math.max(1, rec.bestStage);
+  } else if (options.board === 'ROGUELITE') {
+    const normal = storage.getModeRecord('NORMAL');
+    const hard = storage.getModeRecord('HARD');
+    const best =
+      hard.bestScore > normal.bestScore ||
+      (hard.bestScore === normal.bestScore && hard.bestStage > normal.bestStage)
+        ? hard
+        : normal;
+    myScore = best.bestScore;
+    myStage = Math.max(1, best.bestStage);
   }
 
   for (const pending of storage.getPendingSubmissions()) {
@@ -219,9 +225,6 @@ export function createLeaderboardClient(options: LeaderboardClientOptions): Lead
           limit: String(opts.limit ?? 100),
         });
         if (opts.scope === 'COUNTRY') params.set('country', opts.countryCode ?? profile.countryCode);
-        if (opts.scope === 'FRIENDS' && profile.friendIds.length > 0) {
-          params.set('friends', profile.friendIds.map((id) => normalizePlayerId(id)).filter(Boolean).join(','));
-        }
         if (opts.board === 'DAILY') params.set('date', opts.dailyDateKey ?? formatDailyDateKey());
 
         const res = await requestJson(`/api/v1/leaderboard?${params.toString()}`, { method: 'GET' });

@@ -8,9 +8,8 @@ export const EXPECTED_APP_NAME = 'BLOKBIT';
 export const EXPECTED_IAP_PRODUCT_ID = 'com.tomobyte.blokbit.full_unlock';
 export const EXPECTED_GAME_CENTER_IDS = Object.freeze([
   'com.tomobyte.blokbit.lb.daily',
-  'com.tomobyte.blokbit.lb.classic',
   'com.tomobyte.blokbit.lb.normal',
-  'com.tomobyte.blokbit.lb.hard',
+  'com.tomobyte.blokbit.lb.classic',
 ]);
 
 const FORBIDDEN_TRACKED_PATTERNS = [
